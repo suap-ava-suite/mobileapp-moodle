@@ -461,3 +461,110 @@ test('indicador nativo só é oculto na aba ativa com o resumo IFRN, evitando du
     win.document.querySelector('ifrn-academic-progress').remove();
     assert.notEqual(win.getComputedStyle(bar).display, 'none'); dom.window.close();
 });
+test('course-menu não lê format.sections no template e evita NG0100 quando o irmão popula seções', async () => {
+    const courseMenuHtml = fs.readFileSync('src/MoodleIFRN/moodle-course/course-menu.html', 'utf8');
+    assert.doesNotMatch(courseMenuHtml, /\[sections\]\s*=/);
+    const { JSDOM } = require('jsdom');
+    const dom = new JSDOM('<!doctype html><html><body></body></html>');
+    const names = ['window', 'document', 'Node', 'Element', 'HTMLElement', 'Event', 'navigator'];
+    const descriptors = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+    for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, value: dom.window[name] });
+    let TestBed, angular;
+    try {
+        await import('@angular/compiler');
+        angular = await import('@angular/core');
+        ({ TestBed } = await import('@angular/core/testing'));
+        const testing = await import('@angular/platform-browser-dynamic/testing');
+        TestBed.initTestEnvironment(testing.BrowserDynamicTestingModule, testing.platformBrowserDynamicTesting());
+        class FakeProgressComponent {
+            courseId = 0;
+            siteUrl = '';
+            sections = [];
+        }
+        angular.Component({
+            selector: 'ifrn-academic-progress',
+            standalone: true,
+            inputs: ['courseId', 'siteUrl', 'sections'],
+            template: '',
+        })(FakeProgressComponent);
+        class FakeCourseFormatComponent {
+            course;
+            sections = [];
+            loaded = false;
+            displayCourseIndex = false;
+            displayBlocks = false;
+            hasBlocks = false;
+        }
+        angular.Component({
+            selector: 'fake-course-format',
+            standalone: true,
+            inputs: ['course', 'sections'],
+            template: '',
+        })(FakeCourseFormatComponent);
+        class HostMenuComponent {
+            courseId = 0;
+            format;
+            visible = true;
+            courseSiteUrl = 'https://academico.ava.ifrn.edu.br';
+            busy = false;
+            menuOpen = false;
+            a11yOpen = false;
+            environmentLabel = 'AVA-Acadêmico';
+            indexEnabled = false;
+            calendarEnabled = false;
+            notificationsEnabled = false;
+            messagesEnabled = false;
+            checkingMessages = false;
+            blocksEnabled = false;
+            a11yToggles = [];
+            zoomLabel = '100%';
+            colorModeLabel = 'Padrão';
+            a11y = { isEnabled: () => false, zoomLevel: 100, colorMode: 'default' };
+            menuEnterAnimation = () => ({});
+            menuLeaveAnimation = () => ({});
+            a11yEnterAnimation = () => ({});
+            a11yLeaveAnimation = () => ({});
+            openMenu() {}
+            closeMenu() {}
+            choose() {}
+            menuDismissed() {}
+            a11yDismissed() {}
+            closeA11y() {}
+            toggleA11y() {}
+            cycleZoom() {}
+            cycleColorMode() {}
+        }
+        angular.Component({
+            selector: 'ifrn-course-menu',
+            standalone: true,
+            inputs: ['courseId', 'format'],
+            imports: [FakeProgressComponent],
+            schemas: [angular.CUSTOM_ELEMENTS_SCHEMA],
+            template: courseMenuHtml,
+        })(HostMenuComponent);
+        class CourseContentsHostComponent {
+            course = { id: 4024 };
+            sections = [{ id: -2, name: 'Todas as seções', modules: [] }];
+        }
+        angular.Component({
+            standalone: true,
+            imports: [HostMenuComponent, FakeCourseFormatComponent],
+            template: '<ifrn-course-menu [courseId]="course.id" [format]="fmt" /><fake-course-format #fmt [course]="course" [sections]="sections" />',
+        })(CourseContentsHostComponent);
+        TestBed.configureTestingModule({
+            imports: [CourseContentsHostComponent],
+            providers: [angular.provideZonelessChangeDetection()],
+        });
+        const fixture = TestBed.createComponent(CourseContentsHostComponent);
+        assert.doesNotThrow(() => fixture.detectChanges());
+        fixture.destroy();
+    } finally {
+        TestBed?.resetTestEnvironment();
+        angular?.destroyPlatform();
+        for (const [name, descriptor] of descriptors) {
+            if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+            else delete globalThis[name];
+        }
+        dom.window.close();
+    }
+});
