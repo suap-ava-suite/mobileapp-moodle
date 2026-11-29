@@ -33,7 +33,7 @@ function inspectVersionedPatch(manifestPath, root) {
 
     const patchPath = resolveInside(root, manifest.patchPath);
     const patch = fs.readFileSync(patchPath);
-    if (sha256(patch) !== manifest.patchSha256) {
+    if (sha256Source(patch) !== manifest.patchSha256) {
         throw new Error(`Hash do patch diverge do manifesto: ${manifest.patchPath}`);
     }
 
@@ -66,8 +66,9 @@ function applyVersionedPatch(manifestPath, root) {
         return inspected;
     }
 
-    execFileSync('git', ['apply', '--check', '--', inspected.patchPath], { cwd: root, stdio: 'pipe' });
-    execFileSync('git', ['apply', '--', inspected.patchPath], { cwd: root, stdio: 'pipe' });
+    const normalizedPatch = Buffer.from(fs.readFileSync(inspected.patchPath, 'utf8').replace(/\r\n/g, '\n'), 'utf8');
+    execFileSync('git', ['apply', '--check', '-'], { cwd: root, input: normalizedPatch, stdio: ['pipe', 'pipe', 'pipe'] });
+    execFileSync('git', ['apply', '-'], { cwd: root, input: normalizedPatch, stdio: ['pipe', 'pipe', 'pipe'] });
 
     const after = inspectVersionedPatch(manifestPath, root);
     if (after.state !== 'already-applied') {

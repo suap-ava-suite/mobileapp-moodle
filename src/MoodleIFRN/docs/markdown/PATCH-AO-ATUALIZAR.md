@@ -8,7 +8,7 @@ O comando npm run patch:ifrn executa src/MoodleIFRN/patch-moodle-ifrn.js. O scri
 
 - moodle-course/patch-course-menu.cjs;
 - moodle-course/patch-loading-animation.cjs;
-- scripts/apply-versioned-core-patch.cjs, usando patches/p0.4-session-isolation.manifest.json e seu patch versionado.
+- scripts/apply-versioned-core-patch.cjs, usando patches/tabs-outlet-activated-guard.manifest.json e patches/tabs-outlet-activated-guard.patch (aplicado automaticamente na `release/2.0.1`). O patch experimental P0.4 (`patches/p0.4-session-isolation.manifest.json`) permanece arquivado e desativado na `release/2.0.1`.
 
 ## O que pode ser alterado
 
@@ -21,12 +21,15 @@ A implementação atual integra rotas e guards IFRN no módulo de login e inicia
 - src/core/features/course/components/course-index/course-index.html;
 - src/core/features/course/pages/contents/contents.ts e contents.html;
 - src/core/components/loading/core-loading.html;
+- src/core/components/tabs-outlet/tabs-outlet.ts (guarda de ativação do outlet para evitar `Outlet is not activated` e callbacks atrasados em `lastActiveComponent`);
 - src/core/services/urlschemes.ts;
 - angular.json, gulpfile.js, package.json e src/index.html.
 
 O script registra assets do painel e folhas de estilo IFRN, a tarefa Gulp mobilemoodle-ts e os comandos npm patch:ifrn/build:mobilemoodle. Os scripts auxiliares integram o menu e o botão Voltar do curso e ajustam a animação do componente de loading.
 
-Além dessas edições por transformação textual, o manifesto P0.4 aplica um patch versionado em 12 destinos. Eles incluem classes de persistência SecureStorage Android/iOS/TypeScript, tabelas de banco de dados, armazenamento de sites e eventos do núcleo Moodle. O manifesto compara hashes-base e hashes finais; exige que todos os destinos estejam no estado-base ou todos no estado-final e interrompe sem escrever quando há estado parcial ou divergente. Não edite os hashes manualmente para forçar a aplicação.
+O patch versionado `tabs-outlet-activated-guard` usa `scripts/apply-versioned-core-patch.cjs` (`schema: ifrn-core-patch/v1`) sobre `src/core/components/tabs-outlet/tabs-outlet.ts`: protege o subscriber de `activateEvents` contra acesso a `outlet.component` quando `!outlet.isActivated` ou `this.isDestroyed` e descarta eventos atrasados cujo componente não corresponde ao componente ativo atual. O manifesto valida `patchSha256`, `baseSha256` e `postSha256`; é idempotente na segunda execução e interrompe sem gravar se uma futura versão do Moodle alterar `tabs-outlet.ts`. Para reaplicar após atualizar o Moodle Mobile, execute `node src/MoodleIFRN/patch-moodle-ifrn.js` (ou `npm run patch:ifrn`).
+
+Além dessas edições, o manifesto histórico P0.4 permanece preservado em `patches/` (desativado no fluxo oficial da `release/2.0.1`). Não edite hashes de manifestos manualmente para forçar a aplicação.
 
 ## Fluxo recomendado após atualizar Moodle Mobile
 
@@ -59,7 +62,7 @@ Esse comando compila o painel local TypeScript/SCSS e sincroniza assets. Ele nã
 
 ## Modos restritos
 
-O script também reconhece --course-menus-only e --mobile-auth-callback-only. Esses modos mexem em trechos do núcleo e devem ser utilizados apenas em uma atualização em que o mantenedor confirmou que esse patch isolado é desejado.
+O script também reconhece --course-menus-only, --mobile-auth-callback-only e --tabs-outlet-only. Esses modos mexem em trechos do núcleo e devem ser utilizados apenas em uma atualização em que o mantenedor confirmou que esse patch isolado é desejado.
 
 ## Reversão e manutenção
 

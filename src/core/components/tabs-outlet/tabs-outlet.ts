@@ -129,8 +129,18 @@ export class CoreTabsOutletComponent extends CoreTabsBaseComponent<CoreTabsOutle
 
             this.showHideNavBarButtons();
         }));
-        this.subscriptions.push(this.ionTabs().outlet.activateEvents.subscribe(() => {
-            this.lastActiveComponent = this.ionTabs().outlet.component;
+        const outlet = this.ionTabs().outlet;
+        this.subscriptions.push(outlet.activateEvents.subscribe((component?: Partial<ViewDidLeave>) => {
+            if (this.isDestroyed || !outlet.isActivated) {
+                return;
+            }
+
+            const activeComponent = outlet.component as Partial<ViewDidLeave>;
+            if (component !== undefined && activeComponent !== component) {
+                return;
+            }
+
+            this.lastActiveComponent = activeComponent;
         }));
     }
 

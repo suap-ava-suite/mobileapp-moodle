@@ -1,0 +1,14 @@
+{
+  "schema": "ifrn-core-patch/v1",
+  "id": "ifrn-tabs-outlet-activated-guard.v1",
+  "baseCommit": "2f89244a2",
+  "patchPath": "src/MoodleIFRN/patches/tabs-outlet-activated-guard.patch",
+  "patchSha256": "3f52080a3be9a1720b6ea4245a2c1f0e9268a39992d6fc2ca0d2c1b3ecd9b90a",
+  "targets": [
+    {
+      "path": "src/core/components/tabs-outlet/tabs-outlet.ts",
+      "baseSha256": "08bc871317e1028f29132282354ab6ef134dab9a96feff32eab747c6ea12b94a",
+      "postSha256": "c005163b8b50750eb0c3e66b540b4d8b7a896748962a6d62831af80ac819c642"
+    }
+  ]
+}

@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { patchCourseMenu } = require('./moodle-course/patch-course-menu.cjs');
 const { patchLoadingAnimation } = require('./moodle-course/patch-loading-animation.cjs');
+const { applyVersionedPatch } = require('./scripts/apply-versioned-core-patch.cjs');
 
 const SCRIPT_DIR = __dirname;
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, '..', '..');
@@ -45,7 +46,7 @@ function patchCourseIndexRoute() {
         // slower Android WebViews don't create tabs under /login/moodle-open-course.
         this.currentPagePath = path;`;
 
-    if (content.includes(patchedRouteAssignment)) {
+    if (content.replace(/\r\n/g, '\n').includes(patchedRouteAssignment)) {
         console.log('• core course index já usa a rota ativada');
         return;
     }
@@ -81,20 +82,20 @@ function patchCourseIndexDrawerStyle() {
     let format = readFile(FILES.courseFormat);
     let template = readFile(FILES.courseIndexTemplate);
     let changed = false;
-    const modalComponent = 'component: CoreCourseCourseIndexComponent,\n            initialBreakpoint: 1,';
+    const modalComponentPattern = /component: CoreCourseCourseIndexComponent,\r?\n            initialBreakpoint: 1,/;
     const styledModalComponent = 'component: CoreCourseCourseIndexComponent,\n            cssClass: \'ifrn-course-index-modal\',\n            initialBreakpoint: 1,';
     const sectionClass = '[class.item-hightlighted]="section.highlighted" [detail]="false">';
     const styledSectionClass = '[class.item-hightlighted]="section.highlighted" [class.section-expanded]="section.expanded"\n            [detail]="false">';
 
-    if (!format.includes(styledModalComponent)) {
-        if (!format.includes(modalComponent)) {
+    if (!format.replace(/\r\n/g, '\n').includes(styledModalComponent)) {
+        if (!modalComponentPattern.test(format)) {
             throw new Error('Não foi possível localizar a abertura do índice lateral no course-format.ts.');
         }
-        format = format.replace(modalComponent, styledModalComponent);
+        format = format.replace(modalComponentPattern, styledModalComponent);
         changed = true;
     }
 
-    if (!template.includes(styledSectionClass)) {
+    if (!template.replace(/\r\n/g, '\n').includes(styledSectionClass)) {
         if (!template.includes(sectionClass)) {
             throw new Error('Não foi possível localizar a classe da seção no course-index.html.');
         }
@@ -506,6 +507,22 @@ function patchIndexEarlyHandoff() {
     }
 }
 
+/** Evita acessar outlet.component quando o IonRouterOutlet foi desativado antes de activateEvents. */
+function patchTabsOutletActivation(projectRoot = PROJECT_ROOT) {
+    const manifestPath = path.join(
+        projectRoot,
+        'src/MoodleIFRN/patches/tabs-outlet-activated-guard.manifest.json',
+    );
+    const result = applyVersionedPatch(manifestPath, projectRoot);
+    if (result.applied) {
+        console.log('✔ tabs-outlet.ts — guarda de ativação do outlet aplicada');
+    } else {
+        console.log('• tabs-outlet.ts já possui a guarda de ativação do outlet');
+    }
+
+    return !!result.applied;
+}
+
 function main() {
     console.log('MoodleIFRN — reaplicando integrações...\n');
     console.log(`Projeto: ${PROJECT_ROOT}\n`);
@@ -526,6 +543,7 @@ function main() {
     const menuChanged = patchCourseMenu(PROJECT_ROOT);
     patchLoadingAnimation(PROJECT_ROOT);
     console.log(menuChanged ? '✔ Menu IFRN registrado no curso nativo' : '• Menu IFRN do curso já estava atualizado');
+    patchTabsOutletActivation(PROJECT_ROOT);
 
     console.log('\n✔ Patch concluído.');
     console.log('  Rotas: /login → marketplace-ifrn, /login/ifrn-login, /login/moodle-open-course');
@@ -545,11 +563,18 @@ function patchMobileAuthCallbackOnly() {
     patchMobileAuthCallback();
 }
 
+function patchTabsOutletOnly() {
+    console.log('MoodleIFRN — aplicando somente a guarda do TabsOutlet...\n');
+    patchTabsOutletActivation(PROJECT_ROOT);
+}
+
 try {
     if (process.argv.includes('--mobile-auth-callback-only')) {
         patchMobileAuthCallbackOnly();
     } else if (process.argv.includes('--course-menus-only')) {
         patchCourseMenusOnly();
+    } else if (process.argv.includes('--tabs-outlet-only')) {
+        patchTabsOutletOnly();
     } else {
         main();
     }
