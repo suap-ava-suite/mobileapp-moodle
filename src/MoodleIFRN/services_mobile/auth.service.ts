@@ -15,7 +15,7 @@
 import { HttpBackend, HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { CoreNavigator } from '@services/navigator';
-import { Observable, firstValueFrom, map, timeout } from 'rxjs';
+import { Observable, firstValueFrom, map, throwError, timeout } from 'rxjs';
 import { clearCourseSessionFlags } from '../mobilemoodle/core_mobile/course-session-flags';
 import { clearOAuthProfile, hasOAuthProfileMode, OAUTH_PROFILE_KEY, readOAuthProfile, saveOAuthProfile, profileIdentity }
     from '../mobilemoodle/core_mobile/oauth-profile';
@@ -148,7 +148,12 @@ export class AuthService {
             { headers: jsonHeaders() },
         ).pipe(
             map((response) => toAuthResponse(response)),
-            timeout(REQUEST_TIMEOUT_MS),
+            timeout({
+                first: REQUEST_TIMEOUT_MS,
+                with: () => throwError(() => new Error(
+                    'O SUAP demorou para responder. Verifique sua conexão e tente novamente.',
+                )),
+            }),
         );
     }
 
@@ -178,7 +183,12 @@ export class AuthService {
                     token_type: 'bearer',
                 };
             }),
-            timeout(REQUEST_TIMEOUT_MS),
+            timeout({
+                first: REQUEST_TIMEOUT_MS,
+                with: () => throwError(() => new Error(
+                    'O SUAP demorou para responder. Verifique sua conexão e tente novamente.',
+                )),
+            }),
         );
     }
 
@@ -193,7 +203,12 @@ export class AuthService {
             { headers: jsonHeaders() },
         ).pipe(
             map(() => true),
-            timeout(REQUEST_TIMEOUT_MS),
+            timeout({
+                first: REQUEST_TIMEOUT_MS,
+                with: () => throwError(() => new Error(
+                    'O SUAP demorou para responder. Verifique sua conexão e tente novamente.',
+                )),
+            }),
         );
     }
 

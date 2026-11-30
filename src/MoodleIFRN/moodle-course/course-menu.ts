@@ -17,6 +17,7 @@ import {
     IfrnCourseAccessibilityService,
     IfrnA11yBoolKey,
 } from './course-accessibility';
+import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
 
 type CourseMenuAction = 'index' | 'blocks' | 'notifications' | 'messages' | 'calendar' | 'accessibility';
 
@@ -288,7 +289,10 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
             }
         } catch (error) {
             if (!this.destroyed && CoreSites.getCurrentSiteId() === this.siteId) {
-                await CoreAlerts.showError(error);
+                const message = typeof formatIfrnErrorMessage === 'function'
+                    ? formatIfrnErrorMessage(error, 'Não foi possível abrir esta opção. Tente novamente.')
+                    : error;
+                await CoreAlerts.showError(message);
             }
         } finally {
             this.busy = false;

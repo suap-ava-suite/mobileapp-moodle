@@ -19,6 +19,7 @@ import { MobileAuthAttemptCoordinator } from '../navigation/mobile-auth-attempt'
 import { clearFreshPanelProfile, FRESH_PROFILE_SKIP_KEY, markFreshPanelProfile, reportSuapDuration }
     from './suap-login-telemetry';
 import { PAINEL_AVA_CONFIG } from './painel-ava.config';
+import { formatIfrnErrorMessage } from './ifrn-error-message';
 
 /** Divergência comprovada: transporta as contas para a tela de recuperação. */
 export class SuapEntryAccountError extends Error {
@@ -803,7 +804,9 @@ export class SuapEntryService {
             if (!isCurrentAttempt()) {
                 return;
             }
-            const message = error instanceof Error ? error.message : 'Não foi possível concluir a autenticação SUAP.';
+            const message = typeof formatIfrnErrorMessage === 'function'
+                ? formatIfrnErrorMessage(error, 'Não foi possível concluir a autenticação SUAP.')
+                : error instanceof Error ? error.message : 'Não foi possível concluir a autenticação SUAP.';
             this.failMobileLogin(message, attemptId, state);
             void CoreAlerts.showError(message);
         } finally {

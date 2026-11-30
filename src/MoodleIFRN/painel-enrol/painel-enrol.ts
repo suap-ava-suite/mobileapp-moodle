@@ -5,6 +5,7 @@ import { CoreAlerts } from '@services/overlays/alerts';
 import { CorePlatform } from '@services/platform';
 import { CoreNavigator } from '@services/navigator';
 import { firstValueFrom } from 'rxjs';
+import { formatIfrnErrorMessage } from '@/MoodleIFRN/services_mobile/ifrn-error-message';
 
 interface PendingEnrol {
     courseId: number;
@@ -64,7 +65,9 @@ export class PainelEnrolPage implements OnInit, OnDestroy {
             if (this.left || (attempt && !attempt.isCurrent())) {
                 return;
             }
-            const message = error instanceof Error ? error.message : 'Não foi possível realizar a inscrição.';
+            const message = typeof formatIfrnErrorMessage === 'function'
+                ? formatIfrnErrorMessage(error, 'Não foi possível realizar a inscrição.')
+                : error instanceof Error ? error.message : 'Não foi possível realizar a inscrição.';
             await CoreAlerts.showError(message, { default: 'Não foi possível realizar a autoinscrição.' });
             if (!this.left && (!attempt || attempt.isCurrent())) {
                 await CoreNavigator.navigate('/login/painel');

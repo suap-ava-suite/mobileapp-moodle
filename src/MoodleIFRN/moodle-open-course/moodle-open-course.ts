@@ -23,6 +23,7 @@ import {
 } from '@/MoodleIFRN/services_mobile/moodle-site.service';
 import { CoreNavigator } from '@services/navigator';
 import { CorePlatform } from '@services/platform';
+import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
 
 /** Estados da ponte Painel → Moodle (bate com o template). */
 type OpenCoursePhase = 'loading' | 'need-connect' | 'waiting-browser' | 'error';
@@ -506,6 +507,10 @@ export class MoodleOpenCoursePage implements OnDestroy {
             : '';
         if (/^No records found\.?$/i.test(message)) {
             return 'Não foi possível localizar os dados locais necessários para abrir este curso. Tente novamente.';
+        }
+
+        if (typeof formatIfrnErrorMessage === 'function') {
+            return formatIfrnErrorMessage(error, fallback);
         }
 
         return message || fallback;

@@ -28,6 +28,7 @@ import { reportSuapDuration } from '../services_mobile/suap-login-telemetry';
 import { CoreEvents } from '@static/events';
 import { GOVBR_MOBILE_UNAVAILABLE_MESSAGE } from '../services_mobile/painel-ava.config';
 import { GovBrBrowserService } from '../services_mobile/govbr-browser.service';
+import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
 
 @Component({
     selector: 'page-marketplace-ifrn',
@@ -176,8 +177,10 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
             ++this.attempt;
             this.nativeReturnQueued = false;
             const message = (event as unknown as { message?: unknown })?.message;
-            this.formError = typeof message === 'string'
-                ? message : 'Não foi possível concluir o login SUAP. Tente novamente.';
+            this.formError = this.formatError(
+                typeof message === 'string' ? message : undefined,
+                'Não foi possível concluir o login SUAP. Tente novamente.',
+            );
             this.loading = false;
             this.waitingBrowser = false;
             this.openingPainel = false;
@@ -234,10 +237,18 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         }
     }
 
+    private formatError(error: unknown, fallback: string): string {
+        if (typeof formatIfrnErrorMessage === 'function') {
+            return formatIfrnErrorMessage(error, fallback);
+        }
+
+        return error instanceof Error ? error.message : typeof error === 'string' && error.trim() ? error.trim() : fallback;
+    }
+
     private readPendingAuthError(): void {
         const pendingAuthError = sessionStorage.getItem('ifrn_mobile_suap_error_v1');
         if (pendingAuthError) {
-            this.formError = pendingAuthError;
+            this.formError = this.formatError(pendingAuthError, 'Não foi possível concluir o login SUAP. Tente novamente.');
             sessionStorage.removeItem('ifrn_mobile_suap_error_v1');
         }
     }
@@ -305,7 +316,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
             }
             this.accountIssue = error instanceof SuapEntryAccountError ? error : null;
             this.accountSwitchStarted = false;
-            this.formError = error instanceof Error ? error.message : 'Não foi possível concluir a entrada no AVA.';
+            this.formError = this.formatError(error, 'Não foi possível concluir a entrada no AVA.');
         } finally {
             if (this.isCurrent(attempt)) {
                 this.nativeReturnQueued = false;
@@ -383,7 +394,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
             openGovBrImmediately = this.govBrUnavailable;
             this.govBrBrowserOpened = false;
             this.formError = this.govBrUnavailable ? ''
-                : error instanceof Error ? error.message : 'Não foi possível entrar. Tente novamente.';
+                : this.formatError(error, 'Não foi possível entrar. Tente novamente.');
         } finally {
             if (this.isCurrent(attempt) && !this.waitingBrowser) {
                 this.loading = false;

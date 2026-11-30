@@ -35,6 +35,7 @@ import { PainelNativeComponent } from './painel-native';
 import { buildNativePainelModel, type NativePainelCourse, type NativePainelGroup, type NativePainelModel } from './painel-native-model';
 import { readOAuthProfile, type OAuthProfileSnapshot } from '../mobilemoodle/core_mobile/oauth-profile';
 import { loadMoodleTeacherNames } from './painel-course-teachers';
+import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
 
 export interface MoodleIfrnBridgeApi {
     openCourse: (courseId: number | string, courseName?: string, siteUrl?: string) => Promise<void>;
@@ -470,7 +471,9 @@ export class PainelPage implements OnInit, OnDestroy {
                 }
 
                 // Rede, permissão ou identidade não autorizam iniciar outra autenticação.
-                this.moodleSite.lastError = error instanceof Error ? error.message : 'Não foi possível abrir o curso.';
+                this.moodleSite.lastError = typeof formatIfrnErrorMessage === 'function'
+                    ? formatIfrnErrorMessage(error, 'Não foi possível abrir o curso.')
+                    : error instanceof Error ? error.message : 'Não foi possível abrir o curso.';
                 identityOnly = true;
             }
             if (this.destroyed || (!identityOnly && origin.signal.aborted)) {
@@ -556,11 +559,13 @@ export class PainelPage implements OnInit, OnDestroy {
             if (typeof clearLogoutTransition === 'function') {
                 clearLogoutTransition();
             }
-            const errorMessage = typeof error === 'object' && error !== null && 'message' in error
+            const rawMessage = typeof error === 'object' && error !== null && 'message' in error
                 && typeof error.message === 'string' && error.message.trim()
                 ? error.message.trim()
                 : '';
-            const message = errorMessage || 'Não foi possível concluir a saída da conta. Tente novamente.';
+            const message = typeof formatIfrnErrorMessage === 'function'
+                ? formatIfrnErrorMessage(error, 'Não foi possível concluir a saída da conta. Tente novamente.')
+                : rawMessage || 'Não foi possível concluir a saída da conta. Tente novamente.';
             if (typeof CoreAlerts?.showError === 'function') {
                 await CoreAlerts.showError(message, { default: 'Não foi possível sair da conta.' });
             }

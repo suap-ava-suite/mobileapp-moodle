@@ -1305,7 +1305,12 @@ export class PainelAvaService {
                 loadErrorSubscription.unsubscribe();
                 CoreOpener.closeInAppBrowser();
             };
-        }).pipe(timeout(120000));
+        }).pipe(timeout({
+            each: 120000,
+            with: () => throwError(() => new Error(
+                'O tempo limite da autenticação esgotou. Verifique sua conexão e tente novamente.',
+            )),
+        }));
     }
 
     /**

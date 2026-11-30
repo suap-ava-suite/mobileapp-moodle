@@ -15,6 +15,13 @@
   <div class="layout">
     <aside id="sidebar" class="sidebar" aria-label="Navegação da documentação"><nav><a href="index.html">Manual principal</a><a href="arquitetura-e-arquivos-criticos.html">Arquitetura e arquivos críticos</a><a href="android-celular-fisico.html">Android físico</a><a href="testes-e-validacao.html">Testes e fixtures</a><a href="problemas-conhecidos.html">Problemas conhecidos</a><a href="progresso-projeto.html">Progresso</a><a href="continuidade-ia.html">Continuidade entre IAs</a></nav><div class="sidebar-note">Leia o estado real antes de continuar.</div></aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="erros-portugues-20261130">
+        <p class="eyebrow">TRANSFERÊNCIA · TRATAMENTO DE ERROS · 30/11/2026</p>
+        <h2>Erros e timeouts da camada IFRN padronizados em português</h2>
+        <p><strong>O que foi entregue na <code>release/2.0.1</code>:</strong> criado <code>src/MoodleIFRN/services_mobile/ifrn-error-message.ts</code> (<code>formatIfrnErrorMessage</code>), traduzidos os operadores RxJS <code>timeout(...)</code> em <code>painel-ava.service.ts</code> e <code>auth.service.ts</code>, e conectadas todas as fronteiras de exibição de erro da camada IFRN (<code>marketplace-ifrn.ts</code>, <code>suap-entry.service.ts</code>, <code>moodle-open-course.ts</code>, <code>painel.ts</code>, <code>painel-enrol.ts</code> e <code>moodle-course/course-menu.ts</code>), com testes em <code>tests/ifrn-error-message.test.cjs</code>. Nenhuma alteração em <code>src/core/</code>, <code>src/addons/</code> ou P0.4.</p>
+        <p><strong>Fatos comprovados:</strong> 90/90 testes focados (11 suítes), ESLint (0 erros/avisos), <code>tsc --noEmit</code>, <code>ngc --noEmit</code>, <code>assertStandardSessionCore</code> e <code>git diff --check</code> aprovados. APK SHA-256 <code>de817a60740f3d0bb9770b10961be35dfe0ff99f8256927dcbe881f3ae71ead6</code> instalada via <code>install -r</code> no Moto G20 (<code>ZF523NR2XV</code>) preservando dados, testada e aprovada pelo usuário. <a href="progresso-projeto.html#erros-portugues-20261130">Registro de progresso</a>.</p>
+        <p><strong>Regra para novas telas/serviços IFRN:</strong> reutilizar <code>formatIfrnErrorMessage(error, fallback)</code> antes de exibir qualquer erro capturado na interface e nunca usar <code>timeout(ms)</code> do RxJS sem fábrica de erro em português. <a href="progresso-projeto.html#erros-portugues-20261130">Detalhes</a>.</p>
+      </section>
       <section class="doc-section searchable" id="painel-logout-tela-branca-20261130">
         <p class="eyebrow">TRANSFERÊNCIA · LOGOUT DO PAINEL · 30/11/2026</p>
         <h2>Transição visual de logout sem tela branca (Cenários A e B)</h2>
