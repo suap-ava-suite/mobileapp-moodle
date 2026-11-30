@@ -464,6 +464,7 @@ function navigationFixture() {
         '@addons/messages/services/messages': { AddonMessages: { isPluginEnabled: async () => true } },
         '@addons/messages/constants': {}, '@addons/notifications/constants': {},
         '../academic-progress/progress.component': {}, '../academic-calendar/calendar-navigation.service': nav, './course-accessibility': {},
+        '../services_mobile/ifrn-error-message': load('../services_mobile/ifrn-error-message'),
     });
     const menu = new IfrnCourseMenuComponent({ init() {} });
     menu.courseId = 7;
@@ -586,7 +587,9 @@ test('template Angular delega sanitização ao Moodle e SCSS compila grade de se
     for (const label of ['Voltar à disciplina', 'aria-current', 'aria-pressed', 'role="status"', 'role="alert"']) assert.ok(html.includes(label));
     const css = require('sass').compile(path.join(root, 'course-calendar.component.scss')).css;
     for (const declaration of ['repeat(7, minmax(0, 1fr))', 'overflow-wrap: anywhere', 'ion-safe-area', ':focus-visible',
-        '.ion-palette-dark', 'prefers-reduced-motion', 'forced-colors: active']) assert.ok(css.includes(declaration), declaration);
+        '.ion-palette-dark', 'prefers-reduced-motion', 'forced-colors: active', 'var(--ifrn-primary, #1351b4)',
+        '--ion-color-primary: var(--calendar-accent)', '#82b1ff']) assert.ok(css.includes(declaration), declaration);
+    assert.doesNotMatch(css, /#08747c|#7ad4d8|#093436/i);
     const course = fs.readFileSync(path.join(root, '../moodle-course/course-menu.html'), 'utf8');
     assert.equal((course.match(/choose\('calendar'\)/g) ?? []).length, 1);
     assert.ok(course.includes('<ifrn-academic-progress'));

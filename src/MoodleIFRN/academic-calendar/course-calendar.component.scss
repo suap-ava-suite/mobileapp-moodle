@@ -2,18 +2,50 @@
     display: flex;
     flex-direction: column;
     block-size: 100%;
-    --calendar-accent: #08747c;
-    --calendar-accent-text: #fff;
+    --calendar-accent: var(--ifrn-primary, #1351b4);
+    --calendar-accent-dark: var(--ifrn-active, #0c326f);
+    --calendar-accent-mid: var(--ifrn-selected-mid, #155bcb);
+    --calendar-accent-soft: var(--ifrn-selected, #eaeff8);
+    --calendar-accent-text: var(--ifrn-primary-contrast, #fff);
+    --calendar-accent-rgb: var(--ifrn-primary-rgb, 19, 81, 180);
+    --calendar-accent-text-rgb: var(--ifrn-primary-contrast-rgb, 255, 255, 255);
     --calendar-surface: var(--ion-item-background, var(--ion-background-color, #fff));
     --calendar-text: var(--ion-text-color, #212529);
     --calendar-line: var(--ion-color-step-250, #b6bdc4);
     --calendar-muted: var(--text-color, var(--calendar-text));
+
+    --primary: var(--calendar-accent);
+    --primary-shade: var(--calendar-accent-dark);
+    --primary-tint: var(--calendar-accent-soft);
+    --primary-contrast: var(--calendar-accent-text);
+    --ion-color-primary: var(--calendar-accent);
+    --ion-color-primary-rgb: var(--calendar-accent-rgb);
+    --ion-color-primary-contrast: var(--calendar-accent-text);
+    --ion-color-primary-contrast-rgb: var(--calendar-accent-text-rgb);
+    --ion-color-primary-shade: var(--calendar-accent-dark);
+    --ion-color-primary-tint: var(--calendar-accent-mid);
+    --core-header-buttons-color: var(--calendar-accent-dark);
+    --core-loading-spinner: var(--calendar-accent);
 }
 
 :host-context(.dark),
 :host-context(.ion-palette-dark) {
-    --calendar-accent: #7ad4d8;
-    --calendar-accent-text: #093436;
+    --calendar-accent: #82b1ff;
+    --calendar-accent-dark: #b3d1ff;
+    --calendar-accent-mid: #3b82f6;
+    --calendar-accent-soft: #1e293b;
+    --calendar-accent-text: #04122b;
+    --calendar-accent-rgb: 130, 177, 255;
+    --calendar-accent-text-rgb: 4, 18, 43;
+}
+
+ion-header ion-toolbar {
+    --border-width: 0 0 3px;
+    --border-color: var(--calendar-accent);
+}
+
+ion-header ion-button {
+    --color: var(--calendar-accent-dark);
 }
 
 .calendar-scroll {
@@ -67,6 +99,10 @@
 .calendar-create {
     --padding-start: 0.5rem;
     --padding-end: 0.5rem;
+    --border-color: var(--calendar-accent);
+    --color: var(--calendar-accent);
+    --background-hover: var(--calendar-accent-soft);
+    --background-activated: var(--calendar-accent-soft);
     min-block-size: 44px;
     margin: 0;
 }
@@ -108,6 +144,7 @@
     ion-button {
         --padding-start: 0;
         --padding-end: 0;
+        --color: var(--calendar-accent);
         min-block-size: 44px;
         margin: 0;
     }
@@ -164,6 +201,10 @@
         color: var(--calendar-accent-text);
         text-decoration: underline;
         font-weight: 700;
+
+        .calendar-dot {
+            background: currentColor;
+        }
     }
 }
 
@@ -171,7 +212,7 @@
     inline-size: 6px;
     block-size: 6px;
     border-radius: 50%;
-    background: currentColor;
+    background: var(--calendar-accent);
 }
 
 .calendar-status {
@@ -179,6 +220,13 @@
     padding: 0.8rem;
     border: 1px solid var(--calendar-line);
     border-radius: 0.5rem;
+}
+
+.calendar-status--error ion-button {
+    --border-color: var(--calendar-accent);
+    --color: var(--calendar-accent);
+    --background-hover: var(--calendar-accent-soft);
+    --background-activated: var(--calendar-accent-soft);
 }
 
 .calendar-status ion-spinner {
@@ -247,6 +295,14 @@
     margin: 0 0 0.8rem;
 }
 
+.calendar-detail ion-button {
+    --background: var(--calendar-accent);
+    --background-activated: var(--calendar-accent-dark);
+    --background-focused: var(--calendar-accent-dark);
+    --background-hover: var(--calendar-accent-mid);
+    --color: var(--calendar-accent-text);
+}
+
 .calendar-day:focus-visible,
 .calendar-display button:focus-visible,
 .calendar-filter select:focus-visible,
@@ -270,5 +326,9 @@
     .calendar-day[aria-pressed='true'],
     .calendar-display button[aria-pressed='true'] {
         border: 2px solid Highlight;
+    }
+
+    .calendar-dot {
+        background: currentColor;
     }
 }
