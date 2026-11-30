@@ -145,16 +145,16 @@ export class SuapProfileBrowserService {
     }
 
     /**
-     * Waits for the shared native browser before opening the requested page.
+     * Aguarda a liberação do navegador nativo compartilhado antes de abrir a página solicitada.
      *
-     * @param attempt Interactive browser request that owns the reservation.
-     * @returns Resolves after opening or disposing a superseded request.
+     * @param attempt Requisição interativa do navegador que detém a reserva.
+     * @returns Resolve após abrir ou descartar uma requisição substituída.
      */
     private async prepareBrowser(attempt: BrowserAttempt): Promise<void> {
         const { page } = attempt;
         try {
-            // A profile refresh uses the same native plugin and can replace this window
-            // without an exit event. Drain it first and block new refreshes until exit.
+            // A atualização de perfil usa o mesmo plugin nativo e pode substituir esta janela
+            // sem disparar evento de saída. Drena-a primeiro e bloqueia novas atualizações até o fechamento.
             const release = await this.painelAva.acquireInAppBrowserLease();
             if (!this.isCurrent(attempt) || attempt.terminal) {
                 release();

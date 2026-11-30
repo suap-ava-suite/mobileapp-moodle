@@ -109,7 +109,7 @@ export function refreshSavedProfileNames(
         try {
             onDisplayNameChanged?.();
         } catch {
-            // Profile persistence remains valid even if the optional refresh marker cannot be stored.
+            // A persistência do perfil continua válida mesmo que o marcador opcional de atualização não possa ser salvo.
         }
     }
 

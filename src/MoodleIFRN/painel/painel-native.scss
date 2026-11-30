@@ -614,7 +614,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
     .painel-card-info-icon:not(.painel-card-info-icon--academic) { padding-inline: 7px; }
 }
 
-// Buttons replace legacy anchors while keeping the original appearance and keyboard focus.
+// Botões substituem âncoras legadas preservando a aparência original e o foco por teclado.
 :host(.highlight_links) .painel-card-link { text-decoration: underline; }
 
 ion-content.diarios-content {
@@ -753,7 +753,7 @@ ion-content.diarios-content {
     }
 
     .painel-card-open .painel-card-title {
-        // Keep the title clear of the 44px favorite tap target and its 20px star.
+        // Mantém o título afastado da área de toque de 44px do favorito e de sua estrela de 20px.
         padding-inline-end: 44px;
         color: var(--diarios-text);
         font-size: 1.3125rem;

@@ -70,7 +70,7 @@ import { App } from './namespace';
                 state.color_mode = saved.color_mode;
             }
         } catch {
-            // ignore corrupt storage
+            // Ignora armazenamento corrompido.
         }
     }
 
@@ -78,7 +78,7 @@ import { App } from './namespace';
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch {
-            // ignore quota / private mode
+            // Ignora erro de cota ou modo privado.
         }
     }
 

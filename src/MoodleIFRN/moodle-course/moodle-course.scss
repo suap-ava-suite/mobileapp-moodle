@@ -560,7 +560,7 @@ page-core-course-contents core-course-format {
     background: transparent;
 }
 
-/* Keep Moodle's real aria-busy lifecycle and show a lightweight course skeleton. */
+/* Mantém o ciclo de vida real de aria-busy do Moodle e exibe um skeleton leve do curso. */
 page-core-course-index page-core-course-contents ion-content > core-loading[aria-busy="true"],
 page-core-course-contents ion-content > core-loading[aria-busy="true"],
 page-core-course-index core-course-format > core-loading[aria-busy="true"] {
@@ -655,7 +655,7 @@ page-core-course-index core-course-format > core-loading[aria-busy="true"] ion-s
     background: var(--ifrn-border-inner, #e6e6e6);
 }
 
-/* Real Moodle section/module nodes are revealed only when the observer sees them in view. */
+/* Os nós reais de seção/módulo do Moodle são revelados apenas quando o observador os detecta na viewport. */
 page-core-course-index.ifrn-course-progressive core-course-section.ifrn-course-progressive-pending,
 page-core-course-index.ifrn-course-progressive core-course-module.ifrn-course-progressive-pending {
     opacity: 0;

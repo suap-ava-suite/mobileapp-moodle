@@ -33,12 +33,12 @@ type ThemeTeacherResponse = {
 };
 
 /**
- * Reads the course contacts in batches, following the IFRN web theme's preferred source.
+ * Lê os contatos dos cursos em lotes, seguindo a fonte preferencial do tema web do IFRN.
  *
- * @param site Authorized Moodle site for these courses.
- * @param courseIds Exact Moodle IDs already authorized in the Panel.
- * @param isCurrent Whether the session and Panel still accept results.
- * @returns Names by course ID.
+ * @param site Site Moodle autorizado para estes cursos.
+ * @param courseIds IDs exatos do Moodle já autorizados no Painel.
+ * @param isCurrent Se a sessão e o Painel ainda aceitam os resultados.
+ * @returns Nomes por ID de curso.
  */
 async function readCourseContacts(site: CoreSite, courseIds: number[], isCurrent: () => boolean): Promise<Map<number, string>> {
     const names = new Map<number, string>();
@@ -52,7 +52,7 @@ async function readCourseContacts(site: CoreSite, courseIds: number[], isCurrent
     for (let offset = 0; offset < courseIds.length && isCurrent(); offset += COURSES_PER_CONTACT_REQUEST) {
         const batch = courseIds.slice(offset, offset + COURSES_PER_CONTACT_REQUEST);
         if (themeAvailable) {
-            // The web theme declares an AJAX function. Use it only if the Moodle mobile service also advertises it.
+            // O tema web declara uma função AJAX. Usa-a somente se o serviço mobile do Moodle também a anunciar.
             const theme = await CoreWS.call<ThemeTeacherResponse>(THEME_TEACHERS_WS, { courseids: batch, courseid: 0 },
                 { siteUrl, wsToken: site.getToken() }).catch(() => undefined);
             if (!isCurrent()) {
@@ -95,18 +95,18 @@ async function readCourseContacts(site: CoreSite, courseIds: number[], isCurrent
 }
 
 /**
- * Looks up the teaching roles in the participants list of a single Moodle course.
+ * Consulta os papéis docentes na lista de participantes de um único curso Moodle.
  *
- * @param site Authorized Moodle site for the course.
- * @param courseId Moodle course ID.
- * @param isCurrent Whether the session and card still accept results.
- * @returns Display names of teachers available to the student.
+ * @param site Site Moodle autorizado para o curso.
+ * @param courseId ID do curso no Moodle.
+ * @param isCurrent Se a sessão e o cartão ainda aceitam os resultados.
+ * @returns Nomes de exibição dos docentes disponíveis para o estudante.
  */
 async function readCourseTeachers(site: CoreSite, courseId: number, isCurrent: () => boolean): Promise<string> {
     const names = new Set<string>();
     for (let page = 0; page < MAX_PARTICIPANT_PAGES && isCurrent(); page++) {
-        // Optional metadata must not start a login or change the active Moodle session.
-        // This Moodle token is used only by the official WS transport for its own site.
+        // Metadados opcionais não devem iniciar login nem alterar a sessão Moodle ativa.
+        // Este token Moodle é usado apenas pelo transporte WS oficial do seu próprio site.
         const participants = await CoreWS.call<CoreUserParticipant[]>(PARTICIPANTS_WS, {
             courseid: courseId,
             options: [
@@ -136,12 +136,12 @@ async function readCourseTeachers(site: CoreSite, courseId: number, isCurrent: (
 }
 
 /**
- * Resolves missing teachers through existing Moodle sessions of the same Panel account.
+ * Resolve docentes ausentes usando sessões Moodle existentes da mesma conta do Painel.
  *
- * @param courses Courses already authorized by the Panel for the active tab.
- * @param panelIdentity Identity of the current Panel account.
- * @param isCurrent Whether the Panel is still showing that account and set of courses.
- * @returns Teacher names by card key.
+ * @param courses Cursos já autorizados pelo Painel para a aba ativa.
+ * @param panelIdentity Identidade da conta atual do Painel.
+ * @param isCurrent Se o Painel ainda exibe essa conta e esse conjunto de cursos.
+ * @returns Nomes dos docentes por chave de cartão.
  */
 export async function loadMoodleTeacherNames(
     courses: readonly NativePainelCourse[],
@@ -176,7 +176,7 @@ export async function loadMoodleTeacherNames(
         if (!saved || !isCurrent()) {
             return;
         }
-        // getSite retrieves the saved session without activating it.
+        // getSite recupera a sessão salva sem ativá-la.
         const site = await CoreSites.getSite(saved.id).catch(() => undefined);
         if (!site) {
             return;

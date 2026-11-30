@@ -1,5 +1,5 @@
-// Anonymous HTTP probe of the launch URL currently visible in Chrome.
-// Uses an in-memory anonymous cookie jar; never prints query strings, cookies or bodies.
+// Sonda HTTP anônima da URL de abertura atualmente visível no Chrome.
+// Usa um cookie jar anônimo em memória; nunca imprime query strings, cookies ou corpos de resposta.
 const {execFileSync}=require('node:child_process');
 (async()=>{
  const xml=execFileSync('adb',['shell','cat','/data/local/tmp/ifrn-course-window.xml'],{encoding:'utf8'});

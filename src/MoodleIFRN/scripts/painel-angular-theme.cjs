@@ -2,11 +2,11 @@
 const postcss = require('postcss');
 const selectors = require('postcss-selector-parser');
 
-/** Reuses the existing iframe theme inside Angular's component style boundary. */
+/** Reutiliza o tema existente do iframe dentro do encapsulamento de estilos do componente Angular. */
 function painelAngularTheme(css) {
     const sheet = postcss.parse(css);
     sheet.walkRules(rule => {
-        // Keyframe selectors are animation steps, not DOM selectors.
+        // Seletores de keyframe são etapas de animação, não seletores DOM.
         for (let parent = rule.parent; parent; parent = parent.parent) {
             if (parent.type === 'atrule' && /keyframes$/i.test(parent.name)) return;
         }
@@ -24,7 +24,7 @@ function painelAngularTheme(css) {
                     if (!root) { previousHost = undefined; continue; }
                     const modifiers = nodes.filter(node => node !== root);
                     const inheritedDark = modifiers.some(node => node.type === 'class' && node.value === 'dark');
-                    // body.foo ion-app is the same local host, not a descendant host.
+                    // body.foo ion-app é o mesmo host local, não um host descendente.
                     if (previousHost && !modifiers.length && root.prev()?.type === 'combinator' && root.prev().value.trim() === '') {
                         root.prev().remove();
                         root.remove();
@@ -40,8 +40,8 @@ function painelAngularTheme(css) {
         }).processSync(rule.selector);
     });
     sheet.walkDecls(decl => {
-        // Cordova/Ionic owns system bar and cutout measurements. In the standalone
-        // panel env() can be zero on Android; it must not reset the native host.
+        // O Cordova/Ionic controla as medições das barras do sistema e recortes (cutouts). No painel
+        // independente env() pode ser zero no Android; isso não deve redefinir o host nativo.
         if (decl.parent.type === 'rule' && decl.parent.selector === ':host' &&
             /^--ion-safe-area-(top|right|bottom|left)$/.test(decl.prop)) {
             decl.value = 'inherit';

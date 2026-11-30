@@ -20,9 +20,9 @@ export interface NativePainelCourse extends DashboardCourse, PainelFilterableCou
     key: string;
     academicProgram?: string;
     academicCode?: string;
-    /** Undefined means missing metadata. An empty string means the supplied assignments are inactive. */
+    /** Undefined indica metadados ausentes. String vazia indica que os vínculos informados estão inativos. */
     teacherNames?: string;
-    /** Card label for the course category; distinct from the Moodle site used to open it. */
+    /** Rótulo do cartão para a categoria do curso; distinto do site Moodle usado para abri-lo. */
     environmentLabel?: string;
     isAcademicEnvironment: boolean;
     publicationStatus?: 'published' | 'unpublished';
@@ -37,31 +37,31 @@ export interface NativePainelModel {
 type FilterLabels = Partial<Record<PainelFacet, ReadonlyMap<string, string>>>;
 
 /**
- * Keeps only plain records from the API.
+ * Mantém apenas registros simples retornados pela API.
  *
- * @param value Untrusted API field.
- * @returns A record or an empty record.
+ * @param value Campo não confiável da API.
+ * @returns Um registro ou um objeto vazio.
  */
 function object(value: unknown): Record<string, unknown> {
     return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
 /**
- * Picks a non-empty display string without coercing objects.
+ * Seleciona a primeira string de exibição não vazia sem converter objetos em texto.
  *
- * @param values Candidate API values.
- * @returns The first usable string.
+ * @param values Valores candidatos da API.
+ * @returns A primeira string utilizável.
  */
 function text(...values: unknown[]): string {
     return values.find((value): value is string => typeof value === 'string' && !!value.trim())?.trim() || '';
 }
 
 /**
- * Ignores the placeholders sent when an academic program has no registered name.
+ * Ignora os placeholders enviados quando um curso acadêmico não possui nome cadastrado.
  *
- * @param code Academic program code.
- * @param values Candidate labels from the dashboard.
- * @returns The first program name available.
+ * @param code Código do curso acadêmico.
+ * @param values Rótulos candidatos vindos do painel.
+ * @returns O primeiro nome de curso acadêmico disponível.
  */
 function readAcademicProgramName(code: string | undefined, ...values: unknown[]): string {
     const unregisteredProgram = /^Curso\s+(?:desconhecido|\d+|\[\d+\], favor solicitar o cadastro)$/i;
@@ -71,10 +71,10 @@ function readAcademicProgramName(code: string | undefined, ...values: unknown[])
 }
 
 /**
- * Keeps publication indicators limited to explicit visibility values from the dashboard API.
+ * Mantém os indicadores de publicação restritos a valores explícitos de visibilidade da API do painel.
  *
- * @param value Raw course visibility field.
- * @returns Known publication state, or undefined when the API did not provide one.
+ * @param value Campo bruto de visibilidade do curso.
+ * @returns Estado de publicação conhecido, ou undefined quando a API não o informar.
  */
 function readPublicationStatus(value: unknown): NativePainelCourse['publicationStatus'] {
     if (value === true || value === 1 || value === '1') {
@@ -88,10 +88,10 @@ function readPublicationStatus(value: unknown): NativePainelCourse['publicationS
 }
 
 /**
- * Reads docent names only from fields already present in the authenticated dashboard payload.
+ * Lê nomes de docentes apenas dos campos já presentes no payload autenticado do painel.
  *
- * @param source Raw course row.
- * @returns Unique lecturer names, an empty string for inactive assignments, or undefined when missing.
+ * @param source Registro bruto do curso.
+ * @returns Nomes únicos dos docentes, string vazia para vínculos inativos ou undefined quando ausente.
  */
 function readTeacherNames(source: Record<string, unknown>): string | undefined {
     const turma = object(source['turma']);
@@ -230,12 +230,12 @@ function readCourseFilterOptions(
 }
 
 /**
- * Maps the existing owner-validated dashboard; never reads credentials or creates a cache.
+ * Mapeia o painel já validado para o proprietário atual; nunca lê credenciais nem cria cache.
  *
- * @param raw Dashboard already checked by PainelAvaService for the current owner.
- * @param profile Current account profile, or null.
- * @param accountIdentity Verified profile identity, used only to scope in-memory UI state.
- * @returns Native view model, or null when dashboard data is absent.
+ * @param raw Painel já verificado pelo PainelAvaService para o proprietário atual.
+ * @param profile Perfil da conta atual, ou null.
+ * @param accountIdentity Identidade verificada do perfil, usada apenas para isolar o estado de UI em memória.
+ * @returns Modelo nativo de visualização, ou null quando os dados do painel estiverem ausentes.
  */
 export function buildNativePainelModel(
     raw: unknown,
@@ -274,7 +274,7 @@ export function buildNativePainelModel(
             const discipline = object(source['disciplina']);
             const academicCourse = object(source['curso']);
             const enrolment = object(source['autoinscricao']);
-            const id = Number(source['id']); // The API id is Moodle's id, never the SUAP diário id.
+            const id = Number(source['id']); // O id da API é o ID do Moodle, nunca o ID do diário SUAP.
             const viewurl = text(source['viewurl'], source['url']);
             const moodleTitle = text(source['fullname'], source['name']);
             const disciplineName = text(discipline['descricao'], source['disciplina_descricao'], source['componente_curricular']);
@@ -374,17 +374,17 @@ export function buildNativePainelModel(
         if (photoValue && url.protocol === 'https:' && !url.username && !url.password) {
             photo = url.href;
         }
-    } catch { /* A missing photo never blocks the dashboard. */ }
+    } catch { /* Uma foto ausente nunca bloqueia o painel. */ }
 
     return { name, photo, accountIdentity, groups };
 }
 
 /**
- * Applies only the names that were missing from the authenticated dashboard.
+ * Aplica apenas os nomes que estavam ausentes no painel autenticado.
  *
- * @param courses Current cards.
- * @param names Names found in the Moodle participants list, by card key.
- * @returns Cards with teacher names added to the display and search.
+ * @param courses Cartões atuais.
+ * @param names Nomes encontrados na lista de participantes do Moodle, por chave do cartão.
+ * @returns Cartões com os nomes de docentes adicionados à exibição e à busca.
  */
 export function withMoodleTeacherNames(
     courses: readonly NativePainelCourse[],

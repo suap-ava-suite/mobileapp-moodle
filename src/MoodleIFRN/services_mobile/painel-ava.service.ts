@@ -525,7 +525,7 @@ export class PainelAvaService {
             const timer = setTimeout(() => finish(false), REQUEST_TIMEOUT_MS);
             this.cancelProfileRefresh = () => finish(false);
             subscriptions.push(browser.on('loadstart').subscribe(event => {
-                // CoreOpener can append the current Moodle language to this URL.
+                // O CoreOpener pode anexar o idioma atual do Moodle a esta URL.
                 if (!isProfilePage(event.url)) {
                     finish(false);
                 }

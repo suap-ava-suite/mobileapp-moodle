@@ -71,7 +71,7 @@ import { hasOAuthProfileMode, OAUTH_PROFILE_KEY } from './oauth-profile';
             url.searchParams.delete('token');
             window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
         } catch {
-            // ignore
+            // Ignora falha ao atualizar a URL no histórico.
         }
     }
 

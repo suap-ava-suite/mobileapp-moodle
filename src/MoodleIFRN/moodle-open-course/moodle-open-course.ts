@@ -295,8 +295,8 @@ export class MoodleOpenCoursePage implements OnDestroy {
             return;
         }
 
-        // Course tap already expresses intent. If its Moodle session is missing,
-        // authenticate inside the Panel's SUAP-capable IAB and resume this course.
+        // O toque no curso já expressa a intenção. Se a sessão Moodle estiver ausente,
+        // autentica no InAppBrowser com suporte ao SUAP do Painel e retoma este curso.
         await this.tryOpenOrPromptConnect(true);
     }
 
@@ -493,11 +493,11 @@ export class MoodleOpenCoursePage implements OnDestroy {
         this.moodleSite.hideNativeCourseHandoff();
     }
 
-    /** Translate a known local database miss without exposing raw storage errors in the UI.
+    /** Traduz uma ausência conhecida no banco de dados local sem expor erros brutos de armazenamento na UI.
      *
-     * @param error Error to display.
-     * @param fallback Generic message for non-Error values.
-     * @returns User-facing message.
+     * @param error Erro a ser exibido.
+     * @param fallback Mensagem genérica para valores que não são instâncias de Error.
+     * @returns Mensagem amigável para o usuário.
      */
     private getUserFacingError(error: unknown, fallback: string): string {
         const message = typeof error === 'object' && error !== null && 'message' in error

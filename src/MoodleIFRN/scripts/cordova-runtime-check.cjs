@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-/** Rejects a missing/empty platform bridge before Angular can bundle a broken native app. */
+/** Rejeita uma ponte de plataforma ausente ou vazia antes que o Angular empacote um app nativo quebrado. */
 function assertCordovaRuntime(root, platform) {
     if (!['android', 'ios'].includes(platform)) throw new Error('Plataforma Cordova inválida.');
     const file = path.join(root, 'platforms', platform, 'platform_www', 'cordova.js');
@@ -18,7 +18,7 @@ function assertCordovaRuntime(root, platform) {
     return file;
 }
 
-/** Read-only build guard: never silently reapplies or overwrites a user's core modifications. */
+/** Guard de build somente leitura: nunca reaplica nem sobrescreve silenciosamente modificações no núcleo feitas pelo usuário. */
 function assertStandardSessionCore(root, targets) {
     targets ??= JSON.parse(fs.readFileSync(path.join(root, 'src/MoodleIFRN/patches/p0.4-session-isolation.manifest.json'), 'utf8')).targets;
     const hash = content => crypto.createHash('sha256').update(content.toString('utf8').replace(/\r\n/g, '\n')).digest('hex');

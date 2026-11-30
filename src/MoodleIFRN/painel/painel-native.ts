@@ -197,7 +197,7 @@ export class PainelNativeComponent {
                     this.colorMode.set(saved['color_mode']);
                 }
             }
-        } catch { /* Corrupt preferences do not prevent rendering. */ }
+        } catch { /* Preferências corrompidas não impedem a renderização. */ }
     }
 
     toggleFilters(trigger: HTMLButtonElement): void {
@@ -212,7 +212,7 @@ export class PainelNativeComponent {
         if (!this.data() || this.section() === 'filter') {
             return;
         }
-        // Keep the rendered options in place while the filter is collapsing.
+        // Mantém as opções renderizadas no lugar enquanto o filtro está sendo recolhido.
         this.expandedFilter.set(null);
         this.filterState.update(({ applied }) => ({ applied, draft: applied }));
         this.filterTrigger = trigger;

@@ -283,10 +283,10 @@ function safeLogPayload(payload: Record<string, unknown>): string {
 }
 
 /**
- * Extract function names only; stack paths, URLs, query strings and error text are discarded.
+ * Extrai apenas nomes de funções; caminhos de stack, URLs, query strings e texto de erro são descartados.
  *
- * @param error Error whose stack should be reduced to function names.
- * @returns Safe function names from up to eight stack frames.
+ * @param error Erro cuja stack deve ser reduzida a nomes de funções.
+ * @returns Nomes de funções seguros de até oito frames da stack.
  */
 function safeErrorFrames(error: unknown): string[] {
     const stack = (error as { stack?: unknown } | null)?.stack;
@@ -795,9 +795,9 @@ export class MoodleSiteService {
 
         this.navigationShellInitialized = true;
         document.addEventListener('ionBackButton', this.onIfrnCourseBackButton);
-        // ion-back-button uses the Ionic router outlet's per-tab history and
-        // can reveal a previous course page after returning to the IFRN panel.
-        // Handle the course-index toolbar button before Ionic pops that stack.
+        // O ion-back-button usa o histórico por aba do router outlet do Ionic e
+        // pode revelar uma página de curso anterior após retornar ao Painel IFRN.
+        // Trata o botão da barra do índice do curso antes que o Ionic desempilhe essa pilha.
         document.addEventListener('click', this.onIfrnCourseBackClick, true);
         this.ensurePainelRouteRegistered();
         document.documentElement.classList.add('ifrn-shell');
@@ -819,9 +819,9 @@ export class MoodleSiteService {
             }
             if (path.includes('/login/painel')) {
                 this.redirectingToPainel = false;
-                // The Router can return here before course-origin flags are set,
-                // while session restoration is still pending. The active
-                // sessionOpening itself identifies the cancellable handoff.
+                // O Router pode retornar aqui antes de as flags de origem do curso serem definidas,
+                // enquanto a restauração da sessão ainda está pendente. O próprio
+                // sessionOpening ativo identifica o handoff cancelável.
                 const returnedToPanel = normalizeAppPath(path) === '/login/painel';
                 if (!returnedToPanel || !this.cancelCourseOpeningForPanelExit(false)) {
                     this.hideNativeCourseHandoff();
@@ -887,9 +887,9 @@ export class MoodleSiteService {
         }
 
         const operation = this.courseOpening || this.sessionOpening;
-        // During session restoration the course-origin marker is not set until
-        // enrollment is verified. The active sessionOpening itself proves that
-        // this cancellable handoff came from a selected course.
+        // Durante a restauração da sessão, o marcador de origem do curso só é definido após
+        // a verificação da matrícula. O próprio sessionOpening ativo comprova que
+        // este handoff cancelável veio de um curso selecionado.
         if (!operation || (!this.sessionOpening && sessionStorage.getItem(COURSE_ORIGIN_KEY) !== 'painel')) {
             return false;
         }
@@ -933,7 +933,7 @@ export class MoodleSiteService {
         this.hideNativeCourseHandoff();
     }
 
-    /** Allows an explicit retry after a browser that never returned; keeps the course and all sessions. */
+    /** Permite uma nova tentativa explícita após um navegador que nunca retornou; mantém o curso e todas as sessões. */
     releaseOAuthBrowserWait(): void {
         this.cancelCourseOAuthBrowser();
         void CoreConfig.delete(LOGIN_SSO_LAUNCH_DATA).catch(() => undefined);
@@ -964,7 +964,7 @@ export class MoodleSiteService {
         }
     }
 
-    /** Browser session result used by the bridge to distinguish cancel from callback. */
+    /** Resultado da sessão do navegador usado pela ponte para distinguir cancelamento de callback. */
     hasCourseOAuthCallbackReceived(): boolean {
         return this.oauthCallbackReceived;
     }
@@ -993,13 +993,13 @@ export class MoodleSiteService {
             try {
                 show = new URL(url).origin === SUAP_ORIGIN;
             } catch {
-                // Non-HTTP redirects remain hidden.
+                // Redirecionamentos não HTTP permanecem ocultos.
             }
             try {
                 if (show) browser.show();
                 else browser.hide();
             } catch {
-                // Keep native handoff as fallback.
+                // Mantém o handoff nativo como fallback.
             }
         };
         this.courseOAuthBrowserSubscriptions = [
@@ -1279,16 +1279,16 @@ export class MoodleSiteService {
     }
 
     /**
-     * Observe rendered course sections/modules and release the observer with the route.
+     * Observa seções e módulos renderizados do curso e libera o observador junto com a rota.
      *
-     * @param courseId Exact Moodle course selected in the panel.
+     * @param courseId ID exato do curso Moodle selecionado no Painel.
      */
     private startNativeCourseProgression(courseId: number): void {
         this.stopNativeCourseProgression();
         this.disposeCourseProgression = observeNativeCourseProgression(document, courseId);
     }
 
-    /** Disconnect the reveal observers and make any pending offscreen nodes visible. */
+    /** Desconecta os observadores de revelação e torna visíveis quaisquer nós pendentes fora da tela. */
     private stopNativeCourseProgression(): void {
         this.disposeCourseProgression?.();
         this.disposeCourseProgression = undefined;
@@ -1481,7 +1481,7 @@ export class MoodleSiteService {
         if (previous) {
             if (previous.attempt.active === false) {
                 previous.attempt.cancel();
-                // A retry can arrive before the cancelled attempt's finally runs.
+                // Uma nova tentativa pode chegar antes da execução do finally da tentativa cancelada.
                 const restart = (): Promise<'opened' | 'need-connect' | 'cancelled'> => isOwnerCurrent()
                     ? this.ensureSessionAndOpenCourse(courseId, resolvedSiteUrl, courseName, origin)
                     : Promise.resolve('cancelled');
@@ -1500,8 +1500,8 @@ export class MoodleSiteService {
         this.cancelledOpeningForPanelCourseId = undefined;
         this.cancelledCourseId = undefined;
         this.setPendingOpenCourse({ courseId, siteUrl: resolvedSiteUrl, courseName });
-        // Cover session restoration/validation too: activating a stored Moodle site can
-        // briefly expose its legacy landing page before the selected course is routed.
+        // Cobre também a restauração/validação de sessão: ativar um site Moodle armazenado pode
+        // expor brevemente sua página inicial legada antes do roteamento para o curso selecionado.
         this.showNativeCourseHandoff(courseName, 'Verificando sessão…');
         const opening: NonNullable<MoodleSiteService['sessionOpening']> = {
             courseId,
@@ -1554,7 +1554,7 @@ export class MoodleSiteService {
         return promise;
     }
 
-    /** Captures the account and login generation without retaining or logging any credentials. */
+    /** Captura a conta e a geração de login sem reter nem registrar credenciais em log. */
     private captureCourseOpeningOwner(): () => boolean {
         const generation = this.courseSsoGeneration;
         const keys = ['ifrn_painel_owner', 'ifrn_username', COURSE_SESSION_EPOCH_KEY];
@@ -1757,8 +1757,8 @@ export class MoodleSiteService {
         siteUrl = IFRN_MOODLE_PRESENCIAL_URL,
         attempt?: CourseOpeningAttempt,
     ): Promise<MoodleIdentityEnsureResult> {
-        // The caller can cancel its wait. An activation that already reached Moodle
-        // must still settle before another course reads or changes the current site.
+        // O chamador pode cancelar sua espera. Uma ativação que já chegou ao Moodle
+        // ainda precisa concluir antes que outro curso leia ou altere o site atual.
         await this.nativeCourseLoginQueue.idle();
         attempt?.assertActive();
         const resolved = resolveMoodleSiteUrl(siteUrl);
@@ -1838,7 +1838,7 @@ export class MoodleSiteService {
                         { siteIdPresent: true },
                     );
                 } else {
-                    // Serialize the actual mutation alongside official Moodle SSO callbacks.
+                    // Serializa a mutação efetiva junto aos callbacks oficiais de SSO do Moodle.
                     const loaded = await this.nativeCourseLoginQueue.run(
                         () => CoreSites.loadSite(storedId),
                         () => attempt?.assertActive(),
@@ -2159,17 +2159,17 @@ export class MoodleSiteService {
         try {
             // eslint-disable-next-line no-console
             console.log(COURSE_LOG, 'chamando openNativeCourse', safeLogPayload({ courseId, siteIdPresent: !!siteId }));
-            // Observe route errors immediately, but retain the opening lock until the
-            // native navigation settles. A rejected navigation cannot activate the
-            // course route, so report it without waiting for the route's 45s timeout.
+            // Observa erros de rota imediatamente, mas mantém o bloqueio de abertura até a
+            // navegação nativa estabilizar. Uma navegação rejeitada não ativa a rota
+            // do curso, então reporta o erro sem aguardar o timeout de 45s da rota.
             const navigate = async (): Promise<void> => {
                 const routeResult = navigation.promise.then(
                     () => ({ status: 'fulfilled' as const }),
                     (reason: unknown) => ({ status: 'rejected' as const, reason }),
                 );
                 try {
-                    // The navigation itself can destroy the initiating page. The Router
-                    // owns cancellation from dispatch until the course is ready.
+                    // A própria navegação pode destruir a página iniciadora. O Router
+                    // controla o cancelamento do disparo até o curso ficar pronto.
                     if (this.sessionOpening?.attempt === attempt) {
                         this.sessionOpening.detachOrigin?.();
                         const resume = this.oauthReturnNavigating;
@@ -2193,8 +2193,8 @@ export class MoodleSiteService {
             }
             assertSessionStillCurrent();
 
-            // Confirm that the requested native course shell is ready before waiting
-            // for its real Moodle content. Keep the same IFRN cover mounted throughout.
+            // Confirma que a estrutura nativa do curso solicitado está pronta antes de aguardar
+            // o conteúdo real do Moodle. Mantém a mesma cobertura IFRN montada durante todo o processo.
             await attempt.stage(
                 'course-shell-ready',
                 () => this.waitForNativeCourseShell(courseId, attempt),
@@ -2204,8 +2204,8 @@ export class MoodleSiteService {
             );
             assertSessionStillCurrent();
 
-            // The native core-loading stays behind the cover. Releasing it only after Moodle
-            // exposes usable course content avoids switching to a second visible skeleton.
+            // O core-loading nativo permanece atrás da cobertura. Liberá-la apenas depois que o Moodle
+            // expõe conteúdo utilizável do curso evita alternar para um segundo skeleton visível.
             this.showNativeCourseHandoff(
                 this.getPendingOpenCourse()?.courseName,
                 'Carregando conteúdo…',
@@ -2257,11 +2257,11 @@ export class MoodleSiteService {
     }
 
     /**
-     * Wait for the matching course header and IFRN theme before removing the simple handoff.
+     * Aguarda o cabeçalho correspondente do curso e o tema IFRN antes de remover o handoff simples.
      *
-     * @param courseId Exact Moodle course selected by the user.
-     * @param attempt Active opening attempt.
-     * @returns Promise resolved after the themed header is painted.
+     * @param courseId ID exato do curso Moodle selecionado pelo usuário.
+     * @param attempt Tentativa de abertura ativa.
+     * @returns Promise resolvida após a pintura do cabeçalho com o tema.
      */
     private waitForNativeCourseShell(courseId: number, attempt: CourseOpeningAttempt): Promise<void> {
         let previousReason = '';
@@ -2278,23 +2278,23 @@ export class MoodleSiteService {
     }
 
     /**
-     * Wait for the requested Moodle content without polling or editing its DOM.
+     * Aguarda o conteúdo Moodle solicitado sem polling e sem editar o DOM.
      *
-     * @param courseId Exact course selected by the user.
-     * @param attempt Active opening attempt, used to stop observation on explicit cancellation.
-     * @returns Promise resolved after real course content is visible and painted.
+     * @param courseId ID exato do curso selecionado pelo usuário.
+     * @param attempt Tentativa de abertura ativa, usada para interromper a observação em cancelamento explícito.
+     * @returns Promise resolvida após o conteúdo real do curso ficar visível e pintado.
      */
     private waitForNativeCourseContent(courseId: number, attempt: CourseOpeningAttempt): Promise<void> {
         return this.waitForNativeCourseReadiness(courseId, attempt, isNativeCourseContentReady);
     }
 
     /**
-     * Observe a readiness predicate without polling the main thread.
+     * Observa um predicado de prontidão sem fazer polling na thread principal.
      *
-     * @param courseId Exact Moodle course selected by the user.
-     * @param attempt Active opening attempt.
-     * @param isReady Read-only readiness predicate for this course.
-     * @returns Promise resolved after a matching state is painted.
+     * @param courseId ID exato do curso Moodle selecionado pelo usuário.
+     * @param attempt Tentativa de abertura ativa.
+     * @param isReady Predicado somente leitura de prontidão para este curso.
+     * @returns Promise resolvida após a pintura do estado correspondente.
      */
     private waitForNativeCourseReadiness(
         courseId: number,
@@ -2349,7 +2349,7 @@ export class MoodleSiteService {
                     return;
                 }
 
-                // Give Angular/Ionic one painted frame after the readiness marker is present.
+                // Aguarda um frame pintado do Angular/Ionic após o marcador de prontidão estar presente.
                 frame = requestAnimationFrame(() => {
                     frame = 0;
                     try {
@@ -2367,7 +2367,7 @@ export class MoodleSiteService {
                 });
             };
 
-            /** Schedules a single readiness check after the next DOM paint. */
+            /** Agenda uma única verificação de prontidão após a próxima pintura do DOM. */
             function scheduleCheck(): void {
                 if (!settled && !frame) {
                     frame = requestAnimationFrame(inspect);
@@ -2773,8 +2773,8 @@ export class MoodleSiteService {
                 acceptToken: async (url, attempt) => {
                     attempt.assertActive();
                     this.oauthCallbackReceived = true;
-                    // Use Moodle's official passport/token/site validation. No experimental
-                    // session ledger or native credential fencing is installed by IFRN.
+                    // Usa a validação oficial de passport/token/site do Moodle. Nenhum registro
+                    // experimental de sessão ou isolamento nativo de credenciais é instalado pelo IFRN.
                     await this.nativeCourseLoginQueue.run(
                         () => CoreCustomURLSchemes.handleCustomURL(url),
                         () => {

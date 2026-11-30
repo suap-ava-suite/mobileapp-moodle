@@ -100,7 +100,7 @@ async function loadDashboard(force: boolean): Promise<DashboardData> {
 }
 
 /**
- * @param force true = invalidate + refetch (refresh / retry).
+ * @param force Se true, invalida o cache e busca novamente os dados (atualização ou nova tentativa).
  */
 async function loadRoute(force: boolean): Promise<void> {
     const routeStartedAt = performance.now();

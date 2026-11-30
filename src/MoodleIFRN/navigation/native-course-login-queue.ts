@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-/** Serializes non-cancellable changes to the native Moodle session. */
+/** Serializa alterações não canceláveis na sessão nativa do Moodle. */
 export class NativeCourseLoginQueue {
 
     private settled: Promise<void> = Promise.resolve();
@@ -25,7 +25,7 @@ export class NativeCourseLoginQueue {
 
             return result;
         });
-        // Failure/cancellation cannot poison the lane or release it before native work settles.
+        // Falhas ou cancelamentos não podem corromper a fila nem liberá-la antes que o trabalho nativo conclua.
         this.settled = task.then(() => undefined, () => undefined);
 
         return task;

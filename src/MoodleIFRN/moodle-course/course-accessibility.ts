@@ -149,7 +149,7 @@ export class IfrnCourseAccessibilityService {
         BOOL_KEYS.forEach((key) => {
             body.classList.toggle(key, !!this.state[key]);
         });
-        // Remove a legacy class left by an older mobile accessibility preference.
+        // Remove uma classe legada deixada por uma preferência antiga de acessibilidade mobile.
         body.classList.remove('big_cursor');
 
         COLOR_MODE_OPTIONS.forEach((mode) => {

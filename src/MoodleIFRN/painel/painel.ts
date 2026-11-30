@@ -130,12 +130,12 @@ export class PainelPage implements OnInit, OnDestroy {
     }
 
     private reloadPainelFrame(): void {
-        // Compatibility name for existing resume/profile callbacks: the UI is now Angular.
+        // Nome mantido por compatibilidade com callbacks de retomada/perfil: a UI agora é Angular.
         this.loadNativeDashboard();
     }
 
     private loadNativeDashboard(): void {
-        // getDashboard keeps the existing owner/expiry checks. No new authentication/cache path.
+        // getDashboard mantém as verificações de proprietário e expiração. Nenhum novo caminho de autenticação ou cache.
         const raw = this.painelAva.getDashboard();
         const oauth = readOAuthProfile();
         const dashboard = buildNativePainelModel(raw, oauth?.profile || this.painelAva.getProfile(), oauth?.identity);
@@ -433,8 +433,8 @@ export class PainelPage implements OnInit, OnDestroy {
 
         const origin = new AbortController();
         this.courseOpeningOrigin = origin;
-        // Mount the shared cover before the panel marks its course card busy.
-        // This prevents a brief panel-only loading label before the handoff appears.
+        // Monta a cobertura compartilhada antes de o Painel marcar o cartão da disciplina como ocupado.
+        // Evita um rótulo breve de carregamento somente no Painel antes de o handoff aparecer.
         this.moodleSite.showNativeCourseHandoff(courseName);
         this.openingCourse = true;
         this.painelAva.stopProfileRefresh();
@@ -452,7 +452,7 @@ export class PainelPage implements OnInit, OnDestroy {
                     return;
                 }
             } catch (error) {
-                // A failed handoff can still be visible on the intended course while the panel is cached.
+                // Um handoff com falha ainda pode estar visível no curso desejado enquanto o Painel está em cache.
                 if (this.destroyed || (origin.signal.aborted && !isCourseIndexPath(CoreNavigator.getCurrentPath() || '', id))) {
                     return;
                 }
@@ -497,7 +497,7 @@ export class PainelPage implements OnInit, OnDestroy {
                 ambienteId: envId,
             }));
         } catch {
-            // ignore storage quota
+            // Ignora cota de armazenamento.
         }
 
         await CoreNavigator.navigate('/login/painel-enrol', {
@@ -522,8 +522,8 @@ export class PainelPage implements OnInit, OnDestroy {
         let loading: Awaited<ReturnType<typeof CoreLoadings.show>> | undefined;
 
         try {
-            // CoreSites.logout opens the Moodle /logout route, whose content is only
-            // core-loading. Keep a visible app-level transition over that route.
+            // CoreSites.logout abre a rota /logout do Moodle, cujo conteúdo é apenas
+            // core-loading. Mantém uma transição visível em nível de app sobre essa rota.
             loading = await CoreLoadings.show('Saindo da conta…');
             await this.moodleSite.logoutActiveAccount();
             await CoreNavigator.navigate('/login/marketplace-ifrn', { reset: true, animated: false });
@@ -560,7 +560,7 @@ export class PainelPage implements OnInit, OnDestroy {
                 }
             }
         } catch {
-            // ignore cross-origin restrictions in edge environments
+            // Ignora restrições de cross-origin em ambientes específicos.
         }
     }
 

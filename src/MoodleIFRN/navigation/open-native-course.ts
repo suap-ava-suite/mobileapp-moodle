@@ -27,7 +27,7 @@ export async function openNativeCourse(courseId: number, navigationOwner?: symbo
     // página de curso antiga na pilha Ionic da aba. Sempre abrir a rota nativa
     // como raiz evita que Voltar reabra o curso anterior.
     const path = `/main/${MAIN_MENU_HOME_PAGE_NAME}/course/${courseId}`;
-    // Await the Angular route itself. CoreNavigator also waits for the WebView to exit fullscreen.
+    // Aguarda a própria rota Angular. O CoreNavigator também aguarda a WebView sair de tela cheia.
     const navigation = NavController.navigateRoot([path], { animated: false, info: navigationOwner });
     if (document.fullscreenElement) {
         void document.exitFullscreen().catch(() => undefined);

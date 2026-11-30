@@ -1,9 +1,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// Angular 20.3: animate.enter/leave may schedule afterNextRender on an already
-// destroyed Ionic view during site switching (NG0911). Keep the loading content
-// and its existing CSS hide workaround; omit only the framework animation hooks.
+// Angular 20.3: animate.enter/leave pode agendar afterNextRender em uma view Ionic
+// já destruída durante a troca de site (NG0911). Mantém o conteúdo do loading e seu
+// contorno de ocultação CSS existente; omite apenas os hooks de animação do framework.
 function loadingWithoutViewAnimations(source) {
     if (!source.includes('class="core-loading-container"')) {
         throw new Error('Core loading template changed; review the IFRN animation compatibility patch.');

@@ -1,5 +1,5 @@
-// Build the web payload for Android, including Cordova bootstrap and the local pt-br table.
-// Run from the repository root. Then run cordova prepare android and Gradle assembleDebug.
+// Gera o payload web para Android, incluindo o bootstrap Cordova e a tabela local pt-br.
+// Execute na raiz do repositório. Depois execute cordova prepare android e Gradle assembleDebug.
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
@@ -8,8 +8,8 @@ const root = path.resolve(__dirname, '../../..');
 const logPath = path.join(root, 'src/MoodleIFRN/docs/auditoria-fluxo-2026-10-19/course-opening-cordova-build.log');
 fs.mkdirSync(path.dirname(logPath), {recursive:true});
 const log = fs.openSync(logPath, 'w');
-// Keep the targeted Android InAppBrowser inset fix versioned in MoodleIFRN;
-// Cordova prepare copies this patched source into the platform project.
+// Mantém a correção específica de insets do InAppBrowser Android versionada em MoodleIFRN;
+// o cordova prepare copia esse arquivo corrigido para o projeto da plataforma.
 const iabPatch = spawnSync(process.execPath, ['src/MoodleIFRN/scripts/patch-inappbrowser-layout.cjs'], {
     cwd: root, stdio: ['ignore', log, log],
 });
@@ -18,8 +18,8 @@ if (iabPatch.error || iabPatch.status !== 0) {
     console.error('Android InAppBrowser patch failed; inspect ' + logPath);
     process.exit(iabPatch.status || 1);
 }
-// ng run does not execute ionic:build:before. Regenerate the configuration so
-// trusted sites (and other config changes) really reach the packaged app.
+// ng run não executa ionic:build:before. Regenera a configuração para que
+// sites confiáveis (e outras alterações de config) cheguem de fato ao app empacotado.
 const buildEnvironment = { ...process.env, NODE_ENV: 'development' };
 const envResult = spawnSync(process.execPath, ['node_modules/gulp/bin/gulp.js', 'env'], {
     cwd: root, env: buildEnvironment, stdio: ['ignore', log, log],

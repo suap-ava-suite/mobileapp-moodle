@@ -14,7 +14,7 @@
 
 import { ChangeDetectionStrategy, Component, Input, signal, type AfterViewInit, type OnDestroy } from '@angular/core';
 
-/** Angular cover shown while the Moodle-native course route is prepared. */
+/** Cobertura Angular exibida enquanto a rota nativa do curso Moodle é preparada. */
 @Component({
     selector: 'ifrn-course-loading',
     standalone: true,

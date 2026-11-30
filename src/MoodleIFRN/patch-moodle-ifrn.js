@@ -35,8 +35,8 @@ const FILES = {
 };
 
 /**
- * Keep native course tabs under the activated course route. Router.url can
- * still point at the previous IFRN bridge during Android WebView navigation.
+ * Mantém as abas nativas do curso sob a rota ativada do curso. Router.url ainda pode
+ * apontar para a ponte IFRN anterior durante a navegação da WebView no Android.
  */
 function patchCourseIndexRoute() {
     let content = readFile(FILES.courseIndex);
@@ -60,7 +60,7 @@ function patchCourseIndexRoute() {
     console.log('✔ core course index — abas usam a rota ativada do curso');
 }
 
-/** Reserve one app deep-link route for the PKCE-protected SUAP mobile handoff. */
+/** Reserva uma rota de deep link do app para o handoff mobile SUAP protegido por PKCE. */
 function patchMobileAuthCallback() {
     let content = readFile(FILES.coreUrlSchemes);
     const guard = `        // BEGIN MoodleIFRN mobile SUAP callback\n        try {\n            const callback = new URL(url);\n            if (callback.protocol === \`${'${CoreConstants.CONFIG.customurlscheme}'}:\`\n                    && callback.hostname === 'ifrn-auth' && callback.pathname === '/callback') {\n                return;\n            }\n        } catch {\n            // The regular Moodle URL-scheme validation handles malformed URLs.\n        }\n        // END MoodleIFRN mobile SUAP callback\n`;
@@ -77,7 +77,7 @@ function patchMobileAuthCallback() {
     console.log('✔ callback SUAP mobile reservado antes da criação de site Moodle');
 }
 
-/** Keeps the native course-index drawer styling hooks after Moodle updates. */
+/** Mantém os ganchos de estilização do índice lateral do curso nativo após atualizações do Moodle. */
 function patchCourseIndexDrawerStyle() {
     let format = readFile(FILES.courseFormat);
     let template = readFile(FILES.courseIndexTemplate);
@@ -234,7 +234,7 @@ function patchLoginRedirect(content) {
     );
 }
 
-/** Remove the obsolete demo route after its feature folder has been deleted. */
+/** Remove a rota de demonstração obsoleta após a remoção de sua pasta de funcionalidade. */
 function stripUnusedHelloWorldRoute(content) {
     const route = /\s*\{\s*path:\s*'hello-world'\s*,\s*loadComponent:\s*\(\)\s*=>\s*import\('@features\/hello_world\/hello-world'\)\s*\.then\(module\s*=>\s*module\.HelloWorldPage\)\s*,?\s*\}\s*,?/;
 
@@ -527,8 +527,8 @@ function main() {
     console.log('MoodleIFRN — reaplicando integrações...\n');
     console.log(`Projeto: ${PROJECT_ROOT}\n`);
 
-    // P0.4 retired from production at the user's request. Keep its patch and tests
-    // as historical evidence; builds use Moodle's standard persistence/SSO APIs.
+    // P0.4 retirada de produção a pedido do usuário. Mantém o patch e os testes
+    // como evidência histórica; os builds usam as APIs padrão de persistência/SSO do Moodle.
     console.log('• P0.4 experimental desativado; persistência oficial do Moodle preservada');
 
     patchLoginModule();

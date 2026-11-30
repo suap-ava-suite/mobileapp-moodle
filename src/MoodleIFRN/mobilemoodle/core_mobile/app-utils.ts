@@ -153,7 +153,7 @@ import { App, postIfrnHostMessage } from './namespace';
                     sessionStorage.setItem('ifrn_moodle_last_site_url', new URL(siteUrl).origin);
                 }
             } catch {
-                // ignore quota
+                // Ignora cota de armazenamento.
             }
         }
 
@@ -199,7 +199,7 @@ import { App, postIfrnHostMessage } from './namespace';
                 sessionStorage.setItem('ifrn_moodle_last_site_url', new URL(siteUrl).origin);
             }
         } catch {
-            // ignore quota
+            // Ignora cota de armazenamento.
         }
 
         window.location.assign(resolveMoodleOpenUrl(id, courseName, siteUrl));
@@ -216,7 +216,7 @@ import { App, postIfrnHostMessage } from './namespace';
                     JSON.stringify({ courseId: id, ambienteId: envId }),
                 );
             } catch {
-                // ignore quota
+                // Ignora cota de armazenamento.
             }
         }
 

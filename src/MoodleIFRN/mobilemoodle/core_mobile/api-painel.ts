@@ -262,8 +262,8 @@ function profileDisplayName(profile: Record<string, unknown> | null): string {
         return '';
     };
 
-    // Keep the AVA web display name (usual/social) when available. The
-    // registered name is a fallback when no display alias exists.
+    // Mantém o nome de exibição web do AVA (usual/social) quando disponível. O
+    // nome de registro funciona como fallback quando não há nome de apresentação.
     const nome = pick(
         'nome_exibicao',
         'show_name',

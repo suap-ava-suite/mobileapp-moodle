@@ -1,4 +1,4 @@
-// CDP: evaluates a local diagnostic expression; never dumps storage or console logs.
+// CDP: avalia uma expressão de diagnóstico local; nunca despeja storage ou logs de console.
 const fs = require('node:fs');
 (async () => {
     const pages = await (await fetch('http://127.0.0.1:9223/json')).json();

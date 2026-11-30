@@ -1,8 +1,8 @@
-/* Read-only CDP diagnostics. Never reads response bodies, headers, storage or credentials. */
+/* Diagnóstico CDP somente leitura. Nunca lê corpos de resposta, cabeçalhos, storage ou credenciais. */
 const fs = require('node:fs');
 const ts = require('typescript');
 
-/** Allowlists fields before a WebView event can reach the terminal or report. */
+/** Filtra apenas campos permitidos antes que um evento da WebView chegue ao terminal ou relatório. */
 function safeNativeTimingEvent(value, operationId) {
     if (!value || !/^[a-z0-9-]{1,48}$/.test(value.stage) || !Number.isFinite(value.at) || value.at < 0) return null;
     return { operationId, stage: value.stage, at: value.at,
@@ -139,7 +139,7 @@ async function main() {
                     const v = JSON.parse(args[1].value);
                     const safe = safeNativeTimingEvent(v, operationId);
                     if (safe) emit(safe);
-                } catch { /* Only structured, non-sensitive diagnostic fields are accepted. */ }
+                } catch { /* Apenas campos estruturados e não sensíveis de diagnóstico são aceitos. */ }
                 return;
             }
             if (args[0]?.value !== '[IFRN-COURSE-OPEN]' || typeof args[1]?.value !== 'string') return;
@@ -149,7 +149,7 @@ async function main() {
                 operationId = v.operationId;
                 if (!['start', 'ok', 'error', 'cancelled', 'timeout'].includes(v.outcome)) return;
                 emit({ operationId, stage: v.stage, outcome: v.outcome, ...(Number.isFinite(v.ms) ? { ms: v.ms } : {}) });
-            } catch { /* Ignore non-contract logs. */ }
+            } catch { /* Ignora logs fora do contrato. */ }
         });
         recording = true;
         let points = 0;
@@ -160,7 +160,7 @@ async function main() {
                 location: { scriptId: match.scriptId, lineNumber: p.line, columnNumber: p.character },
                 condition: `console.info('[IFRN-NATIVE-TIMING]',JSON.stringify({stage:${JSON.stringify(p.stage)},at:Math.round(performance.now()),inAngularZone:!!globalThis.Zone?.current?.get('isAngularZone')})),false`,
             });
-            // A relocated breakpoint outside the method is discarded to avoid false timings.
+            // Um breakpoint realocado fora do método é descartado para evitar medições falsas.
             if (result.actualLocation.lineNumber !== p.line || Math.abs(result.actualLocation.columnNumber - p.character) > 100) {
                 await cdp.rpc('Debugger.removeBreakpoint', { breakpointId: result.breakpointId });
             } else points++;

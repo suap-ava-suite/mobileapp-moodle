@@ -140,7 +140,7 @@ function applyWindowStylePatch(source) {
         );
     }
 
-    // Upgrade an already prepared copy from the first presentation-only patch.
+    // Atualiza uma cópia já preparada a partir do primeiro patch focado apenas em apresentação.
     source = source.replace(
         'dialog = new InAppBrowserDialog(cordova.getActivity(), openWindowHidden\n',
         'dialog = new InAppBrowserDialog(cordova.getActivity(), openWindowHidden && ifrnLayoutFullscreen\n',
@@ -282,8 +282,8 @@ function patchPlugin(root = ROOT) {
         }
     }
 
-    // Cordova 14 may leave the generated Java copy untouched when only the
-    // plugin source file changed. Reapply after_prepare to cover that copy.
+    // O Cordova 14 pode deixar a cópia Java gerada intacta quando apenas o arquivo-fonte
+    // do plugin muda. Reaplica em after_prepare para cobrir essa cópia.
     if (fs.existsSync(platformJava)) {
         const original = fs.readFileSync(platformJava, 'utf8');
         const patched = applyPatch(original);

@@ -13,18 +13,18 @@
 // limitations under the License.
 
 /**
- * True after the selected Moodle course shell, its real title, and the IFRN theme are visible.
- * The IFRN cover can then yield to Moodle's own compact content loader.
+ * Retorna true após a estrutura nativa do curso Moodle selecionado, seu título real e o tema IFRN ficarem visíveis.
+ * A cobertura IFRN pode então ceder lugar ao indicador compacto de conteúdo do próprio Moodle.
  *
- * @param documentRef Active app document to inspect.
- * @param courseId Exact Moodle course requested by the user.
- * @returns Whether the themed native course header is ready.
+ * @param documentRef Documento ativo da aplicação a ser inspecionado.
+ * @param courseId ID exato do curso Moodle solicitado pelo usuário.
+ * @returns Se o cabeçalho nativo do curso com tema está pronto.
  */
 export function isNativeCourseShellReady(documentRef: Document, courseId: number): boolean {
     return nativeCourseShellWaitReason(documentRef, courseId) === 'ready';
 }
 
-/** Returns only a static DOM readiness reason, never a title, account or course payload. */
+/** Retorna apenas um motivo estático de prontidão do DOM, nunca um título, conta ou payload do curso. */
 export function nativeCourseShellWaitReason(documentRef: Document, courseId: number): string {
     const page = findVisibleCoursePage(documentRef, courseId);
     const view = documentRef.defaultView;
@@ -46,12 +46,12 @@ export function nativeCourseShellWaitReason(documentRef: Document, courseId: num
 }
 
 /**
- * True only after Moodle's course-format loader has released real content for the requested course.
- * The DOM is observed read-only; no Moodle page content or authentication state is modified.
+ * Retorna true apenas após o carregador de formato do curso Moodle liberar conteúdo real para o curso solicitado.
+ * O DOM é observado em modo somente leitura; nenhum conteúdo da página Moodle ou estado de autenticação é modificado.
  *
- * @param documentRef Active app document to inspect.
- * @param courseId Exact Moodle course requested by the user.
- * @returns Whether the requested course content is visibly ready.
+ * @param documentRef Documento ativo da aplicação a ser inspecionado.
+ * @param courseId ID exato do curso Moodle solicitado pelo usuário.
+ * @returns Se o conteúdo do curso solicitado está visivelmente pronto.
  */
 export function isNativeCourseContentReady(documentRef: Document, courseId: number): boolean {
     const page = findVisibleCoursePage(documentRef, courseId);
@@ -72,9 +72,9 @@ export function isNativeCourseContentReady(documentRef: Document, courseId: numb
         return false;
     }
 
-    // The default Moodle course-format renderer exposes this host state only after its sections
-    // and selected section have been prepared. If a custom format owns loading itself, it must
-    // still render a real section/empty state below before course content is reported ready.
+    // O renderizador padrão de formato de curso do Moodle expõe esse estado do host somente após
+    // preparar suas seções e a seção selecionada. Se um formato customizado controlar o próprio carregamento,
+    // ele ainda precisa renderizar uma seção real ou estado vazio abaixo antes de o conteúdo ser considerado pronto.
     const formatLoading = format.querySelector<HTMLElement>('core-loading');
     if (formatLoading && (
         formatLoading.getAttribute('aria-busy') !== 'false'
@@ -94,12 +94,12 @@ const progressiveSelector = 'core-course-section, core-course-module';
 const revealedNativeCourseElements = new WeakSet<HTMLElement>();
 
 /**
- * Adds a one-time reveal state to real Moodle sections/modules when they enter the viewport.
- * Existing content is reused by Moodle's keyed section renderer; updates do not restart animations.
+ * Adiciona um estado único de revelação às seções e módulos reais do Moodle quando entram na viewport.
+ * O conteúdo existente é reutilizado pelo renderizador de seções com chave do Moodle; atualizações não reiniciam animações.
  *
- * @param documentRef Active app document.
- * @param courseId Exact Moodle course being opened.
- * @returns Cleanup function for route exit or a failed/cancelled course opening.
+ * @param documentRef Documento ativo da aplicação.
+ * @param courseId ID exato do curso Moodle em abertura.
+ * @returns Função de limpeza para saída de rota ou abertura de curso falha/cancelada.
  */
 export function observeNativeCourseProgression(documentRef: Document, courseId: number): () => void {
     const view = documentRef.defaultView;
@@ -212,11 +212,11 @@ export function observeNativeCourseProgression(documentRef: Document, courseId: 
 }
 
 /**
- * Find the visible page for one exact Moodle course ID.
+ * Localiza a página visível para um ID exato de curso Moodle.
  *
- * @param documentRef Active app document.
- * @param courseId Exact Moodle course ID.
- * @returns Visible matching page, if present.
+ * @param documentRef Documento ativo da aplicação.
+ * @param courseId ID exato do curso Moodle.
+ * @returns Página visível correspondente, se presente.
  */
 function findVisibleCoursePage(documentRef: Document, courseId: number): HTMLElement | undefined {
     if (!Number.isSafeInteger(courseId) || courseId <= 0 || !documentRef.defaultView) {
@@ -228,10 +228,10 @@ function findVisibleCoursePage(documentRef: Document, courseId: number): HTMLEle
 }
 
 /**
- * Checks that an element belongs to the visible Ionic page.
+ * Verifica se um elemento pertence à página Ionic visível.
  *
- * @param element Element to inspect.
- * @returns Whether the element occupies visible layout space.
+ * @param element Elemento a ser inspecionado.
+ * @returns Se o elemento ocupa espaço visível no layout.
  */
 function isVisible(element: HTMLElement): boolean {
     if (element.closest('.ion-page-hidden, .ion-page-invisible, [hidden]')) {

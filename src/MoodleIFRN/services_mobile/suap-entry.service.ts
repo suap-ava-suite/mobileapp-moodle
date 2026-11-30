@@ -197,8 +197,8 @@ export function mergeVerifiedPanelProfile(
     // autenticada do Painel já trouxe a apresentação oficial desta identidade.
     // O Painel só chega aqui depois da validação do proprietário acima, então
     // seus campos de nome substituem os derivados do perfil Moodle.
-    // Keep the short display name used by the AVA web profile when available.
-    // Preserve the registered name as a fallback for profiles without an alias.
+    // Mantém o nome curto de exibição usado no perfil web do AVA quando disponível.
+    // Preserva o nome de registro como fallback para perfis sem nome de apresentação.
     const nameKeys = ['nome_exibicao', 'show_name', 'nome_usual', 'nome_social', 'nome_registro', 'nome_completo', 'nome'] as const;
     for (const key of nameKeys) {
         if (present(panelProfile[key])) {
@@ -634,7 +634,7 @@ export class SuapEntryService {
             return;
         }
 
-        // Give handleOpenURL/APP_LAUNCHED_URL time to deliver a successful callback first.
+        // Aguarda um intervalo para que handleOpenURL/APP_LAUNCHED_URL entregue primeiro um callback bem-sucedido.
         setTimeout(() => {
             if (this.isCurrentMobileAuthAttempt(attemptId, pending.state)
                 && this.mobileCallbackProcessingAttempt !== attemptId) {
