@@ -604,3 +604,61 @@ test('Teste H (Cenário B com site plugins) — Marketplace transitório antes d
     assert.equal(reloadedDom.window.document.getElementById('ifrn-logout-transition'), null);
     assert.equal(reloadedTransition.isLogoutTransitionPending(), false);
 });
+
+test('Teste I — cobertura de logout mantém fundo claro institucional mesmo com modo escuro do sistema ou classe dark ativa', () => {
+    const env = createDomEnv();
+    env.dom.window.document.documentElement.classList.add('dark');
+    env.dom.window.matchMedia = () => ({ matches: true });
+
+    env.transition.showLogoutTransition('Saindo da conta…', { expectReload: true });
+
+    const preReloadOverlay = env.dom.window.document.getElementById('ifrn-logout-transition');
+    assert.ok(preReloadOverlay, 'cobertura pré-reload deve ser montada');
+    const preReloadStyle = `${preReloadOverlay.style.backgroundColor} ${preReloadOverlay.getAttribute('style') || ''}`;
+    assert.match(preReloadStyle, /#ffffff|rgb\(255,\s*255,\s*255\)/i);
+    assert.doesNotMatch(preReloadStyle, /#121212|rgb\(18,\s*18,\s*18\)/i);
+    const preReloadLogo = preReloadOverlay.querySelector('img');
+    assert.ok(preReloadLogo, 'logotipo circular deve estar presente no pré-reload');
+    assert.equal(preReloadLogo.style.borderRadius, '50%');
+    assert.equal(preReloadLogo.style.width, '68%');
+    assert.equal(preReloadLogo.style.height, '68%');
+    const preReloadCircle = preReloadOverlay.querySelector('svg circle');
+    assert.ok(preReloadCircle, 'spinner SVG crescent do Ionic deve estar presente no pré-reload');
+    assert.equal(preReloadCircle.getAttribute('r'), '26');
+    assert.equal(preReloadCircle.getAttribute('stroke-dasharray'), '128');
+    assert.equal(preReloadCircle.getAttribute('stroke-dashoffset'), '82');
+
+    const saved = JSON.parse(env.sessionStorage.getItem('ifrn_logout_transition_v1') || '{}');
+    assert.equal(saved.dark, undefined, 'não deve persistir flag de fundo escuro para o reload');
+
+    // Simula o documento pós-reload em aparelho com prefers-color-scheme: dark e payload legado com dark: true.
+    const indexHtml = read('src/index.html');
+    const match = indexHtml.match(/<!-- BEGIN MoodleIFRN logout-transition -->[\s\S]*?<script>([\s\S]*?)<\/script>[\s\S]*?<!-- END MoodleIFRN logout-transition -->/);
+    assert.ok(match);
+    const reloadedDom = new JSDOM('<!doctype html><html class="dark"><head></head><body><app-root></app-root></body></html>');
+    reloadedDom.window.matchMedia = () => ({ matches: true });
+    const legacyStorage = makeStorage();
+    legacyStorage.setItem('ifrn_logout_transition_v1', JSON.stringify({ at: Date.now(), dark: true }));
+    vm.runInNewContext(match[1], {
+        window: reloadedDom.window,
+        document: reloadedDom.window.document,
+        sessionStorage: legacyStorage,
+        Date,
+        setTimeout: () => 1,
+    });
+    const postReloadOverlay = reloadedDom.window.document.getElementById('ifrn-logout-transition');
+    assert.ok(postReloadOverlay, 'cobertura pós-reload deve ser montada');
+    const postReloadStyle = `${postReloadOverlay.style.backgroundColor} ${postReloadOverlay.getAttribute('style') || ''}`;
+    assert.match(postReloadStyle, /#ffffff|rgb\(255,\s*255,\s*255\)/i);
+    assert.doesNotMatch(postReloadStyle, /#121212|rgb\(18,\s*18,\s*18\)/i);
+    const postReloadLogo = postReloadOverlay.querySelector('img');
+    assert.ok(postReloadLogo, 'logotipo circular deve estar presente no pós-reload');
+    assert.equal(postReloadLogo.style.borderRadius, '50%');
+    assert.equal(postReloadLogo.style.width, '68%');
+    assert.equal(postReloadLogo.style.height, '68%');
+    const postReloadCircle = postReloadOverlay.querySelector('svg circle');
+    assert.ok(postReloadCircle, 'spinner SVG crescent do Ionic deve estar presente no pós-reload');
+    assert.equal(postReloadCircle.getAttribute('r'), '26');
+    assert.equal(postReloadCircle.getAttribute('stroke-dasharray'), '128');
+    assert.equal(postReloadCircle.getAttribute('stroke-dashoffset'), '82');
+});

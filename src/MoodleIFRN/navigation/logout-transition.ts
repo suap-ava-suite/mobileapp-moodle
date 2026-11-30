@@ -140,11 +140,8 @@ export function showLogoutTransition(
         }
     }
 
-    const isDark = (typeof document !== 'undefined' && document.documentElement.classList.contains('dark'))
-        || (typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
-
     try {
-        sessionStorage.setItem(LOGOUT_TRANSITION_STORAGE_KEY, JSON.stringify({ at: Date.now(), dark: isDark }));
+        sessionStorage.setItem(LOGOUT_TRANSITION_STORAGE_KEY, JSON.stringify({ at: Date.now() }));
     } catch {
         // Ignora cota ou indisponibilidade de storage; o logout continua normalmente.
     }
@@ -166,6 +163,7 @@ export function showLogoutTransition(
             return;
         }
 
+        // Mantém sempre a superfície clara institucional idêntica à transição do Marketplace.
         const overlay = document.createElement('div');
         overlay.id = LOGOUT_TRANSITION_OVERLAY_ID;
         overlay.setAttribute('role', 'status');
@@ -180,31 +178,64 @@ export function showLogoutTransition(
             'flex-direction:column',
             'align-items:center',
             'justify-content:center',
-            'gap:16px',
-            `background:${isDark ? '#121212' : '#ffffff'}`,
-            `color:${isDark ? '#f5f7fa' : '#17324d'}`,
-            'font-family:var(--ion-font-family,"Rawline",Roboto,sans-serif)',
+            'gap:0.85rem',
+            'padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))',
+            'text-align:center',
+            'background:#ffffff',
+            'color:#333333',
+            'color-scheme:light',
+            'font-family:var(--ifrn-font,var(--ion-font-family,"Rawline",Roboto,sans-serif))',
         ].join(';');
+        overlay.style.backgroundColor = '#ffffff';
+        overlay.style.color = '#333333';
 
         const brand = document.createElement('div');
         brand.setAttribute('aria-hidden', 'true');
-        brand.style.cssText = 'position:relative;width:72px;height:72px;display:grid;place-items:center';
-
-        const spinner = document.createElement('div');
-        spinner.style.cssText = [
-            'position:absolute',
-            'inset:0',
-            'border-radius:50%',
-            `border:3px solid ${isDark ? 'rgba(255,255,255,0.16)' : 'rgba(19,81,180,0.16)'}`,
-            'border-top-color:#1351b4',
-            'animation:ifrn-logout-spin 0.9s linear infinite',
+        brand.style.cssText = [
+            'position:relative',
+            'width:min(120px,36vw)',
+            'height:min(120px,36vw)',
+            'aspect-ratio:1',
+            'display:grid',
+            'place-items:center',
+            'flex:0 0 auto',
+            'isolation:isolate',
         ].join(';');
+
+        const svgNs = 'http://www.w3.org/2000/svg';
+        const spinner = document.createElementNS(svgNs, 'svg');
+        spinner.setAttribute('viewBox', '0 0 64 64');
+        spinner.setAttribute('aria-hidden', 'true');
+        spinner.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;animation:ifrn-logout-spin 0.75s linear infinite';
+        const circle = document.createElementNS(svgNs, 'circle');
+        circle.setAttribute('cx', '32');
+        circle.setAttribute('cy', '32');
+        circle.setAttribute('r', '26');
+        circle.setAttribute('fill', 'transparent');
+        circle.setAttribute('stroke', '#1351b4');
+        circle.setAttribute('stroke-width', '4');
+        circle.setAttribute('stroke-dasharray', '128');
+        circle.setAttribute('stroke-dashoffset', '82');
+        spinner.appendChild(circle);
         brand.appendChild(spinner);
 
         const logo = document.createElement('img');
         logo.src = resolveLogoutLogoUrl();
         logo.alt = '';
-        logo.style.cssText = 'width:40px;height:40px;object-fit:contain';
+        logo.style.cssText = [
+            'position:relative',
+            'width:68%',
+            'height:68%',
+            'aspect-ratio:1',
+            'border-radius:50%',
+            'object-fit:cover',
+            'background:#ffffff',
+            'box-shadow:0 2px 10px rgba(7,29,65,0.12)',
+            'z-index:1',
+        ].join(';');
+        logo.style.borderRadius = '50%';
+        logo.style.width = '68%';
+        logo.style.height = '68%';
         logo.onerror = () => {
             logo.style.display = 'none';
         };
@@ -213,7 +244,7 @@ export function showLogoutTransition(
         const caption = document.createElement('p');
         caption.setAttribute('data-ifrn-logout-caption', 'true');
         caption.textContent = message;
-        caption.style.cssText = 'margin:0;font-size:0.95rem;font-weight:600;letter-spacing:0.1px';
+        caption.style.cssText = 'margin:0;padding-inline:8px;font-size:0.9375rem;font-weight:600;color:#333333';
 
         overlay.appendChild(brand);
         overlay.appendChild(caption);
