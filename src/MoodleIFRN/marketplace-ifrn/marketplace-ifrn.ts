@@ -17,6 +17,7 @@ import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, NgZone, computed
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { readNativeSuapEntry } from '../navigation/suap-entry-state';
+import { clearLogoutTransitionOnNextFrame } from '../navigation/logout-transition';
 import { CoreSharedModule } from '@/core/shared.module';
 import { PainelAvaService } from '@/MoodleIFRN/services_mobile/painel-ava.service';
 import { CorePlatform } from '@services/platform';
@@ -160,6 +161,9 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         if (this.destroyed) {
             return;
         }
+        if (typeof clearLogoutTransitionOnNextFrame === 'function') {
+            clearLogoutTransitionOnNextFrame();
+        }
         this.initialized = true;
         if (this.visible) {
             this.readPendingAuthError();
@@ -207,6 +211,9 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
             return;
         }
         this.visible = true;
+        if (typeof clearLogoutTransitionOnNextFrame === 'function') {
+            clearLogoutTransitionOnNextFrame();
+        }
         if (!this.initialized) {
             return;
         }
@@ -258,6 +265,9 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
 
     ionViewDidEnter(): void {
         document.documentElement.classList.remove('ifrn-course-context');
+        if (typeof clearLogoutTransitionOnNextFrame === 'function') {
+            clearLogoutTransitionOnNextFrame();
+        }
     }
 
     private async completeNativeReturn(): Promise<void> {

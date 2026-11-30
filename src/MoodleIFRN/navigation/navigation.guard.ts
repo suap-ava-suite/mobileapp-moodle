@@ -19,6 +19,10 @@ export const ifrnMainMenuGuard: CanActivateFn & CanActivateChildFn = (_route, st
     }
 
     const recovery = service.getCourseRecoveryTarget();
+    if (service.isLogoutInProgress?.()) {
+        return inject(Router).createUrlTree(['/login/marketplace-ifrn']);
+    }
+
     if (service.isIdentityMismatchPending() && recovery) {
         service.hideNativeCourseHandoff();
         return inject(Router).createUrlTree(['/login/moodle-open-course'], {

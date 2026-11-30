@@ -21,6 +21,7 @@ import { LOGIN_SSO_LAUNCH_DATA, NO_SITE_ID } from '@features/login/constants';
 import { MAIN_MENU_HOME_PAGE_NAME } from '@features/mainmenu/constants';
 import { CoreCourses, CoreEnrolledCourseData } from '@features/courses/services/courses';
 import { CoreLoginHelper } from '@features/login/services/login-helper';
+import { CoreSitePlugins } from '@features/siteplugins/services/siteplugins';
 import { AuthService } from '@/MoodleIFRN/services_mobile/auth.service';
 import { PainelAvaService } from '@/MoodleIFRN/services_mobile/painel-ava.service';
 import { SuapEntryService } from '@/MoodleIFRN/services_mobile/suap-entry.service';
@@ -29,6 +30,10 @@ import {
     hideHandoffLoading,
     shouldShowCourseHandoffOnBoot,
 } from '@/MoodleIFRN/navigation/handoff-loading';
+import {
+    clearLogoutTransition,
+    showLogoutTransition,
+} from '@/MoodleIFRN/navigation/logout-transition';
 import { markNativeSuapEntryAuthenticated } from '@/MoodleIFRN/navigation/suap-entry-state';
 import { isNativeMoodleLanding } from '@/MoodleIFRN/navigation/navigation-policy';
 import { CoreNavigator, CoreRedirectPayload } from '@services/navigator';
@@ -641,14 +646,60 @@ export class MoodleSiteService {
         });
     }
 
+    /** Informa se há um processo de logout institucional em andamento. */
+    isLogoutInProgress(): boolean {
+        return !!this.activeLogout;
+    }
+
     /** Encerra a identidade do app e a sessão Moodle atualmente ativa ao tocar Sair. */
-    async logoutActiveAccount(): Promise<void> {
+    logoutActiveAccount(): Promise<void> {
+        if (this.activeLogout) {
+            return this.activeLogout;
+        }
+
+        const logout = this.performLogoutActiveAccount().finally(() => {
+            if (this.activeLogout === logout) {
+                this.activeLogout = undefined;
+            }
+        });
+        this.activeLogout = logout;
+
+        return logout;
+    }
+
+    private async performLogoutActiveAccount(): Promise<void> {
+        const currentSite = CoreSites.getCurrentSite();
+        const expectsReload = !!currentSite && !!CoreSitePlugins?.hasSitePluginsLoaded;
+        if (typeof showLogoutTransition === 'function') {
+            showLogoutTransition('Saindo da conta…', { expectReload: expectsReload });
+        }
         this.clearAccountSwitchState();
 
         // removeAccount=false mantém metadados e sessões de outras contas; o
         // logout forçado invalida somente o site Moodle que está ativo agora.
-        if (CoreSites.getCurrentSite()) {
-            await CoreSites.logout({ forceLogout: true, removeAccount: false });
+        // Quando há site plugins carregados, CoreLoginLogoutPage navega para /login
+        // (que já redireciona ao Marketplace IFRN) e chama window.location.reload();
+        // omitir redirectPath nesse ramo evita gravar um redirect redundante em
+        // CoreRedirects. Sem site plugins, redirectPath leva direto ao Marketplace
+        // sem passar por /login/sites.
+        if (currentSite) {
+            try {
+                await CoreSites.logout({
+                    forceLogout: true,
+                    removeAccount: false,
+                    ...(expectsReload
+                        ? {}
+                        : {
+                            redirectPath: '/login/marketplace-ifrn',
+                            redirectOptions: { animated: false },
+                        }),
+                });
+            } catch (error) {
+                if (typeof clearLogoutTransition === 'function') {
+                    clearLogoutTransition();
+                }
+                throw error;
+            }
         }
     }
 
@@ -718,6 +769,7 @@ export class MoodleSiteService {
     private disposeCourseProgression?: () => void;
 
     private navigationShellInitialized = false;
+    private activeLogout?: Promise<void>;
     private oauthReturnNavigating?: { phase: 'landing' } | {
         phase: 'resuming';
         origin?: AbortSignal;

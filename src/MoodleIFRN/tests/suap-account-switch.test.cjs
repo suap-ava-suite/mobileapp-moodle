@@ -385,7 +385,7 @@ test('recuperação expõe autenticação Moodle e troca SUAP; sair encerra o Mo
     assert.match(pageTs, /await this\.startOAuthFlow\(\)/);
     assert.match(pageTs, /await this\.moodleSite\.switchSuapAccount\(\)/);
     assert.match(moodle, /params: \{ forceLogin: true \}/);
-    assert.match(moodle, /CoreSites\.logout\(\{ forceLogout: true, removeAccount: false \}\)/);
+    assert.match(moodle, /CoreSites\.logout\(\{[\s\S]*?forceLogout: true,[\s\S]*?removeAccount: false,[\s\S]*?redirectPath: '\/login\/marketplace-ifrn'/);
     assert.match(panel, /await this\.moodleSite\.logoutActiveAccount\(\)/);
 });
 
@@ -413,6 +413,8 @@ test('Sair invalida operações IFRN e desativa somente o site Moodle ativo, sem
     assert.equal(h.logouts.length, 1);
     assert.equal(h.logouts[0].forceLogout, true);
     assert.equal(h.logouts[0].removeAccount, false);
+    assert.equal(h.logouts[0].redirectPath, '/login/marketplace-ifrn');
+    assert.equal(h.logouts[0].redirectOptions?.animated, false);
 });
 
 test('ações da recuperação respeitam o tipo de erro e oferecem os dois caminhos corretos', async () => {

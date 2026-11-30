@@ -341,6 +341,14 @@ export class PainelNativeComponent {
         }
     }
 
+    requestLogout(): void {
+        if (this.busy()) {
+            return;
+        }
+        this.closePanel();
+        this.logout.emit();
+    }
+
     isFavourite(course: NativePainelCourse): boolean {
         this.favouriteRevision();
 

@@ -1745,6 +1745,7 @@ export class PainelAvaService {
     }
 
     clearSession(): void {
+        this.stopProfileRefresh();
         this.enrolmentController?.abort();
         this.enrolmentController = undefined;
         sessionStorage.removeItem(PainelAvaService.DASHBOARD_KEY);

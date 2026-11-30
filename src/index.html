@@ -25,6 +25,66 @@
 <body>
     <!-- BEGIN MoodleIFRN early-course-handoff -->
     <!-- END MoodleIFRN early-course-handoff -->
+    <!-- BEGIN MoodleIFRN logout-transition -->
+    <script>
+        (function () {
+            try {
+                var key = 'ifrn_logout_transition_v1';
+                var raw = sessionStorage.getItem(key);
+                if (!raw) { return; }
+                var data = JSON.parse(raw);
+                var at = Number(data && data.at);
+                var now = Date.now();
+                if (!isFinite(at) || at > now + 1000 || now - at > 15000) {
+                    sessionStorage.removeItem(key);
+                    return;
+                }
+                var style = document.createElement('style');
+                style.id = 'ifrn-logout-transition-style';
+                style.textContent = '@keyframes ifrn-logout-spin{to{transform:rotate(360deg)}}';
+                (document.head || document.documentElement).appendChild(style);
+                var dark = typeof data.dark === 'boolean'
+                    ? data.dark
+                    : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                var overlay = document.createElement('div');
+                overlay.id = 'ifrn-logout-transition';
+                overlay.setAttribute('role', 'status');
+                overlay.setAttribute('aria-live', 'polite');
+                overlay.setAttribute('aria-busy', 'true');
+                overlay.setAttribute('aria-label', 'Saindo da conta…');
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:'
+                    + (dark ? '#121212' : '#ffffff') + ';color:' + (dark ? '#f5f7fa' : '#17324d')
+                    + ';font-family:Roboto,sans-serif';
+                var brand = document.createElement('div');
+                brand.setAttribute('aria-hidden', 'true');
+                brand.style.cssText = 'position:relative;width:72px;height:72px;display:grid;place-items:center';
+                var spinner = document.createElement('div');
+                spinner.style.cssText = 'position:absolute;inset:0;border-radius:50%;border:3px solid '
+                    + (dark ? 'rgba(255,255,255,0.16)' : 'rgba(19,81,180,0.16)')
+                    + ';border-top-color:#1351b4;animation:ifrn-logout-spin 0.9s linear infinite';
+                brand.appendChild(spinner);
+                var logo = document.createElement('img');
+                logo.src = 'mobilemoodle/static/theme/ifrn/img/splash-logo.png';
+                logo.alt = '';
+                logo.style.cssText = 'width:40px;height:40px;object-fit:contain';
+                logo.onerror = function () { logo.style.display = 'none'; };
+                brand.appendChild(logo);
+                var caption = document.createElement('p');
+                caption.setAttribute('data-ifrn-logout-caption', 'true');
+                caption.textContent = 'Saindo da conta…';
+                caption.style.cssText = 'margin:0;font-size:0.95rem;font-weight:600;letter-spacing:0.1px';
+                overlay.appendChild(brand);
+                overlay.appendChild(caption);
+                (document.body || document.documentElement).appendChild(overlay);
+                setTimeout(function () {
+                    try { sessionStorage.removeItem(key); } catch (e) {}
+                    var el = document.getElementById('ifrn-logout-transition');
+                    if (el && el.parentNode) { el.parentNode.removeChild(el); }
+                }, 12000);
+            } catch (e) {}
+        })();
+    </script>
+    <!-- END MoodleIFRN logout-transition -->
     <app-root></app-root>
 </body>
 

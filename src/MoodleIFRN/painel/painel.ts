@@ -22,8 +22,8 @@ import { PainelAvaService } from '@/MoodleIFRN/services_mobile/painel-ava.servic
 import { isCourseIndexPath, MoodleSiteService } from '@/MoodleIFRN/services_mobile/moodle-site.service';
 import { resolveCourseSite } from '../mobilemoodle/core_mobile/course-target';
 import { CoreAlerts } from '@services/overlays/alerts';
-import { CoreLoadings } from '@services/overlays/loadings';
 import { readPainelHostLayout } from '../navigation/painel-host-layout';
+import { clearLogoutTransition, showLogoutTransition } from '../navigation/logout-transition';
 import { reportSuapDuration } from '../services_mobile/suap-login-telemetry';
 import {
     type InternalBrowserPage,
@@ -120,7 +120,10 @@ export class PainelPage implements OnInit, OnDestroy {
     };
 
     private applyProfileRefresh(updated: boolean): void {
-        if (this.destroyed || (!this.initialProfilePending && !updated)) {
+        if (this.destroyed || this.logoutInProgress || (!this.initialProfilePending && !updated)) {
+            return;
+        }
+        if (typeof this.authService?.isAuthenticated === 'function' && !this.authService.isAuthenticated()) {
             return;
         }
         this.ngZone.run(() => {
@@ -196,7 +199,7 @@ export class PainelPage implements OnInit, OnDestroy {
     }
 
     get nativeCourseOpening(): boolean {
-        return this.openingCourse;
+        return this.openingCourse || this.logoutInProgress;
     }
 
     onNativeGroupChange(group: NativePainelGroup): void {
@@ -278,6 +281,15 @@ export class PainelPage implements OnInit, OnDestroy {
     }
 
     ionViewDidEnter(): void {
+        if (!this.logoutInProgress && typeof this.authService?.isAuthenticated === 'function'
+            && !this.authService.isAuthenticated()) {
+            this.painelVisible = false;
+            this.nativeDashboard = null;
+            this.clearMoodleTeacherNames();
+            void CoreNavigator.navigate('/login/marketplace-ifrn', { reset: true, animated: false });
+
+            return;
+        }
         this.painelVisible = true;
         this.registerBridge();
         this.loadNativeDashboard();
@@ -518,21 +530,49 @@ export class PainelPage implements OnInit, OnDestroy {
         }
 
         this.logoutInProgress = true;
+        this.painelVisible = false;
         this.clearMoodleTeacherNames();
-        let loading: Awaited<ReturnType<typeof CoreLoadings.show>> | undefined;
+        this.courseOpeningOrigin?.abort();
+        this.painelAva.stopProfileRefresh?.();
+        this.suapProfileBrowser?.close?.();
+        this.internalPageScreenOpen = false;
+        this.internalPageLoading = false;
+        this.internalPageError = '';
+        this.nativeDashboard = null;
 
         try {
-            // CoreSites.logout abre a rota /logout do Moodle, cujo conteúdo é apenas
-            // core-loading. Mantém uma transição visível em nível de app sobre essa rota.
-            loading = await CoreLoadings.show('Saindo da conta…');
-            await this.moodleSite.logoutActiveAccount();
-            await CoreNavigator.navigate('/login/marketplace-ifrn', { reset: true, animated: false });
-        } finally {
-            try {
-                await loading?.dismiss();
-            } finally {
-                this.logoutInProgress = false;
+            // Cobre imediatamente a transição (inclusive /logout e eventual reload do
+            // núcleo Moodle quando há site plugins) com uma tela institucional opaca.
+            if (typeof showLogoutTransition === 'function') {
+                showLogoutTransition('Saindo da conta…');
             }
+            await this.moodleSite.logoutActiveAccount();
+            const alreadyAtMarketplace = typeof CoreNavigator.isCurrent === 'function'
+                && CoreNavigator.isCurrent('/login/marketplace-ifrn');
+            if (!alreadyAtMarketplace) {
+                await CoreNavigator.navigate('/login/marketplace-ifrn', { reset: true, animated: false });
+            }
+        } catch (error) {
+            if (typeof clearLogoutTransition === 'function') {
+                clearLogoutTransition();
+            }
+            const errorMessage = typeof error === 'object' && error !== null && 'message' in error
+                && typeof error.message === 'string' && error.message.trim()
+                ? error.message.trim()
+                : '';
+            const message = errorMessage || 'Não foi possível concluir a saída da conta. Tente novamente.';
+            if (typeof CoreAlerts?.showError === 'function') {
+                await CoreAlerts.showError(message, { default: 'Não foi possível sair da conta.' });
+            }
+            const stillAuthenticated = typeof this.authService?.isAuthenticated === 'function'
+                && this.authService.isAuthenticated();
+            const alreadyAtMarketplace = typeof CoreNavigator.isCurrent === 'function'
+                && CoreNavigator.isCurrent('/login/marketplace-ifrn');
+            if (!stillAuthenticated && !alreadyAtMarketplace) {
+                await CoreNavigator.navigate('/login/marketplace-ifrn', { reset: true, animated: false });
+            }
+        } finally {
+            this.logoutInProgress = false;
         }
     }
 
