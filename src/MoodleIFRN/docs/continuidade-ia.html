@@ -15,6 +15,13 @@
   <div class="layout">
     <aside id="sidebar" class="sidebar" aria-label="Navegação da documentação"><nav><a href="index.html">Manual principal</a><a href="arquitetura-e-arquivos-criticos.html">Arquitetura e arquivos críticos</a><a href="android-celular-fisico.html">Android físico</a><a href="testes-e-validacao.html">Testes e fixtures</a><a href="problemas-conhecidos.html">Problemas conhecidos</a><a href="progresso-projeto.html">Progresso</a><a href="continuidade-ia.html">Continuidade entre IAs</a></nav><div class="sidebar-note">Leia o estado real antes de continuar.</div></aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="acessibilidade-notificacoes-mensagens-dsgov-20261130">
+        <p class="eyebrow">TRANSFERÊNCIA · ACESSIBILIDADE, NOTIFICAÇÕES E MENSAGENS · 30/11/2026</p>
+        <h2>Cores DSGOV aplicadas a acessibilidade, notificações e mensagens nos cursos</h2>
+        <p><strong>O que foi entregue na <code>release/2.0.1</code>:</strong> substituição exclusiva da paleta de cores em <code>src/MoodleIFRN/moodle-course/course-menu.scss</code> (<code>.ifrn-ava-a11y</code> e <code>.ifrn-ava-a11y__close</code>) e <code>src/MoodleIFRN/moodle-course/moodle-course.scss</code> (<code>page-addon-messages-*</code> e <code>page-addon-notifications-*</code>) para o padrão azul DSGOV (<code>#1351b4</code>/<code>#0c326f</code>/<code>#eaeff8</code> e variantes de modo escuro via <code>ifrn-dsgov-tokens.scss</code>), coberta pelo novo teste <code>src/MoodleIFRN/tests/course-menu-dsgov-colors.test.cjs</code>. Nenhuma alteração em <code>src/core/</code>, <code>src/addons/</code> ou P0.4.</p>
+        <p><strong>Fatos comprovados:</strong> 90/90 testes focados (7 suítes), <code>stylelint</code>, <code>tsc --noEmit</code>, <code>ngc --noEmit</code> e <code>git diff --check</code> aprovados. APK SHA-256 <code>42ef1264172e5e12cdb088b0f26820cfed0d2e48f5590e8a94e6f2a7edc54427</code> instalada via <code>install -r</code> no Moto G20 (<code>ZF523NR2XV</code>) preservando dados, testada e aprovada pelo usuário. <a href="progresso-projeto.html#acessibilidade-notificacoes-mensagens-dsgov-20261130">Registro de progresso</a>.</p>
+        <p><strong>Observação para futuras etapas:</strong> a linha única de borda <code>border-bottom: 2px solid #0c8d93</code> na gaveta <code>ion-modal.ifrn-course-block-modal</code> (Blocos do curso) foi mantida intocada por estar fora do escopo pedido.</p>
+      </section>
       <section class="doc-section searchable" id="calendario-dsgov-20261130">
         <p class="eyebrow">TRANSFERÊNCIA · CALENDÁRIO DO CURSO · 30/11/2026</p>
         <h2>Calendário do menu interno do curso alinhado ao azul DSGOV</h2>

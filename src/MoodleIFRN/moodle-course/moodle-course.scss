@@ -1184,7 +1184,7 @@ body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--a11y {
 
 /* =========================================================
  * Destinos do menu do curso: mensagens, notificações e blocos
- * Paleta do AVA web, com dimensões próprias para toque e leitura no celular.
+ * Paleta azul DSGOV, com dimensões próprias para toque e leitura no celular.
  * ========================================================= */
 page-addon-messages-group-conversations,
 page-addon-messages-contacts,
@@ -1194,15 +1194,24 @@ page-addon-messages-settings,
 page-addon-notifications-list,
 page-addon-notifications-notification,
 page-addon-notifications-settings {
-    --ifrn-web-menu: #0c8d93;
-    --ifrn-web-menu-dark: #075e63;
-    --ifrn-web-menu-soft: #d8f4f1;
+    --ifrn-web-menu: var(--ifrn-primary, #1351b4);
+    --ifrn-web-menu-dark: var(--ifrn-active, #0c326f);
+    --ifrn-web-menu-soft: var(--ifrn-selected, #eaeff8);
 
     --primary: var(--ifrn-web-menu);
+    --primary-shade: var(--ifrn-web-menu-dark);
+    --primary-tint: var(--ifrn-web-menu-soft);
+    --primary-contrast: var(--ifrn-primary-contrast, #fff);
     --ion-color-primary: var(--ifrn-web-menu);
-    --ion-color-primary-contrast: #fff;
+    --ion-color-primary-rgb: var(--ifrn-primary-rgb, 19, 81, 180);
+    --ion-color-primary-contrast: var(--ifrn-primary-contrast, #fff);
+    --ion-color-primary-contrast-rgb: var(--ifrn-primary-contrast-rgb, 255, 255, 255);
     --ion-color-primary-shade: var(--ifrn-web-menu-dark);
-    --ion-color-primary-tint: #20a4aa;
+    --ion-color-primary-tint: var(--ifrn-selected-mid, #155bcb);
+    --core-header-buttons-color: var(--ifrn-web-menu-dark);
+    --core-loading-spinner: var(--ifrn-web-menu);
+    --core-tab-color-active: var(--ifrn-web-menu-dark);
+    --core-tab-border-color-active: var(--ifrn-web-menu);
     --ion-background-color: var(--ifrn-canvas);
     --ion-item-background: var(--ifrn-surface);
     --ion-text-color: var(--ifrn-text);
@@ -1210,8 +1219,10 @@ page-addon-notifications-settings {
     --core-messages-message-activated-bg: var(--ifrn-web-menu-soft);
     --core-messages-message-mine-bg: var(--ifrn-web-menu);
     --core-messages-message-mine-activated-bg: var(--ifrn-web-menu-dark);
-    --core-messages-message-note-text: rgb(255 255 255 / 78%);
+    --core-messages-message-note-text: rgba(var(--ifrn-primary-contrast-rgb, 255, 255, 255), 0.78);
     --core-messages-discussion-badge: var(--ifrn-web-menu);
+    --addon-messages-discussion-badge: var(--ifrn-web-menu);
+    --addon-messages-discussion-badge-text: var(--ifrn-primary-contrast, #fff);
 }
 
 page-addon-messages-group-conversations,
@@ -1315,7 +1326,7 @@ page-addon-messages-search .addon-message-last-message {
 page-addon-messages-group-conversations ion-badge,
 page-addon-messages-contacts ion-badge {
     --background: var(--ifrn-web-menu);
-    --color: #fff;
+    --color: var(--ifrn-primary-contrast, #fff);
     border-radius: 999px;
 }
 
@@ -1331,7 +1342,7 @@ page-addon-messages-search ion-item-divider {
     font-weight: 700;
 }
 
-/* Conversa: bolhas teal para mensagens enviadas e superfícies claras para recebidas. */
+/* Conversa: bolhas em azul DSGOV para mensagens enviadas e superfícies claras para recebidas. */
 page-addon-messages-discussion .addon-messages-discussion-container {
     gap: 2px;
     padding: 10px 6px 18px;
@@ -1355,8 +1366,8 @@ page-addon-messages-discussion core-message .message-box {
 }
 
 page-addon-messages-discussion core-message.is-mine {
-    --ion-text-color: #fff;
-    color: #fff;
+    --ion-text-color: var(--ifrn-primary-contrast, #fff);
+    color: var(--ifrn-primary-contrast, #fff);
 }
 
 page-addon-messages-discussion core-message.is-mine .message-box {
@@ -1364,7 +1375,7 @@ page-addon-messages-discussion core-message.is-mine .message-box {
 }
 
 page-addon-messages-discussion core-message.is-mine .message-time {
-    color: rgb(255 255 255 / 78%);
+    color: rgba(var(--ifrn-primary-contrast-rgb, 255, 255, 255), 0.78);
 }
 
 page-addon-messages-discussion ion-footer ion-toolbar {
@@ -1380,7 +1391,7 @@ page-addon-messages-discussion core-send-message-form {
     --textarea-radius: 16px;
 }
 
-/* Notificações: cartões claros e compactos, com estado não lido em teal. */
+/* Notificações: cartões claros e compactos, com estado não lido em azul DSGOV. */
 page-addon-notifications-list ion-item.addon-notification-item {
     --background: var(--ifrn-surface);
     --color: var(--ifrn-text);
@@ -1411,10 +1422,10 @@ page-addon-notifications-list .addon-notification-item ion-note ion-icon {
 
 page-addon-notifications-list .mark-all-as-read ion-chip {
     --background: var(--ifrn-web-menu);
-    --color: #fff;
+    --color: var(--ifrn-primary-contrast, #fff);
     min-height: 42px;
     border-radius: 999px;
-    box-shadow: 0 4px 12px rgb(12 141 147 / 22%);
+    box-shadow: 0 4px 12px rgba(var(--ifrn-primary-rgb, 19, 81, 180), 0.22);
 }
 
 page-addon-notifications-notification .list-item-limited-width {
