@@ -1135,10 +1135,17 @@ body.color_mode_grayscale page-core-course-contents {
 }
 
 body.color_mode_colorblind page-core-course-index,
-body.color_mode_colorblind page-core-course-contents {
+body.color_mode_colorblind page-core-course-contents,
+body.color_mode_colorblind page-addon-mod-quiz-index,
+body.color_mode_colorblind page-addon-mod-quiz-player,
+body.color_mode_colorblind page-addon-mod-quiz-review,
+body.color_mode_colorblind addon-mod-quiz-navigation-modal,
+body.color_mode_colorblind page-addon-mod-quiz-preflight-modal {
     --primary: #1f77b4;
     --ifrn-ava: #1f77b4;
     --ifrn-ava-dark: #144e75;
+    --ifrn-primary: #1f77b4;
+    --ifrn-active: #144e75;
     --ion-color-primary: #1f77b4;
 }
 
@@ -1154,12 +1161,19 @@ body.color_mode_high_contrast ion-app {
 }
 
 body.color_mode_high_contrast page-core-course-index,
-body.color_mode_high_contrast page-core-course-contents {
+body.color_mode_high_contrast page-core-course-contents,
+body.color_mode_high_contrast page-addon-mod-quiz-index,
+body.color_mode_high_contrast page-addon-mod-quiz-player,
+body.color_mode_high_contrast page-addon-mod-quiz-review,
+body.color_mode_high_contrast addon-mod-quiz-navigation-modal,
+body.color_mode_high_contrast page-addon-mod-quiz-preflight-modal {
     --ifrn-surface: #111;
     --ifrn-canvas: #000;
     --ifrn-text: #fff;
     --ifrn-muted: #ccc;
     --ifrn-border: #555;
+    --ifrn-border-inner: #555;
+    --ifrn-selected: #1a1a1a;
     --ion-background-color: #000;
     --ion-text-color: #fff;
 }
@@ -1489,6 +1503,260 @@ ion-modal.ifrn-course-block-modal core-block-side-blocks ion-content {
 ion-modal.ifrn-course-block-modal core-block-side-blocks ion-list {
     padding: 10px 12px 24px;
     background: transparent;
+}
+
+/* =========================================================
+ * Questionário / Prova (mod_quiz): capa, execução, resumo, revisão e modais
+ * Paleta azul DSGOV (tokens centralizados em ifrn-dsgov-tokens.scss),
+ * incluindo modais/alertas renderizados fora de page-core-mainmenu.
+ * ========================================================= */
+page-addon-mod-quiz-index,
+page-addon-mod-quiz-player,
+page-addon-mod-quiz-review,
+addon-mod-quiz-navigation-modal,
+page-addon-mod-quiz-preflight-modal,
+ion-modal:has(addon-mod-quiz-navigation-modal),
+ion-modal:has(page-addon-mod-quiz-preflight-modal),
+html.ifrn-course-context ion-alert {
+    --ifrn-quiz-primary: var(--ifrn-primary, #1351b4);
+    --ifrn-quiz-dark: var(--ifrn-active, #0c326f);
+    --ifrn-quiz-mid: var(--ifrn-selected-mid, #155bcb);
+    --ifrn-quiz-soft: var(--ifrn-selected, #eaeff8);
+    --ifrn-quiz-border: var(--ifrn-border-blue, #c5d6f5);
+
+    --primary: var(--ifrn-quiz-primary);
+    --primary-shade: var(--ifrn-quiz-dark);
+    --primary-tint: var(--ifrn-quiz-soft);
+    --primary-contrast: var(--ifrn-primary-contrast, #fff);
+    --ion-color-primary: var(--ifrn-quiz-primary);
+    --ion-color-primary-rgb: var(--ifrn-primary-rgb, 19, 81, 180);
+    --ion-color-primary-contrast: var(--ifrn-primary-contrast, #fff);
+    --ion-color-primary-contrast-rgb: var(--ifrn-primary-contrast-rgb, 255, 255, 255);
+    --ion-color-primary-shade: var(--ifrn-quiz-dark);
+    --ion-color-primary-tint: var(--ifrn-quiz-mid);
+
+    --core-header-toolbar-background: var(--ifrn-surface);
+    --core-header-toolbar-color: var(--ifrn-text);
+    --core-header-buttons-color: var(--ifrn-quiz-dark);
+    --core-loading-spinner: var(--ifrn-quiz-primary);
+    --core-link-color: var(--ifrn-quiz-primary);
+    --selected-item-color: var(--ifrn-quiz-primary);
+    --a11y-shadow-focus-boxShadowColor: var(--ifrn-quiz-primary);
+    --core-question-saved-color-bg: var(--ifrn-quiz-soft);
+
+    --ion-font-family: var(--ifrn-font);
+    --ion-background-color: var(--ifrn-canvas);
+    --ion-item-background: var(--ifrn-surface);
+    --ion-text-color: var(--ifrn-text);
+    --text-color: var(--ifrn-text);
+    --subdued-text-color: var(--ifrn-muted);
+    --stroke: var(--ifrn-border);
+    --ion-border-color: var(--ifrn-border-inner);
+    --ion-item-border-color: var(--ifrn-border-inner);
+    --ion-card-background: var(--ifrn-surface);
+    --ion-card-border-color: var(--ifrn-border-inner);
+    --core-collapsible-footer-background: var(--ifrn-surface);
+}
+
+page-addon-mod-quiz-index,
+page-addon-mod-quiz-player,
+page-addon-mod-quiz-review,
+addon-mod-quiz-navigation-modal,
+page-addon-mod-quiz-preflight-modal {
+    background: var(--ifrn-canvas);
+    color: var(--ifrn-text);
+    font-family: var(--ifrn-font);
+
+    > ion-header ion-toolbar {
+        --background: var(--ifrn-surface);
+        --color: var(--ifrn-text);
+        --border-width: 0;
+        border-bottom: 2px solid var(--ifrn-quiz-primary);
+    }
+
+    > ion-header ion-title,
+    > ion-header ion-title h1 {
+        color: var(--ifrn-text);
+        font-family: var(--ifrn-font);
+        font-weight: 700;
+    }
+
+    > ion-header ion-back-button,
+    > ion-header ion-button {
+        --color: var(--ifrn-quiz-dark);
+    }
+
+    ion-content {
+        --background: var(--ifrn-canvas);
+        --color: var(--ifrn-text);
+    }
+
+    ion-card {
+        --background: var(--ifrn-surface);
+        --color: var(--ifrn-text);
+        border: 1px solid var(--ifrn-border-inner);
+        border-radius: 14px;
+        box-shadow: var(--ifrn-shadow);
+    }
+
+    ion-button.button-solid:not(.ion-color) {
+        --background: var(--ifrn-quiz-primary);
+        --background-activated: var(--ifrn-quiz-dark);
+        --background-focused: var(--ifrn-quiz-dark);
+        --background-hover: var(--ifrn-quiz-dark);
+        --color: var(--ifrn-primary-contrast, #fff);
+        --border-radius: var(--ifrn-radius-lg, 8px);
+        font-weight: 600;
+    }
+
+    ion-button.button-outline:not(.ion-color) {
+        --background: var(--ifrn-surface);
+        --background-activated: var(--ifrn-quiz-soft);
+        --background-focused: var(--ifrn-quiz-soft);
+        --background-hover: var(--ifrn-quiz-soft);
+        --border-color: var(--ifrn-quiz-primary);
+        --color: var(--ifrn-quiz-primary);
+        --ion-color-primary: var(--ifrn-quiz-primary);
+        --border-radius: var(--ifrn-radius-lg, 8px);
+        font-weight: 600;
+    }
+
+    ion-footer {
+        border-top: 1px solid var(--ifrn-border-inner);
+        background: var(--ifrn-surface);
+    }
+
+    [collapsible-footer] {
+        border-top: 1px solid var(--ifrn-border-inner);
+        background: var(--ifrn-surface);
+        padding-bottom: 8px;
+    }
+}
+
+/* Mantém os botões Anterior/Próximo/Enviar logo abaixo do cartão da questão,
+ * sem empurrá-los para o fundo extremo da tela sob a barra de navegação. */
+page-addon-mod-quiz-player core-loading.has-spacer ion-row.spacer-top {
+    flex-grow: 0;
+    align-content: flex-start;
+    margin-top: 8px;
+    padding: 0 8px 16px;
+}
+
+/* Cabeçalhos de resumo de tentativas e resumo da prova. */
+page-addon-mod-quiz-index .addon-mod_quiz-attempts-summary ion-card-header,
+page-addon-mod-quiz-player .addon-mod_quiz-table ion-card-header {
+    background: var(--ifrn-quiz-soft);
+    border-bottom: 1px solid var(--ifrn-quiz-border);
+
+    ion-card-title {
+        color: var(--ifrn-quiz-dark);
+        font-family: var(--ifrn-font);
+        font-weight: 700;
+    }
+}
+
+page-addon-mod-quiz-index .addon-mod_quiz-attempts-summary ion-accordion.accordion-expanded > ion-item[slot="header"] {
+    --background: var(--ifrn-quiz-soft);
+    --color: var(--ifrn-quiz-dark);
+}
+
+page-addon-mod-quiz-index core-course-module-navigation {
+    --background: var(--ifrn-surface);
+    --button-color: var(--ifrn-quiz-dark);
+    border-top-color: var(--ifrn-border-inner);
+}
+
+/* Cronômetro da prova: destaque suave em azul DSGOV; preserva alerta vermelho nos últimos segundos. */
+page-addon-mod-quiz-player core-timer:not([class*="core-timer-timeleft-"]) {
+    --timer-background: var(--ifrn-quiz-soft);
+    --timer-text-color: var(--ifrn-quiz-dark);
+    border-bottom: 1px solid var(--ifrn-quiz-border);
+}
+
+/* Cartões de questão no player e na revisão. */
+page-addon-mod-quiz-player addon-mod-quiz-question-card ion-item-divider,
+page-addon-mod-quiz-review addon-mod-quiz-question-card ion-item-divider {
+    --background: var(--ifrn-quiz-soft);
+    --color: var(--ifrn-quiz-dark);
+    border-bottom: 1px solid var(--ifrn-quiz-border);
+
+    h2,
+    .addon-mod_quiz-question-note p {
+        color: var(--ifrn-quiz-dark);
+    }
+
+    h2 {
+        font-family: var(--ifrn-font);
+        font-weight: 700;
+    }
+}
+
+/* Controles de resposta nas questões (múltipla escolha, V/F, caixas de seleção e campos). */
+page-addon-mod-quiz-player core-question,
+page-addon-mod-quiz-review core-question {
+    ion-radio:not(.ion-color),
+    input[type="radio"] {
+        --color: var(--ifrn-secondary);
+        --color-checked: var(--ifrn-quiz-primary);
+        accent-color: var(--ifrn-quiz-primary);
+    }
+
+    ion-radio.ios:not(.ion-color).radio-checked {
+        --color: var(--ifrn-quiz-primary);
+    }
+
+    ion-checkbox:not(.ion-color),
+    input[type="checkbox"] {
+        --border-color: var(--ifrn-secondary);
+        --border-color-checked: var(--ifrn-quiz-primary);
+        --checkbox-background-checked: var(--ifrn-quiz-primary);
+        --checkmark-color: var(--ifrn-primary-contrast, #fff);
+        accent-color: var(--ifrn-quiz-primary);
+    }
+
+    ion-input,
+    ion-textarea,
+    ion-select {
+        --highlight-color-focused: var(--ifrn-quiz-primary);
+    }
+
+    button.as-link,
+    ion-button.button-clear:not(.ion-color) {
+        --color: var(--ifrn-quiz-primary);
+        color: var(--ifrn-quiz-primary);
+    }
+}
+
+/* Setas de navegação de páginas na revisão da prova. */
+page-addon-mod-quiz-review .core-navigation-arrow ion-button {
+    --color: var(--ifrn-quiz-dark);
+}
+
+/* Modal lateral de navegação da prova (lista de questões + Finalizar tentativa). */
+ion-modal:has(addon-mod-quiz-navigation-modal) {
+    --background: var(--ifrn-canvas);
+}
+
+ion-modal:has(addon-mod-quiz-navigation-modal)::part(content) {
+    background: var(--ifrn-canvas);
+    border-inline-start: 3px solid var(--ifrn-quiz-primary);
+}
+
+addon-mod-quiz-navigation-modal ion-item[aria-current="page"] {
+    --background: var(--ifrn-quiz-soft);
+    --color: var(--ifrn-quiz-dark);
+    border-inline-start: 4px solid var(--ifrn-quiz-primary);
+
+    .item-heading {
+        color: var(--ifrn-quiz-dark);
+        font-weight: 700;
+    }
+}
+
+/* Alertas de confirmação no contexto do curso/prova (ex.: Enviar tudo e terminar). */
+html.ifrn-course-context ion-alert .alert-wrapper button.alert-button:not(.alert-button-role-destructive):not(.alert-button-role-cancel) {
+    color: var(--ifrn-quiz-primary);
+    font-weight: 700;
 }
 
 @media (max-width: 767px) {

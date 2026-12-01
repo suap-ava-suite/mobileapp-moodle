@@ -1,3 +1,16 @@
 html.ifrn-shell ion-tab-bar.mainmenu-tabs {
     display: none !important;
 }
+
+/* Como a barra inferior do Main Menu fica oculta no app IFRN, o contêiner de
+ * abas em retrato precisa reservar --ion-safe-area-bottom (assim como o núcleo
+ * já faz fora de page-core-mainmenu e em .placement-side) para que botões e
+ * rodapés fixos das provas/atividades não fiquem sob a barra do Android. */
+html.ifrn-shell ion-app > ion-router-outlet > page-core-mainmenu > ion-tabs.placement-bottom {
+    bottom: var(--ion-safe-area-bottom, 0px);
+    height: calc(100% - var(--ion-safe-area-bottom, 0px));
+
+    * {
+        --ion-safe-area-bottom: 0px;
+    }
+}
