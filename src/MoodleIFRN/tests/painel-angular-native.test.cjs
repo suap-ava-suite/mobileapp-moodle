@@ -353,3 +353,13 @@ test('native Angular signals filter data and never emit a blocked/double in-prog
     page.data.set(null);
     assert.equal(page.courses().length, 0, 'missing/invalid owner data clears the rendered list');
 });
+
+test('painéis de Acessibilidade e Ajuda abrem pela esquerda, ao contrário do Perfil', () => {
+    const html = fs.readFileSync('src/MoodleIFRN/painel/painel-native.html', 'utf8');
+    const css = require('sass').compile('src/MoodleIFRN/painel/painel-native.scss').css;
+
+    assert.match(html, /class="sidebar-modal"\s+\[class\.sidebar-modal--left\]="section\(\) === 'accessibility' \|\| section\(\) === 'help'"/);
+    assert.match(css, /\.sidebar-modal--left\s*\{[\s\S]*?justify-content:\s*flex-start/);
+    assert.match(css, /\.sidebar-modal--left\s+\.sidebar-modal__panel\s*\{[\s\S]*?animation:\s*sidebar-modal-in-left/);
+    assert.match(css, /@keyframes\s+sidebar-modal-in-left\s*\{[\s\S]*?translateX\(-100%\)/);
+});

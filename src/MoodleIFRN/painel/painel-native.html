@@ -244,7 +244,7 @@
 </ion-content>
 </div>
 @if (section() !== 'courses' && section() !== 'filter') {
-    <div class="sidebar-modal">
+    <div class="sidebar-modal" [class.sidebar-modal--left]="section() === 'accessibility' || section() === 'help'">
         <div class="sidebar-modal__backdrop" (click)="closePanel()" aria-hidden="true"></div>
         <section class="sidebar-modal__panel" role="dialog" aria-modal="true" aria-labelledby="native-sidebar-title">
             <div class="sidebar-modal__header"><div class="sidebar-modal__header-title"><ion-icon [name]="section() === 'help' ? 'help-circle-outline' : section() === 'profile' ? 'person-circle-outline' : 'accessibility-outline'" aria-hidden="true" /><span id="native-sidebar-title">{{ panelTitle() }}</span></div>

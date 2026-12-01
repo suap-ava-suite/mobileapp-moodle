@@ -30,6 +30,12 @@
       <div class="sidebar-note">Atualizado em 01/12/2026</div>
     </aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="painel-gavetas-esquerda-20261201">
+        <p class="eyebrow">PAINEL AVA · ACESSIBILIDADE E AJUDA · 01/12/2026</p>
+        <h2>Gavetas de Acessibilidade e Ajuda abrindo pela esquerda no Painel AVA</h2>
+        <p><strong>Solução exclusivamente em <code>src/MoodleIFRN/</code> (sem editar a folha gerada <code>painel-native-theme.css</code> nem tocar em <code>src/core/</code>, <code>src/addons/</code> ou P0.4):</strong> adicionada a classe condicional <code>.sidebar-modal--left</code> em <code>painel/painel-native.html</code> para <code>section() === 'accessibility' || section() === 'help'</code>, com <code>justify-content: flex-start</code> e animação <code>sidebar-modal-in-left</code> (<code>translateX(-100%)</code> → <code>translateX(0)</code>) em <code>painel/painel-native.scss</code> respeitando <code>.stop_animations</code> e <code>prefers-reduced-motion: reduce</code>, mantendo <code>Perfil</code> abrindo pela direita. Coberto pelo novo teste em <code>tests/painel-angular-native.test.cjs</code>.</p>
+        <p><strong>Verificação e Moto G20 (<code>ZF523NR2XV</code>):</strong> 35/35 testes focados (3 suítes), <code>stylelint</code>, <code>ngc --noEmit</code> e <code>git diff --check</code> aprovados. APK Cordova (<code>com.moodle.moodlemobile</code> <code>5.2.1/52100</code>, SHA-256 <code>89163c21dd5d9c9866362387cae35cedbcb7c73d0c15a0d6c8cae444a2fc2721</code>, certificado <code>bd390ec2…</code>) atualizada via <code>adb -s ZF523NR2XV install -r</code> preservando dados (<code>firstInstallTime=2026-12-01 13:30:35</code>) e validada fisicamente pelo usuário. <a href="continuidade-ia.html#painel-gavetas-esquerda-20261201">Continuidade</a>.</p>
+      </section>
       <section class="doc-section searchable" id="dois-calendarios-20261201">
         <p class="eyebrow">CALENDÁRIO · PAINEL (PERFIL) E CURSO · 01/12/2026</p>
         <h2>Separação em dois calendários: geral no Perfil do Painel e restrito por disciplina nos cursos</h2>
