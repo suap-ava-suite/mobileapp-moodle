@@ -894,10 +894,40 @@ export class MoodleSiteService {
         });
     }
 
+    /**
+     * Identifica se o estudante está em uma tentativa de prova ativa (questões ou
+     * resumo pendente de envio) para bloquear a saída pelo botão Voltar do Android.
+     * Mantém o retorno liberado antes de iniciar, na revisão, em erro/aborte ou
+     * quando o envio no aplicativo não estiver disponível.
+     */
+    private isActiveQuizAttemptVisible(): boolean {
+        if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') {
+            return false;
+        }
+
+        const players = document.querySelectorAll('page-addon-mod-quiz-player:not(.ion-page-hidden)');
+        for (const player of Array.from(players)) {
+            if (player.querySelector('form[name="addon-mod_quiz-player-form"]')
+                || player.querySelector('.core-loading-container')) {
+                return true;
+            }
+            if (player.querySelector('ion-card.addon-mod_quiz-table')
+                && player.querySelector('[collapsible-footer] ion-button:not([core-link])')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private readonly onIfrnCourseBackButton = (event: BackButtonEvent): void => {
-        // Overlays e abas internas mantêm prioridade. No índice do curso IFRN,
-        // evita restaurar uma página em cache pertencente a outro ambiente.
+        // Overlays e abas internas mantêm prioridade. Durante tentativa ativa da prova,
+        // impede sair pelo botão Voltar físico; no índice do curso IFRN, evita restaurar
+        // uma página em cache pertencente a outro ambiente.
         event.detail.register(BackButtonPriority.CORE_TABS - 1, (next) => {
+            if (this.isActiveQuizAttemptVisible()) {
+                return;
+            }
             if (this.cancelCourseOpeningForPanelExit()) {
                 return;
             }

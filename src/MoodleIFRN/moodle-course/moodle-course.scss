@@ -1642,6 +1642,42 @@ page-addon-mod-quiz-player core-loading.has-spacer ion-row.spacer-top {
     padding: 0 8px 16px;
 }
 
+/* Durante tentativa ativa da prova (questões, carregamento entre questões ou
+ * resumo pendente de envio), oculta a seta Voltar (←) do cabeçalho para impedir
+ * que o aluno saia antes de concluir. Mantém Voltar visível antes de iniciar,
+ * na revisão ou quando há erro/impedimento de envio no aplicativo. */
+page-addon-mod-quiz-player:has(form[name="addon-mod_quiz-player-form"]),
+page-addon-mod-quiz-player:has(.core-loading-container),
+page-addon-mod-quiz-player:has(ion-card.addon-mod_quiz-table):has([collapsible-footer] ion-button:not([core-link])) {
+    > ion-header ion-buttons[slot="start"] {
+        display: none !important;
+    }
+}
+
+/* Durante a tela de carregamento entre questões, oculta também os botões do
+ * canto superior direito para evitar piscar do menu enquanto carrega. */
+page-addon-mod-quiz-player:has(.core-loading-container) {
+    > ion-header ion-buttons[slot="end"] {
+        display: none !important;
+    }
+}
+
+/* Botão do mapa de navegação do questionário no topo direito (não permite sair
+ * da prova; abre a grade de quadradinhos DSGOV com as letras marcadas e o atalho Finalizar). */
+page-addon-mod-quiz-player > ion-header ion-buttons[slot="end"] ion-button:has(ion-icon[name="fas-list-ul"]) {
+    --background: var(--ifrn-quiz-soft);
+    --background-activated: var(--ifrn-quiz-border);
+    --color: var(--ifrn-quiz-primary);
+    --border-radius: 10px;
+    --padding-start: 10px;
+    --padding-end: 10px;
+    min-height: 36px;
+    min-width: 36px;
+    margin-inline-end: 4px;
+    border: 1px solid var(--ifrn-quiz-border);
+    border-radius: 10px;
+}
+
 /* Cabeçalhos de resumo de tentativas e resumo da prova. */
 page-addon-mod-quiz-index .addon-mod_quiz-attempts-summary ion-card-header,
 page-addon-mod-quiz-player .addon-mod_quiz-table ion-card-header {
@@ -1732,7 +1768,8 @@ page-addon-mod-quiz-review .core-navigation-arrow ion-button {
     --color: var(--ifrn-quiz-dark);
 }
 
-/* Modal lateral de navegação da prova (lista de questões + Finalizar tentativa). */
+/* Modal lateral de navegação da prova: grade visual DSGOV de questões
+ * (respondidas, não respondidas e atual) + atalho fixo para finalizar tentativa. */
 ion-modal:has(addon-mod-quiz-navigation-modal) {
     --background: var(--ifrn-canvas);
 }
@@ -1742,15 +1779,77 @@ ion-modal:has(addon-mod-quiz-navigation-modal)::part(content) {
     border-inline-start: 3px solid var(--ifrn-quiz-primary);
 }
 
-addon-mod-quiz-navigation-modal ion-item[aria-current="page"] {
+addon-mod-quiz-navigation-modal ion-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px !important;
+    background: transparent;
+}
+
+addon-mod-quiz-navigation-modal ion-item {
+    --background: var(--ifrn-surface);
+    --color: var(--ifrn-text);
+    --padding-start: 10px;
+    --padding-end: 10px;
+    --inner-padding-end: 0;
+    --inner-border-width: 0;
+    --border-width: 0;
+    --min-height: 68px;
+    border: 1.5px dashed var(--ifrn-border);
+    border-radius: 10px;
+    box-shadow: var(--ifrn-shadow);
+
+    ion-label {
+        margin: 8px 0;
+    }
+
+    .item-heading {
+        color: var(--ifrn-text);
+        font-family: var(--ifrn-font);
+        font-size: 0.92rem;
+        font-weight: 700;
+        margin-bottom: 2px;
+    }
+
+    ion-label > p:not(.item-heading) {
+        color: var(--ifrn-muted);
+        font-size: 0.78rem;
+        line-height: 1.25;
+    }
+}
+
+addon-mod-quiz-navigation-modal ion-item.core-question-answersaved,
+addon-mod-quiz-navigation-modal ion-item.core-question-complete,
+addon-mod-quiz-navigation-modal ion-item.core-question-requiresgrading,
+addon-mod-quiz-navigation-modal ion-item.core-question-blocked {
     --background: var(--ifrn-quiz-soft);
-    --color: var(--ifrn-quiz-dark);
-    border-inline-start: 4px solid var(--ifrn-quiz-primary);
+    border: 1.5px solid var(--ifrn-quiz-primary);
+
+    .item-heading {
+        color: var(--ifrn-quiz-dark);
+    }
+
+    ion-label > p:not(.item-heading) {
+        color: var(--ifrn-quiz-primary);
+        font-weight: 600;
+    }
+}
+
+addon-mod-quiz-navigation-modal ion-item[aria-current="page"] {
+    border: 2px solid var(--ifrn-quiz-primary);
+    box-shadow: 0 0 0 2px rgba(var(--ifrn-primary-rgb, 19, 81, 180), 0.22);
 
     .item-heading {
         color: var(--ifrn-quiz-dark);
         font-weight: 700;
     }
+}
+
+addon-mod-quiz-navigation-modal ion-footer ion-button {
+    --border-radius: var(--ifrn-radius-lg, 8px);
+    min-height: 46px;
+    font-weight: 700;
 }
 
 /* Alertas de confirmação no contexto do curso/prova (ex.: Enviar tudo e terminar). */
