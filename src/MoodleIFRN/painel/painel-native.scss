@@ -31,7 +31,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
         --background: var(--dsgov-bg-white, #fff);
         --color: var(--dsgov-text-darkest, #000);
         --border-width: 0;
-        --min-height: 94px;
+        --min-height: 105px;
         --padding-top: 0;
         --padding-bottom: 0;
         --padding-start: 0;
@@ -43,7 +43,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
         flex-direction: column;
         gap: 5px;
         width: 100%;
-        min-height: 94px;
+        min-height: 105px;
         max-width: 1200px;
         margin-inline: auto;
         padding: 5px 10px;
@@ -54,14 +54,14 @@ ion-content { --background: var(--dsgov-bg-gray); }
         align-items: center;
         gap: 5px;
         min-width: 0;
-        min-height: 28px;
+        min-height: 40px;
     }
 
     &__logo {
         display: block;
-        flex: 0 0 24px;
-        width: 24px;
-        height: 28px;
+        flex: 0 0 35px;
+        width: 35px;
+        height: 40px;
         object-fit: contain;
     }
 
@@ -69,7 +69,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
         overflow: hidden;
         color: var(--dsgov-text-darkest, #000);
         font-family: 'IFRN Open Sans', var(--dsgov-font-family), sans-serif;
-        font-size: 14px;
+        font-size: 16px;
         font-weight: 700;
         line-height: 13px;
         text-overflow: ellipsis;
@@ -89,7 +89,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
     &__actions {
         display: flex;
         align-items: center;
-        gap: 5px;
+        gap: 8px;
         min-width: 0;
     }
 
@@ -137,21 +137,21 @@ ion-content { --background: var(--dsgov-bg-gray); }
     }
 
     &__icon--accessibility {
-        width: 35px;
-        height: 35px;
-        mask-image: url('../../assets/fonts/font-awesome/solid/universal-access.svg');
+        width: 20px;
+        height: 20px;
+        mask-image: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/universal-access.svg');
     }
 
     &__icon--help {
-        width: 19px;
-        height: 30px;
-        mask-image: url('../../assets/fonts/font-awesome/solid/question.svg');
+        width: 20px;
+        height: 20px;
+        mask-image: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/question.svg');
     }
 
     &__user {
         gap: 2px;
         min-width: 76px;
-        min-height: 44px;
+        min-height: 50px;
         padding-inline: 0;
         border-radius: 28px;
     }
@@ -164,7 +164,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
         width: 50px;
         height: 50px;
         overflow: hidden;
-        border: 1px solid var(--dsgov-border-default, #ccc);
+        border: 1px solid transparent;
         border-radius: 50%;
         background: var(--dsgov-bg-blue-light, #f0f5ff);
         color: var(--dsgov-blue-70, #1351b4);
@@ -184,6 +184,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
         flex: 0 0 24px;
         width: 24px;
         height: 24px;
+        color: var(--dsgov-text-darkest, #000);
         font-size: 24px;
     }
 }
@@ -194,14 +195,15 @@ ion-content { --background: var(--dsgov-bg-gray); }
     .ifrn-panel-header__toolbar { --background: #111; --color: #fff; }
     .ifrn-panel-header__title,
     .ifrn-panel-header__action,
-    .ifrn-panel-header__user { color: #fff; }
+    .ifrn-panel-header__user,
+    .ifrn-panel-header__expand { color: #fff; }
     .ifrn-panel-header__avatar { border-color: #fff; background: #111; color: #fff; }
 }
 
 @media (max-width: 359px) {
     .ifrn-panel-header {
         &__inner { padding-inline: 8px; }
-        &__actions { gap: 5px; }
+        &__actions { gap: 8px; }
     }
 }
 
@@ -673,17 +675,20 @@ ion-content.diarios-content {
         gap: 8px;
         min-height: 33px;
         padding: 0 15px;
-        border-bottom-color: var(--diarios-inactive-underline, #d6d6d6);
+        border-bottom-color: var(--diarios-inactive-underline, rgba(0, 0, 0, 0.16));
         color: var(--dsgov-blue-70, #1351b4);
-        font: 400 1rem/1.1 var(--dsgov-font-family);
+        font: 400 1rem/1 var(--dsgov-font-family);
         letter-spacing: 0.15px;
 
-        &.is-active { border-bottom-color: currentColor; }
+        &.is-active {
+            border-bottom-color: currentColor;
+            font-weight: 400;
+        }
     }
 
-    .ava-topbar .ava-tab:first-child { min-inline-size: 104px; }
+    .ava-topbar .ava-tab:first-child { min-inline-size: 114px; }
 
-    .ava-topbar .ava-tab:nth-child(2) { gap: 6px; }
+    .ava-topbar .ava-tab:nth-child(2) { gap: 8px; }
 
     .diarios-tab-icon,
     .diarios-filter-icon,
@@ -695,21 +700,21 @@ ion-content.diarios-content {
         mask: var(--diarios-icon) center / contain no-repeat;
     }
 
-    .diarios-tab-icon[data-tab='diarios'] { --diarios-icon: url('../../assets/fonts/font-awesome/solid/book.svg'); }
+    .diarios-tab-icon[data-tab='diarios'] { --diarios-icon: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/book.svg'); }
     .diarios-tab-icon[data-tab='coordenacoes'] {
-        --diarios-icon: url('../../assets/fonts/font-awesome/solid/users.svg');
+        --diarios-icon: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/users.svg');
 
         inline-size: 20px;
     }
-    .diarios-tab-icon[data-tab='autoinscricoes'] { --diarios-icon: url('../../assets/fonts/font-awesome/solid/book-open-reader.svg'); }
+    .diarios-tab-icon[data-tab='autoinscricoes'] { --diarios-icon: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/book-reader.svg'); }
     .diarios-filter-icon {
-        --diarios-icon: url('../../assets/fonts/font-awesome/solid/filter.svg');
+        --diarios-icon: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/filter.svg');
 
-        margin-inline-end: 2px;
+        margin-inline-end: 0;
     }
 
     .diarios-filter-chevron {
-        --diarios-icon: url('../../assets/fonts/font-awesome/solid/chevron-down.svg');
+        --diarios-icon: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/chevron-down.svg');
 
         inline-size: 12px;
         block-size: 12px;
@@ -719,7 +724,8 @@ ion-content.diarios-content {
 
     .painel-filter-button {
         min-height: 40px;
-        padding: 0 8px;
+        gap: 8px;
+        padding: 0 12px;
         border: 0;
         border-radius: 4px;
         font: 400 1rem/1 var(--dsgov-font-family);
@@ -747,6 +753,7 @@ ion-content.diarios-content {
 
     .painel-card {
         max-width: 359px;
+        min-height: 235px;
         color: var(--diarios-text);
         border-color: var(--dsgov-border-outer, #ccc);
     }
@@ -756,11 +763,10 @@ ion-content.diarios-content {
         padding: 17px 22px;
     }
 
-    .painel-card-topline { min-height: 22px; }
+    .painel-card-topline { min-height: 0; }
 
     .painel-card-program {
-        padding: 0;
-        padding-inline-end: 34px;
+        padding: 0 34px 10px 0;
         color: var(--diarios-text);
         font-size: 0.75rem;
         line-height: 1;
@@ -770,8 +776,8 @@ ion-content.diarios-content {
     .painel-card-topline .painel-card-favourite {
         position: absolute;
         z-index: 1;
-        inset-block-start: 10px;
-        inset-inline-end: 10px;
+        inset-block-start: 11px;
+        inset-inline-end: 12px;
         display: grid;
         place-items: center;
         inline-size: 44px;
@@ -783,6 +789,11 @@ ion-content.diarios-content {
     .diarios-badge-icon {
         display: block;
         flex: 0 0 auto;
+    }
+
+    .diarios-favourite-icon {
+        inline-size: 20px;
+        block-size: 20px;
     }
 
     .painel-card-open {
@@ -807,7 +818,8 @@ ion-content.diarios-content {
 
     .painel-card .painel-card-open + ifrn-academic-progress {
         --academic-compact-fill: linear-gradient(to right, #fef0c8, #ffcd07);
-        --academic-compact-fill-complete: var(--academic-compact-fill);
+        --academic-compact-fill-complete: linear-gradient(to right, #dfeacd, #168821);
+        --academic-compact-meter-gap: 13px;
         --academic-compact-track-height: 4px;
         --academic-compact-track-radius: 0;
         --academic-compact-track-color: var(--dsgov-border-outer, #ccc);
@@ -817,54 +829,66 @@ ion-content.diarios-content {
         --academic-compact-percentage-size: 0.75rem;
         --academic-compact-percentage-weight: 400;
 
-        margin-block-start: 21px;
+        margin-block-start: 25px;
     }
 
-    .painel-card-details { margin-block-start: 21px; }
+    .painel-card-details { margin-block-start: 25px; }
     .painel-card-details-info { gap: 5px; }
 
     .painel-card-info-icon,
     .painel-card-details-info-published,
     .painel-card-details-info-unpublished {
         inline-size: auto;
-        min-inline-size: 72px;
+        min-inline-size: 0;
         block-size: auto;
-        min-block-size: 18px;
+        min-block-size: 24px;
         justify-content: center;
         gap: 4px;
-        padding: 2px;
+        padding: 4px 8px;
         border: 0;
-        border-radius: 2px;
-        font-size: 0.625rem;
-        font-weight: 400;
-        line-height: 1;
+        border-radius: 4px;
+        font-family: var(--dsgov-font-family, 'Rawline'), sans-serif;
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 16px;
 
-        ion-icon { font-size: 10px; }
+        ion-icon { font-size: 12px; }
     }
 
-    .painel-card-info-icon--academic { background: #daf8f8; color: #000; }
-    .painel-card-details-info-published { background: #e3f5e1; color: #000; }
+    .painel-card-info-icon--academic,
+    .painel-card-info-icon--environment,
+    .painel-card-info-icon--open {
+        background: #d4e5ff;
+        color: #155bcb;
+    }
+
+    .painel-card-details-info-published {
+        background: #e3f5e1;
+        color: #168821;
+    }
 
     .diarios-badge-icon--academic {
-        inline-size: 10px;
-        block-size: 7.2px;
+        inline-size: 16px;
+        block-size: 12px;
         background-color: currentColor;
-        mask: url('../mobilemoodle/static/theme/ifrn/img/diarios/academic.svg') center / contain no-repeat;
+        mask: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/graduation-cap.svg') center / contain no-repeat;
     }
-}
 
-.native-panel-frame .ifrn-panel-header__icon--help {
-    width: 21px;
-    height: 31px;
+    .diarios-badge-icon--published {
+        inline-size: 12px;
+        block-size: 12px;
+        background-color: currentColor;
+        mask: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/check.svg') center / contain no-repeat;
+    }
 }
 
 .native-panel-frame--diarios .diarios-page {
     .painel-card-teacher-name { font-weight: 600; }
 
     .painel-card .painel-card-open + ifrn-academic-progress {
-        --academic-compact-meter-gap: 15px;
+        --academic-compact-meter-gap: 13px;
 
-        margin-block-start: 24px;
+        margin-block-start: 25px;
     }
 }
 
@@ -878,9 +902,9 @@ ion-content.diarios-content {
 
     .painel-card--coordenacao {
         .painel-card-topline { min-height: 0; }
-        .painel-card-program { padding-block-end: 8px; }
+        .painel-card-program { padding-block-end: 10px; }
         .painel-card-open .painel-card-title { max-inline-size: 270px; }
-        .painel-card-details { margin-block-start: 24px; }
+        .painel-card-details { margin-block-start: 25px; }
     }
 
     .painel-card--autoinscricao {
@@ -890,21 +914,15 @@ ion-content.diarios-content {
         }
 
         .painel-card-open + ifrn-academic-progress {
-            --academic-compact-fill-complete: linear-gradient(to right, #dde9cb, #168821);
-            --academic-compact-meter-gap: 15px;
+            --academic-compact-fill-complete: linear-gradient(to right, #dfeacd, #168821);
+            --academic-compact-meter-gap: 13px;
 
-            margin-block-start: 22px;
-        }
-
-        .painel-card-info-icon--open {
-            min-inline-size: 51px;
-            background: #daf8f8;
-            color: #000;
+            margin-block-start: 25px;
         }
 
         .painel-card-enrolment-status {
             position: relative;
-            min-inline-size: 53px;
+            min-inline-size: 0;
             cursor: pointer;
 
             // Amplia a área de toque sem alterar o tamanho visível do selo.
@@ -937,7 +955,7 @@ ion-content.diarios-content {
         inline-size: 16px;
         block-size: 16px;
         background: currentColor;
-        mask: url('../../assets/fonts/font-awesome/solid/right-to-bracket.svg') center / contain no-repeat;
+        mask: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/sign-in-alt.svg') center / contain no-repeat;
     }
 
     .painel-card-enrolment-cta,

@@ -197,14 +197,21 @@
                                         <span>Acadêmico</span>
                                     </div>
                                 } @else if (course.environment && course.environment !== 'AVA') {
-                                    <div class="painel-card-info-icon painel-card-info-icon--environment"><ion-icon name="school-outline" aria-hidden="true" /><span>{{ course.environment }}</span></div>
+                                    <div class="painel-card-info-icon painel-card-info-icon--environment">
+                                        @if (showingFigmaMobilePanel) {
+                                            <span class="diarios-badge-icon diarios-badge-icon--academic" aria-hidden="true"></span>
+                                        } @else {
+                                            <ion-icon name="school-outline" aria-hidden="true" />
+                                        }
+                                        <span>{{ course.environment }}</span>
+                                    </div>
                                 }
                                 @if (isSelfEnrolment) {
                                     @if (course.is_enrolled) {
                                         <button type="button" class="painel-card-details-info-published painel-card-enrolment-status"
                                             aria-label="Inscrito. Gerenciar inscrição" [disabled]="!canOpen(course)"
                                             (click)="manageEnrolment.emit(course)">
-                                            <img class="diarios-badge-icon" src="mobilemoodle/static/theme/ifrn/img/diarios/published.svg" alt="" />
+                                            <span class="diarios-badge-icon diarios-badge-icon--published" aria-hidden="true"></span>
                                             <span>Inscrito</span>
                                         </button>
                                     } @else {
@@ -217,7 +224,7 @@
                                 } @else if (course.publicationStatus === 'published') {
                                     <div class="painel-card-details-info-published">
                                         @if (showingFigmaMobilePanel) {
-                                            <img class="diarios-badge-icon" src="mobilemoodle/static/theme/ifrn/img/diarios/published.svg" alt="" />
+                                            <span class="diarios-badge-icon diarios-badge-icon--published" aria-hidden="true"></span>
                                         } @else {
                                             <ion-icon name="checkmark-circle-outline" aria-hidden="true" />
                                         }

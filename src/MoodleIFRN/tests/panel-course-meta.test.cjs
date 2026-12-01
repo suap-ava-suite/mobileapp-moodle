@@ -319,11 +319,16 @@ test('Diários uses the exported Figma badge colors and its own compact meter sp
     const template = read('painel/painel-native.html');
     const styles = read('painel/painel-native.scss');
     const progressStyles = read('academic-progress/progress.component.scss');
+    const diariosPageStyles = styles.slice(styles.indexOf('.painel-page.diarios-page {'));
     const diariosStyles = styles.slice(styles.indexOf('.native-panel-frame--diarios .diarios-page {'));
 
     assert.match(template, /\[class\.native-panel-frame--diarios\]="group\(\) === 'diarios'"/);
-    assert.match(styles, /\.painel-card-info-icon--academic \{ background: #daf8f8; color: #000; \}/);
-    assert.match(styles, /\.painel-card-details-info-published \{ background: #e3f5e1; color: #000; \}/);
-    assert.match(diariosStyles, /--academic-compact-meter-gap: 15px;/);
+    assert.match(template, /diarios-badge-icon--published/);
+    assert.match(diariosPageStyles, /padding:\s*4px 8px;[\s\S]*?border-radius:\s*4px;[\s\S]*?font-size:\s*0\.75rem;[\s\S]*?font-weight:\s*500;/);
+    assert.match(diariosPageStyles, /\.painel-card-info-icon--academic,\s*\.painel-card-info-icon--environment,\s*\.painel-card-info-icon--open\s*\{\s*background:\s*#d4e5ff;\s*color:\s*#155bcb;\s*\}/);
+    assert.match(diariosPageStyles, /\.painel-card-details-info-published\s*\{\s*background:\s*#e3f5e1;\s*color:\s*#168821;\s*\}/);
+    assert.match(diariosPageStyles, /fa5-solid\/graduation-cap\.svg/);
+    assert.match(diariosPageStyles, /fa5-solid\/check\.svg/);
+    assert.match(diariosStyles, /--academic-compact-meter-gap: 13px;/);
     assert.match(progressStyles, /gap: var\(--academic-compact-meter-gap, 13px\);/);
 });

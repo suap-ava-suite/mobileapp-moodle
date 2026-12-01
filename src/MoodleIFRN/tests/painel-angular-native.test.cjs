@@ -63,12 +63,14 @@ test('header usa dimensões e ícones do Figma sem divisor entre acessibilidade 
     const headerStyles = styles.slice(0, styles.indexOf('.painel-card-link'));
 
     assert.doesNotMatch(header, /ifrn-panel-header__divider|accessibility-outline|help-circle-outline/);
-    assert.match(headerStyles, /&__brand \{[\s\S]*?min-height: 28px;/);
-    assert.match(headerStyles, /flex: 0 0 24px;[\s\S]*?width: 24px;[\s\S]*?height: 28px;/);
-    assert.match(headerStyles, /font-size: 14px;[\s\S]*?font-weight: 700;[\s\S]*?line-height: 13px;/);
+    assert.match(headerStyles, /--min-height: 105px;/);
+    assert.match(headerStyles, /&__brand \{[\s\S]*?min-height: 40px;/);
+    assert.match(headerStyles, /flex: 0 0 35px;[\s\S]*?width: 35px;[\s\S]*?height: 40px;/);
+    assert.match(headerStyles, /font-size: 16px;[\s\S]*?font-weight: 700;[\s\S]*?line-height: 13px;/);
+    assert.match(headerStyles, /&__actions \{[\s\S]*?gap: 8px;/);
     assert.match(headerStyles, /&__action \{[\s\S]*?width: 40px;[\s\S]*?height: 40px;/);
-    assert.match(headerStyles, /&__icon--accessibility \{[\s\S]*?width: 35px;[\s\S]*?height: 35px;/);
-    assert.match(headerStyles, /&__icon--help \{[\s\S]*?width: 19px;[\s\S]*?height: 30px;/);
+    assert.match(headerStyles, /&__icon--accessibility \{[\s\S]*?width: 20px;[\s\S]*?height: 20px;[\s\S]*?fa5-solid\/universal-access\.svg/);
+    assert.match(headerStyles, /&__icon--help \{[\s\S]*?width: 20px;[\s\S]*?height: 20px;[\s\S]*?fa5-solid\/question\.svg/);
     assert.match(headerStyles, /&__user \{[\s\S]*?gap: 2px;[\s\S]*?min-width: 76px;[\s\S]*?padding-inline: 0;/);
     assert.match(headerStyles, /&__expand \{[\s\S]*?width: 24px;[\s\S]*?height: 24px;[\s\S]*?font-size: 24px;/);
 });
