@@ -54,6 +54,7 @@ import {
 } from '../navigation/course-content-readiness';
 import { openNativeCourse } from '../navigation/open-native-course';
 import { NativeCourseLoginQueue } from '../navigation/native-course-login-queue';
+import { installQuizNavigationSwipe } from '../navigation/quiz-navigation-swipe';
 import { selectSuapProvider } from './suap-provider';
 import type { InAppBrowserObject } from '@awesome-cordova-plugins/in-app-browser/ngx';
 import { InAppBrowser } from '@singletons';
@@ -851,6 +852,9 @@ export class MoodleSiteService {
         // pode revelar uma página de curso anterior após retornar ao Painel IFRN.
         // Trata o botão da barra do índice do curso antes que o Ionic desempilhe essa pilha.
         document.addEventListener('click', this.onIfrnCourseBackClick, true);
+        if (typeof installQuizNavigationSwipe === 'function') {
+            installQuizNavigationSwipe(document);
+        }
         this.ensurePainelRouteRegistered();
         document.documentElement.classList.add('ifrn-shell');
         // Bootstrap após reload do Painel: cobre o WebView preto até a ponte/curso.

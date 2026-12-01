@@ -171,3 +171,100 @@ test('tentativa ativa da prova (incluindo Carregando) oculta Voltar (←), mant�
         'revisão com player oculto deve manter o Voltar liberado',
     );
 });
+
+test('gestos horizontais na prova: swipe para esquerda abre o mapa e swipe para direita fecha, sem falsos disparos', () => {
+    const swipeContext = { exports: {} };
+    vm.runInNewContext(ts.transpileModule(
+        fs.readFileSync(path.resolve(__dirname, '../navigation/quiz-navigation-swipe.ts'), 'utf8'),
+        { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+    ).outputText, swipeContext);
+    const { installQuizNavigationSwipe } = swipeContext.exports;
+
+    const createTouchEvent = (type, x, y, count = 1) => {
+        const list = Array.from({ length: count }, () => ({ clientX: x, clientY: y }));
+        const ev = new dom.window.Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(ev, 'touches', { value: type === 'touchend' ? [] : list });
+        Object.defineProperty(ev, 'changedTouches', { value: list });
+
+        return ev;
+    };
+
+    const swipe = (target, x1, y1, x2, y2, touchCount = 1) => {
+        target.dispatchEvent(createTouchEvent('touchstart', x1, y1, touchCount));
+        target.dispatchEvent(createTouchEvent('touchmove', (x1 + x2) / 2, (y1 + y2) / 2, touchCount));
+        target.dispatchEvent(createTouchEvent('touchend', x2, y2, 1));
+    };
+
+    const dom = new JSDOM(`<!doctype html><html><body>
+        <page-addon-mod-quiz-player>
+            <ion-header><ion-toolbar>
+                <ion-buttons slot="end">
+                    <ion-button id="open-map"><ion-icon name="fas-list-ul"></ion-icon></ion-button>
+                </ion-buttons>
+            </ion-toolbar></ion-header>
+            <form name="addon-mod_quiz-player-form">
+                <div class="question-body">Enunciado da questão</div>
+                <textarea id="essay-input"></textarea>
+                <div class="draghome" draggable="true">Arrastar</div>
+            </form>
+        </page-addon-mod-quiz-player>
+    </body></html>`);
+
+    const doc = dom.window.document;
+    let openedCount = 0;
+    doc.getElementById('open-map').addEventListener('click', () => { openedCount++; });
+    const cleanup = installQuizNavigationSwipe(doc);
+
+    const questionBody = doc.querySelector('.question-body');
+    // 1) Swipe para a esquerda abre o mapa de questões.
+    swipe(questionBody, 300, 220, 180, 230);
+    assert.equal(openedCount, 1, 'swipe horizontal para a esquerda deve abrir o mapa');
+
+    // 2) Swipe para a direita na questão não abre o mapa.
+    swipe(questionBody, 120, 220, 260, 225);
+    assert.equal(openedCount, 1, 'swipe para a direita não deve abrir o mapa');
+
+    // 3) Rolagem vertical, arraste curto, multi-toque, textarea e drag-and-drop não abrem o mapa.
+    swipe(questionBody, 300, 100, 220, 260);
+    swipe(questionBody, 300, 200, 270, 202);
+    swipe(questionBody, 300, 200, 150, 200, 2);
+    swipe(doc.getElementById('essay-input'), 300, 200, 150, 200);
+    swipe(doc.querySelector('.draghome'), 300, 200, 150, 200);
+    assert.equal(openedCount, 1, 'gestos excluídos não devem acionar o mapa');
+
+    // 4) Durante Carregando não abre o mapa.
+    const loading = doc.createElement('div');
+    loading.className = 'core-loading-container';
+    doc.querySelector('page-addon-mod-quiz-player').appendChild(loading);
+    swipe(questionBody, 300, 220, 180, 225);
+    assert.equal(openedCount, 1, 'não deve abrir mapa enquanto Carregando estiver visível');
+    loading.remove();
+
+    // 5) Com o mapa aberto, swipe para a direita fecha o modal e swipe para a esquerda não fecha.
+    const modal = doc.createElement('ion-modal');
+    modal.className = 'show-modal';
+    modal.innerHTML = `
+        <addon-mod-quiz-navigation-modal>
+            <ion-header><ion-toolbar><ion-buttons slot="end">
+                <ion-button id="close-map"><ion-icon name="fas-xmark"></ion-icon></ion-button>
+            </ion-buttons></ion-toolbar></ion-header>
+            <ion-content><div class="map-grid">Questão 1</div></ion-content>
+        </addon-mod-quiz-navigation-modal>
+    `;
+    doc.body.appendChild(modal);
+    let closedCount = 0;
+    doc.getElementById('close-map').addEventListener('click', () => { closedCount++; });
+    const mapGrid = modal.querySelector('.map-grid');
+
+    swipe(mapGrid, 280, 200, 120, 205);
+    assert.equal(closedCount, 0, 'swipe para a esquerda no mapa aberto não deve fechar');
+
+    swipe(mapGrid, 120, 200, 260, 205);
+    assert.equal(closedCount, 1, 'swipe para a direita no mapa aberto deve fechar');
+
+    // 6) Cleanup remove todos os listeners.
+    cleanup();
+    modal.remove();
+    swipe(questionBody, 300, 220, 180, 225);
+    assert.equal(openedCount, 1, 'após cleanup o gesto não deve mais disparar');
+});

@@ -15,6 +15,12 @@
   <div class="layout">
     <aside id="sidebar" class="sidebar" aria-label="Navegação da documentação"><nav><a href="index.html">Manual principal</a><a href="arquitetura-e-arquivos-criticos.html">Arquitetura e arquivos críticos</a><a href="android-celular-fisico.html">Android físico</a><a href="testes-e-validacao.html">Testes e fixtures</a><a href="problemas-conhecidos.html">Problemas conhecidos</a><a href="progresso-projeto.html">Progresso</a><a href="continuidade-ia.html">Continuidade entre IAs</a></nav><div class="sidebar-note">Leia o estado real antes de continuar.</div></aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="prova-quiz-swipe-mapa-20261201">
+        <p class="eyebrow">TRANSFERÊNCIA · PROVA / QUESTIONÁRIO (MOD_QUIZ) · 01/12/2026</p>
+        <h2>Gestos horizontais (swipe esquerda/direita) para abrir e fechar o mapa da prova</h2>
+        <p><strong>O que foi entregue na <code>release/2.0.1</code>:</strong> criado <code>src/MoodleIFRN/navigation/quiz-navigation-swipe.ts</code> e integrado em <code>MoodleSiteService.initializeIfrnNavigationShell()</code> para abrir <code>addon-mod-quiz-navigation-modal</code> ao arrastar para a esquerda durante a prova ativa e fechá-lo ao arrastar para a direita, com guardrails contra rolagem vertical, multi-toque, seleção de texto, <code>Carregando</code>, inputs, drag-and-drop e tabelas horizontais; testes adicionados em <code>tests/quiz-dsgov-colors.test.cjs</code>. Zero alterações em <code>src/core/</code>, <code>src/addons/</code> ou P0.4.</p>
+        <p><strong>Fatos comprovados:</strong> 63/63 testes focados (5 suítes), <code>eslint --quiet</code>, <code>assertStandardSessionCore</code>, <code>tsc --noEmit</code>, <code>ngc --noEmit</code> e <code>git diff --check</code> aprovados. APK SHA-256 <code>dd70e3a2dcaf25f7ad5530afe6353290272a824311d4dbf34e8f3c705a7c3edc</code> instalada via <code>install -r</code> no Moto G20 (<code>ZF523NR2XV</code>) preservando dados, testada e aprovada pelo usuário. <a href="progresso-projeto.html#prova-quiz-swipe-mapa-20261201">Registro de progresso</a>.</p>
+      </section>
       <section class="doc-section searchable" id="painel-gavetas-esquerda-20261201">
         <p class="eyebrow">TRANSFERÊNCIA · PAINEL AVA · 01/12/2026</p>
         <h2>Acessibilidade e Ajuda abrindo pela esquerda (inverso do Perfil)</h2>

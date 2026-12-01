@@ -30,6 +30,12 @@
       <div class="sidebar-note">Atualizado em 01/12/2026</div>
     </aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="prova-quiz-swipe-mapa-20261201">
+        <p class="eyebrow">PROVA / QUESTIONÁRIO (MOD_QUIZ) · GESTOS TOUCH · 01/12/2026</p>
+        <h2>Gesto horizontal (swipe) para abrir e fechar o mapa de questões da prova</h2>
+        <p><strong>Solução exclusivamente em <code>src/MoodleIFRN/</code> (sem alterar <code>src/core/</code>, <code>src/addons/</code> ou P0.4):</strong> criado o módulo dedicado <code>navigation/quiz-navigation-swipe.ts</code> (<code>installQuizNavigationSwipe</code>) e registrado uma única vez em <code>MoodleSiteService.initializeIfrnNavigationShell()</code>. Durante tentativa ativa da prova (<code>page-addon-mod-quiz-player</code> com <code>form[name="addon-mod_quiz-player-form"]</code>), arrastar horizontalmente para a esquerda (<code>dx &lt;= -56px</code>) aciona o botão oficial <code>fas-list-ul</code> para abrir <code>addon-mod-quiz-navigation-modal</code>; com o mapa aberto, arrastar para a direita (<code>dx &gt;= 56px</code>) aciona o fechamento (<code>fas-xmark</code> / <code>dismiss()</code>). Listeners passivos protegem rolagem vertical, pinça/multi-toque, seleção de texto, estado <code>Carregando</code>, campos de texto/sliders, questões arrastar-e-soltar e áreas com rolagem horizontal. Coberto por novo teste em <code>tests/quiz-dsgov-colors.test.cjs</code>.</p>
+        <p><strong>Verificação e Moto G20 (<code>ZF523NR2XV</code>):</strong> 63/63 testes focados (5 suítes), <code>eslint --quiet</code>, <code>assertStandardSessionCore</code> (sem P0.4), <code>tsc --noEmit</code>, <code>ngc --noEmit</code> e <code>git diff --check</code> aprovados. APK Cordova (<code>com.moodle.moodlemobile</code> <code>5.2.1/52100</code>, SHA-256 <code>dd70e3a2dcaf25f7ad5530afe6353290272a824311d4dbf34e8f3c705a7c3edc</code>, certificado <code>bd390ec2…</code>) atualizada via <code>adb -s ZF523NR2XV install -r</code> preservando dados (<code>firstInstallTime=2026-12-01 13:30:35</code>) e validada fisicamente pelo usuário. <a href="continuidade-ia.html#prova-quiz-swipe-mapa-20261201">Continuidade</a>.</p>
+      </section>
       <section class="doc-section searchable" id="painel-gavetas-esquerda-20261201">
         <p class="eyebrow">PAINEL AVA · ACESSIBILIDADE E AJUDA · 01/12/2026</p>
         <h2>Gavetas de Acessibilidade e Ajuda abrindo pela esquerda no Painel AVA</h2>
