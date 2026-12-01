@@ -294,9 +294,30 @@ function componentFixture({ dependencies = dataFixture(), dismiss = async () => 
     return { ...dependencies, component, online, journey };
 }
 
-test('trocas rápidas de mês e disciplina ignoram respostas fora de ordem; Mês e Lista conservam o dia', async t => {
+test('modo curso fica travado na disciplina atual; modo painel troca mês/disciplina ignorando respostas fora de ordem', async t => {
+    const courseRun = componentFixture();
+    t.after(() => courseRun.component.ngOnDestroy());
+    courseRun.component.ngOnInit();
+    await tick();
+    courseRun.component.chooseCourse('8');
+    courseRun.component.chooseCourse('');
+    await tick();
+    assert.equal(courseRun.component.selection().courseId, 7);
+
     const { component, edges } = componentFixture();
     t.after(() => component.ngOnDestroy());
+    const panelScope = {
+        mode: 'panel',
+        owner: scope.owner,
+        siteId: scope.siteId,
+        siteUrl: scope.siteUrl,
+        userId: scope.userId,
+        courseId: null,
+        sites: [{ siteId: scope.siteId, siteUrl: scope.siteUrl, userId: scope.userId, label: 'Acadêmico' }],
+        missingEnvironments: [],
+    };
+    component.scope = panelScope;
+    component.initialSelection = { ...feb, courseId: null, siteId: null, view: 'month' };
     const requests = [];
     edges.monthly = (year, number, courseId) => {
         const read = deferred();
@@ -306,9 +327,9 @@ test('trocas rápidas de mês e disciplina ignoram respostas fora de ordem; Mês
     component.ngOnInit();
     await tick();
     component.moveMonth(1);
-    component.chooseCourse('8');
+    component.chooseCourse('site-a:8');
     await tick();
-    assert.deepEqual(requests.map(({ number, courseId }) => [number, courseId]), [[2, 7], [3, 7], [3, 8]]);
+    assert.deepEqual(requests.map(({ number, courseId }) => [number, courseId]), [[2, undefined], [3, undefined], [3, 8]]);
     requests[2].read.resolve(month({ ...feb, month: 3 }, [event({ id: 30, course: { id: 8 } })]));
     await tick();
     component.selectDay(29);
@@ -321,6 +342,67 @@ test('trocas rápidas de mês e disciplina ignoram respostas fora de ordem; Mês
     assert.equal(component.selection().courseId, 8);
     assert.equal(component.displayedDays()[0].events[0].id, 30);
     assert.equal(component.loading(), false);
+});
+
+test('modo painel agrega eventos de múltiplos AVAs sem colidir IDs e informa ambientes pendentes ou ausentes', async t => {
+    const deps = dataFixture();
+    const siteA = { siteId: 'site-a', siteUrl: 'https://academico.ava.ifrn.edu.br', userId: 11, label: 'Acadêmico' };
+    const siteB = { siteId: 'site-b', siteUrl: 'https://presencial.ava.ifrn.edu.br', userId: 21, label: 'Presencial' };
+    const panelScope = {
+        mode: 'panel',
+        owner: scope.owner,
+        siteId: 'site-a',
+        siteUrl: siteA.siteUrl,
+        userId: 11,
+        courseId: null,
+        sites: [siteA, siteB],
+        missingEnvironments: ['EAD'],
+    };
+    deps.edges.monthly = async (year, number, _courseId, _cat, _refresh, siteId) => {
+        if (siteId === 'site-b') {
+            return month({ year, month: number, day: 29 }, [
+                event({ id: 10, name: 'Prova Presencial', course: { id: 7, fullname: 'Física' }, timestart: 200 }),
+            ]);
+        }
+
+        return month({ year, month: number, day: 29 }, [
+            event({ id: 10, name: 'Entrega Acadêmico', course: { id: 7, fullname: 'Matemática' }, timestart: 100 }),
+        ]);
+    };
+    // Registra ambos os sites no cache interno do adaptador para requireSite no modo painel.
+    deps.data.panelSites.set('site-a', deps.CoreSites.getCurrentSite());
+    deps.data.panelSites.set('site-b', {
+        getId: () => 'site-b',
+        getURL: () => siteB.siteUrl,
+        getUserId: () => 21,
+        wsAvailable: () => true,
+        isLoggedOut: () => false,
+        isFeatureDisabled: () => false,
+        getSiteHomeId: () => 1,
+        getStoredConfig: () => 'UTC',
+    });
+
+    const { component } = componentFixture({ dependencies: deps });
+    t.after(() => component.ngOnDestroy());
+    component.scope = panelScope;
+    component.initialSelection = { ...feb, courseId: null, siteId: null, view: 'month' };
+    component.ngOnInit();
+    await tick();
+
+    const dayEvents = component.displayedDays()[0].events;
+    assert.equal(dayEvents.length, 2, 'eventos com mesmo ID em AVAs distintos não colidem');
+    assert.deepEqual(Array.from(dayEvents, item => item.name), ['Entrega Acadêmico', 'Prova Presencial']);
+    assert.match(component.missingEnvironmentsNotice, /EAD/);
+    component.chooseView('list');
+    assert.equal(component.displayedDays()[0].events.length, 2);
+
+    const emptyRun = componentFixture({ dependencies: deps });
+    t.after(() => emptyRun.component.ngOnDestroy());
+    emptyRun.component.scope = { ...panelScope, sites: [], missingEnvironments: ['Acadêmico'] };
+    emptyRun.component.ngOnInit();
+    await tick();
+    assert.match(emptyRun.component.error(), /Abra uma disciplina no Painel/);
+    assert.equal(emptyRun.component.loading(), false);
 });
 
 test('rede indisponível, erro de autorização e retry encerram o spinner sem reaproveitar cache após 401', async t => {
@@ -416,6 +498,7 @@ function navigationFixture() {
     const CoreNavigator = {
         getCurrentPath: () => currentPath, getCurrentMainMenuTab: () => 'home',
         async navigate(target, options) { opened.at(-1).destination = options; visit(target); return true; },
+        async navigateToSitePath(target, options) { opened.at(-1).destination = options; visit('/main/home/' + target); return true; },
     };
     const CoreEvents = {
         LOGIN: 'login', LOGOUT: 'logout', SESSION_EXPIRED: 'expired', SITE_UPDATED: 'site', on(type, fn, site) {
@@ -543,6 +626,44 @@ test('editor oficial abre com disciplina e data escolhidas, atualiza após volta
     assert.deepEqual(listenerCounts(), [0, 0, 0, 0]);
 });
 
+test('Painel → Perfil → Calendário (Todos os cursos) abre editor e retoma seleção ao voltar ao Painel', async t => {
+    const { service, opened, visit, edges, transitions, listenerCounts, CoreSites } = navigationFixture();
+    t.after(() => service.ngOnDestroy());
+    const site = CoreSites.getCurrentSite();
+    site.getInfo = () => ({ username: scope.owner });
+    site.getToken = () => 'token-ficticio';
+    CoreSites.getSites = async () => [{ id: scope.siteId, siteUrl: scope.siteUrl, loggedOut: false, info: { username: scope.owner } }];
+    CoreSites.getSite = async () => site;
+    edges.monthly = async (year, number) => month({ year, month: number, day: 10 });
+
+    visit('/login/painel');
+    const opening = service.openPanel({
+        accountIdentity: scope.owner,
+        groups: {
+            diarios: [{ moodle_site_url: scope.siteUrl, environmentLabel: 'Acadêmico', is_enrolled: true }],
+            coordenacoes: [],
+            autoinscricoes: [],
+        },
+    });
+    await tick();
+    assert.equal(opened.length, 1);
+    const calendar = opened[0].component;
+    assert.equal(calendar.isPanelMode, true);
+    assert.equal(calendar.selection().courseId, null);
+    assert.equal(calendar.selectedCourseName(), 'Todos os cursos');
+    calendar.selectDay(10);
+    await calendar.newEvent();
+    await opening;
+    assert.equal(transitions.at(-1), '/main/home/calendar/edit/0');
+    visit('/login/painel');
+    await tick();
+    assert.equal(opened.length, 2);
+    assert.equal(opened[1].component.selection().day, 10);
+    await opened[1].component.close();
+    await tick();
+    assert.deepEqual(listenerCounts(), [0, 0, 0, 0]);
+});
+
 test('nova disciplina, logout e login em outro site fecham o calendário antigo e removem observadores', async () => {
     for (const action of ['curso', 'logout', 'login']) {
         const { service, visit, coursePath, emit, opened, identity, edges, listenerCounts } = navigationFixture();
@@ -582,9 +703,10 @@ test('template Angular delega sanitização ao Moodle e SCSS compila grade de se
     const { parseTemplate } = await import('@angular/compiler');
     const html = fs.readFileSync(path.join(root, 'course-calendar.component.html'), 'utf8');
     assert.equal(parseTemplate(html, 'course-calendar.component.html').errors, null);
-    assert.match(html, /<core-format-text \[text\]="event.description" \[siteId\]="scope.siteId" \[sanitize\]="true"/);
+    assert.match(html, /<core-format-text \[text\]="event\.description" \[siteId\]="event\.siteId \|\| scope\.siteId" \[sanitize\]="true"/);
     assert.doesNotMatch(html, /innerHTML|iframe/);
-    for (const label of ['Voltar à disciplina', 'aria-current', 'aria-pressed', 'role="status"', 'role="alert"']) assert.ok(html.includes(label));
+    for (const label of ['Voltar à disciplina', 'Voltar ao Painel', '@if (isPanelMode)', 'Todos os cursos',
+        'aria-current', 'aria-pressed', 'role="status"', 'role="alert"']) assert.ok(html.includes(label), label);
     const css = require('sass').compile(path.join(root, 'course-calendar.component.scss')).css;
     for (const declaration of ['repeat(7, minmax(0, 1fr))', 'overflow-wrap: anywhere', 'ion-safe-area', ':focus-visible',
         '.ion-palette-dark', 'prefers-reduced-motion', 'forced-colors: active', 'var(--ifrn-primary, #1351b4)',
@@ -593,6 +715,8 @@ test('template Angular delega sanitização ao Moodle e SCSS compila grade de se
     const course = fs.readFileSync(path.join(root, '../moodle-course/course-menu.html'), 'utf8');
     assert.equal((course.match(/choose\('calendar'\)/g) ?? []).length, 1);
     assert.ok(course.includes('<ifrn-academic-progress'));
+    const painel = fs.readFileSync(path.join(root, '../painel/painel-native.html'), 'utf8');
+    assert.match(painel, /requestCalendar\(\)[\s\S]*?name="fas-calendar-days"[\s\S]*?Calendário/);
 });
 
 test('template renderizado por Angular seleciona dias e sanitiza a descrição recebida do Moodle', async () => {
@@ -654,6 +778,7 @@ test('template renderizado por Angular seleciona dias e sanitiza a descrição r
         await tick();
         fixture.detectChanges();
         const rootElement = fixture.nativeElement;
+        assert.equal(rootElement.querySelector('select'), null, 'calendário do curso não exibe seletor de outras disciplinas');
         assert.equal(rootElement.querySelectorAll('.calendar-day').length, 29);
         assert.match(rootElement.querySelector('.calendar-events').textContent, /Nenhum evento nesta data/);
         const day = rootElement.querySelector('[aria-current="date"]');

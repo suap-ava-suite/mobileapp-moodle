@@ -36,6 +36,7 @@ import { buildNativePainelModel, type NativePainelCourse, type NativePainelGroup
 import { readOAuthProfile, type OAuthProfileSnapshot } from '../mobilemoodle/core_mobile/oauth-profile';
 import { loadMoodleTeacherNames } from './painel-course-teachers';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
+import { IfrnCalendarNavigationService } from '../academic-calendar/calendar-navigation.service';
 
 export interface MoodleIfrnBridgeApi {
     openCourse: (courseId: number | string, courseName?: string, siteUrl?: string) => Promise<void>;
@@ -55,6 +56,7 @@ interface MoodleTeacherRequest {
     templateUrl: './painel.html',
     styleUrls: ['./painel.scss'],
     imports: [CoreSharedModule, PainelNativeComponent],
+    providers: [IfrnCalendarNavigationService],
 })
 export class PainelPage implements OnInit, OnDestroy {
 
@@ -64,6 +66,7 @@ export class PainelPage implements OnInit, OnDestroy {
     private readonly painelAva = inject(PainelAvaService);
     private readonly moodleSite = inject(MoodleSiteService);
     private readonly suapProfileBrowser = inject(SuapProfileBrowserService);
+    private readonly calendar = inject(IfrnCalendarNavigationService, { optional: true });
     private openingCourse = false;
     private courseOpeningOrigin?: AbortController;
     private logoutInProgress = false;
@@ -245,6 +248,16 @@ export class PainelPage implements OnInit, OnDestroy {
         }
     }
     onNativeProfile(): void { this.openSuapProfile(); }
+
+    onNativeCalendar(): void {
+        if (this.openingCourse || this.logoutInProgress || this.destroyed) {
+            return;
+        }
+        void this.calendar?.openPanel(this.nativeDashboard, {
+            openCourse: (courseId, courseName, siteUrl) => this.handleOpenCourse(courseId, courseName, siteUrl),
+        });
+    }
+
     onNativeMarketplace(): void { void this.handleGoToMarketplace(); }
     onNativeLogout(): void { void this.handleLogout(); }
     onNativeRefresh(): void {

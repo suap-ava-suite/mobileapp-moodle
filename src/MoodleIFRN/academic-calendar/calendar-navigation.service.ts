@@ -32,30 +32,40 @@ import { CoreAlerts } from '@services/overlays/alerts';
 import { CoreEvents } from '@static/events';
 import { ModalController } from '@singletons';
 import { IfrnCalendarDataService, type OpenCalendarActivity } from './calendar-data.service';
-import { isCalendarCoursePath, type CalendarScope, type CalendarSelection } from './calendar-model';
+import { isCalendarCoursePath, isCalendarPanelPath, type CalendarScope, type CalendarSelection } from './calendar-model';
+import type { NativePainelModel } from '../painel/painel-native-model';
 
 export type CalendarExit = {
     selection: CalendarSelection;
-} & ({ type: 'create'; timestamp?: number } | { type: 'activity'; moduleName: string; open: OpenCalendarActivity });
+} & (
+    | { type: 'create'; timestamp?: number; siteId?: string }
+    | { type: 'activity'; moduleName: string; siteId?: string; open: OpenCalendarActivity }
+    | { type: 'course'; courseId: number; courseName?: string; siteUrl?: string }
+);
 
 export type CalendarModalResult = { modalId: string; exit: CalendarExit };
+
+export type CalendarPanelCallbacks = {
+    openCourse?: (courseId: number, courseName?: string, siteUrl?: string) => Promise<void>;
+};
 
 type CalendarJourney = {
     id: string;
     scope: CalendarScope;
     origin: string;
-    tab: string;
+    tab?: string;
     courseName: string;
+    callbacks?: CalendarPanelCallbacks;
     lease: AbortController;
     cleanups: (() => void)[];
     selection?: CalendarSelection;
-    away?: { path: string; entered: boolean };
+    away?: { path: string; matchSegment?: string; entered: boolean };
 };
 
 let modalSequence = 0;
 
 /**
- * Mantém o curso na pilha Ionic. O editor e as atividades continuam sendo
+ * Mantém o curso ou o Painel na pilha Ionic. O editor e as atividades continuam sendo
  * páginas do Moodle; a seleção é retomada ao voltar à rota de origem.
  */
 @Injectable()
@@ -91,6 +101,32 @@ export class IfrnCalendarNavigationService implements OnDestroy {
         await this.present(journey);
     }
 
+    async openPanel(dashboard: NativePainelModel | null, callbacks?: CalendarPanelCallbacks): Promise<void> {
+        const origin = CoreNavigator.getCurrentPath();
+        if (!isCalendarPanelPath(origin)) {
+            return;
+        }
+        if (this.current && !this.current.away) {
+            return;
+        }
+        const scope = await this.data.panelScope(dashboard);
+        if (!scope || CoreNavigator.getCurrentPath() !== origin) {
+            if (!scope) {
+                await CoreAlerts.showError('Não foi possível confirmar sua sessão no Painel. Atualize o Painel e tente novamente.');
+            }
+
+            return;
+        }
+        this.finish();
+        const journey: CalendarJourney = {
+            id: `ifrn-panel-calendar-${++modalSequence}`, scope, origin,
+            courseName: 'Todos os cursos', callbacks, lease: new AbortController(), cleanups: [],
+        };
+        this.current = journey;
+        this.watch(journey);
+        await this.present(journey);
+    }
+
     ngOnDestroy(): void {
         this.finish();
     }
@@ -107,17 +143,29 @@ export class IfrnCalendarNavigationService implements OnDestroy {
                 this.finish();
             }
         };
+        const siteIds = journey.scope.mode === 'panel'
+            ? journey.scope.sites.map(site => site.siteId)
+            : [journey.scope.siteId];
         for (const event of [CoreEvents.LOGOUT, CoreEvents.SESSION_EXPIRED]) {
-            const observer = CoreEvents.on(event, () => this.finish(), journey.scope.siteId);
-            journey.cleanups.push(() => observer.off());
+            if (siteIds.length) {
+                for (const siteId of siteIds) {
+                    const observer = CoreEvents.on(event, () => this.finish(), siteId);
+                    journey.cleanups.push(() => observer.off());
+                }
+            } else {
+                const observer = CoreEvents.on(event, () => this.finish());
+                journey.cleanups.push(() => observer.off());
+            }
         }
         const login = CoreEvents.on(CoreEvents.LOGIN, changed);
-        const siteUpdated = CoreEvents.on(CoreEvents.SITE_UPDATED, changed, journey.scope.siteId);
+        for (const siteId of siteIds) {
+            const siteUpdated = CoreEvents.on(CoreEvents.SITE_UPDATED, changed, siteId);
+            journey.cleanups.push(() => siteUpdated.off());
+        }
         window.addEventListener('storage', changed);
         document.addEventListener('resume', changed);
         journey.cleanups.push(
             () => login.off(),
-            () => siteUpdated.off(),
             () => window.removeEventListener('storage', changed),
             () => document.removeEventListener('resume', changed),
         );
@@ -138,7 +186,8 @@ export class IfrnCalendarNavigationService implements OnDestroy {
 
             return;
         }
-        if (away && (path === away.path || path.startsWith(`${away.path}/`))) {
+        if (away && (path === away.path || path.startsWith(`${away.path}/`)
+            || (away.matchSegment && path.includes(away.matchSegment)))) {
             away.entered = true;
         } else {
             this.finish();
@@ -187,6 +236,39 @@ export class IfrnCalendarNavigationService implements OnDestroy {
 
     private async openDestination(journey: CalendarJourney, result: CalendarExit): Promise<void> {
         journey.selection = result.selection;
+        if (result.type === 'course') {
+            this.finish();
+            if (!journey.callbacks?.openCourse) {
+                throw new Error('Destino de curso indisponível');
+            }
+            await journey.callbacks.openCourse(result.courseId, result.courseName, result.siteUrl);
+
+            return;
+        }
+
+        if (journey.scope.mode === 'panel') {
+            document.documentElement?.classList?.add('ifrn-course-context');
+            if (result.type === 'create') {
+                const segment = `/${ADDON_CALENDAR_PAGE_NAME}/edit/0`;
+                journey.away = { path: segment, matchSegment: segment, entered: false };
+                if (!await CoreNavigator.navigateToSitePath(`${ADDON_CALENDAR_PAGE_NAME}/edit/0`, {
+                    siteId: result.siteId,
+                    params: { courseId: result.selection.courseId ?? undefined, timestamp: result.timestamp },
+                })) {
+                    throw new Error('Editor indisponível');
+                }
+            } else {
+                const segment = `/mod_${result.moduleName}`;
+                journey.away = { path: segment, matchSegment: segment, entered: false };
+                await result.open();
+            }
+            if (this.validOrigin(journey) && journey.away && !journey.away.entered) {
+                throw new Error('Destino nativo indisponível');
+            }
+
+            return;
+        }
+
         const tab = `/main/${journey.tab}`;
         if (result.type === 'create') {
             const path = `${tab}/${ADDON_CALENDAR_PAGE_NAME}/edit/0`;

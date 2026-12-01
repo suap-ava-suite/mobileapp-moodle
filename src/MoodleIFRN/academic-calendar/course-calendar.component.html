@@ -1,41 +1,47 @@
 <ion-header>
     <ion-toolbar>
         <ion-buttons slot="start">
-            <ion-button (click)="close()" aria-label="Voltar à disciplina">
+            <ion-button (click)="close()" [attr.aria-label]="isPanelMode ? 'Voltar ao Painel' : 'Voltar à disciplina'">
                 <ion-icon slot="icon-only" name="fas-arrow-left" aria-hidden="true" />
             </ion-button>
         </ion-buttons>
         <ion-title>Calendário</ion-title>
         <ion-buttons slot="end">
-            <ion-button (click)="currentMonth()" [disabled]="!initialized()" aria-label="Voltar ao mês atual">Hoje</ion-button>
+            <ion-button (click)="currentMonth()" [disabled]="!initialized() || !hasConnectedSites" aria-label="Voltar ao mês atual">Hoje</ion-button>
         </ion-buttons>
     </ion-toolbar>
 </ion-header>
 
 <ion-content class="calendar-scroll">
-    <ion-refresher slot="fixed" [disabled]="!initialized() || loading()" (ionRefresh)="refresh($event.target)">
+    <ion-refresher slot="fixed" [disabled]="!initialized() || !hasConnectedSites || loading()" (ionRefresh)="refresh($event.target)">
         <ion-refresher-content pullingText="Puxe para atualizar os eventos" />
     </ion-refresher>
     <main class="calendar-body">
         <p class="calendar-course-name">{{ selectedCourseName() }}</p>
-        <div class="calendar-controls">
-            <label class="calendar-filter">
-                <span>Disciplina</span>
-                <select #courseFilter [value]="selection().courseId ?? ''" [disabled]="!initialized()"
-                    (change)="chooseCourse(courseFilter.value)">
-                    @for (course of courses(); track course.id) {
-                        <option [value]="course.id">{{ course.name }}</option>
-                    }
-                    <option value="">Todos os cursos deste AVA</option>
-                </select>
-            </label>
-            @if (canCreate() && isOnline()) {
-                <ion-button class="calendar-create" size="small" fill="outline" (click)="newEvent()" [disabled]="actionPending()">
-                    <ion-icon slot="start" name="fas-plus" aria-hidden="true" />
-                    Novo evento
-                </ion-button>
-            }
-        </div>
+        @if (isPanelMode || (canCreate() && isOnline())) {
+            <div class="calendar-controls">
+                @if (isPanelMode) {
+                    <label class="calendar-filter">
+                        <span>Disciplina</span>
+                        <select #courseFilter [value]="selectedCourseKey()" [disabled]="!initialized() || !hasConnectedSites"
+                            (change)="chooseCourse(courseFilter.value)">
+                            <option value="">Todos os cursos</option>
+                            @for (course of courses(); track courseOptionValue(course)) {
+                                <option [value]="courseOptionValue(course)">
+                                    {{ course.name }}@if (course.environment) { ({{ course.environment }}) }
+                                </option>
+                            }
+                        </select>
+                    </label>
+                }
+                @if (canCreate() && isOnline()) {
+                    <ion-button class="calendar-create" size="small" fill="outline" (click)="newEvent()" [disabled]="actionPending()">
+                        <ion-icon slot="start" name="fas-plus" aria-hidden="true" />
+                        Novo evento
+                    </ion-button>
+                }
+            </div>
+        }
 
         <div class="calendar-display" role="group" aria-label="Visualização do calendário">
             <button type="button" [attr.aria-pressed]="selection().view === 'month'" (click)="chooseView('month')">
@@ -47,11 +53,11 @@
         </div>
 
         <div class="calendar-month-nav">
-            <ion-button fill="clear" aria-label="Mês anterior" [disabled]="!initialized()" (click)="moveMonth(-1)">
+            <ion-button fill="clear" aria-label="Mês anterior" [disabled]="!initialized() || !hasConnectedSites" (click)="moveMonth(-1)">
                 <ion-icon slot="icon-only" name="fas-chevron-left" aria-hidden="true" />
             </ion-button>
             <h2 aria-live="polite">{{ monthLabel() }}</h2>
-            <ion-button fill="clear" aria-label="Próximo mês" [disabled]="!initialized()" (click)="moveMonth(1)">
+            <ion-button fill="clear" aria-label="Próximo mês" [disabled]="!initialized() || !hasConnectedSites" (click)="moveMonth(1)">
                 <ion-icon slot="icon-only" name="fas-chevron-right" aria-hidden="true" />
             </ion-button>
         </div>
@@ -65,7 +71,9 @@
             } @else if (error()) {
                 <div class="calendar-status calendar-status--error" role="alert">
                     <p>{{ error() }}</p>
-                    <ion-button size="small" fill="outline" (click)="refresh()">Tentar novamente</ion-button>
+                    @if (hasConnectedSites) {
+                        <ion-button size="small" fill="outline" (click)="refresh()">Tentar novamente</ion-button>
+                    }
                 </div>
             } @else if (monthView(); as month) {
                 @if (selection().view === 'month') {
@@ -96,6 +104,12 @@
                     @if (!isOnline()) {
                         <p class="calendar-note">Sem conexão. Os dados disponíveis podem estar desatualizados.</p>
                     }
+                    @if (partialNotice()) {
+                        <p class="calendar-note" role="status">{{ partialNotice() }}</p>
+                    }
+                    @if (missingEnvironmentsNotice) {
+                        <p class="calendar-note" role="status">{{ missingEnvironmentsNotice }}</p>
+                    }
                     @if (!hasMonthEvents()) {
                         <p class="calendar-status">Nenhum evento para este mês e filtro.</p>
                     }
@@ -108,7 +122,7 @@
                         }
                         @if (day.events.length > 0) {
                             <ul>
-                                @for (event of day.events; track event.id) {
+                                @for (event of day.events; track eventTrackKey(event)) {
                                     <li>
                                         <button type="button" class="calendar-event" (click)="openEvent(event, day.day)">
                                             <ion-icon [name]="eventKind(event).icon" aria-hidden="true" />
@@ -117,6 +131,8 @@
                                                 <span>
                                                     {{ eventKind(event).label }}@if (event.courseName) {
                                                         <span> · {{ event.courseName }}</span>
+                                                    }@if (showEnvironmentLabel && event.environment) {
+                                                        <span> · {{ event.environment }}</span>
                                                     }
                                                 </span>
                                                 <span>{{ event.time || 'Horário não informado pelo Moodle' }}</span>
@@ -158,6 +174,10 @@
                             <dt>Disciplina</dt>
                             <dd>{{ event.courseName }}</dd>
                         }
+                        @if (showEnvironmentLabel && event.environment) {
+                            <dt>Ambiente</dt>
+                            <dd>{{ event.environment }}</dd>
+                        }
                         <dt>Data selecionada</dt>
                         <dd>{{ dayLabel() }}</dd>
                         <dt>Horário ou prazo</dt>
@@ -171,7 +191,7 @@
                     </dl>
                     @if (event.description) {
                         <h3>Descrição</h3>
-                        <core-format-text [text]="event.description" [siteId]="scope.siteId" [sanitize]="true" [filter]="false" />
+                        <core-format-text [text]="event.description" [siteId]="event.siteId || scope.siteId" [sanitize]="true" [filter]="false" />
                     }
                     @if (detailLoading()) {
                         <p class="calendar-note" role="status">Atualizando detalhes…</p>
@@ -181,7 +201,7 @@
                     }
                     @if (event.activity) {
                         <ion-button (click)="openActivity()" [disabled]="actionPending() || detailLoading()">
-                            {{ actionPending() ? 'Abrindo atividade…' : 'Abrir atividade' }}
+                            {{ actionPending() ? 'Abrindo…' : (isDirectActivity(event.activity) ? 'Abrir atividade' : 'Abrir disciplina') }}
                         </ion-button>
                     }
                 </article>

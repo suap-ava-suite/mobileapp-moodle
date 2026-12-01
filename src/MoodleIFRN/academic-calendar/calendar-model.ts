@@ -27,12 +27,39 @@ import type { AddonCalendarEventBase, AddonCalendarMonth } from '@addons/calenda
 
 export type CalendarMonth = { year: number; month: number };
 export type CalendarDate = CalendarMonth & { day: number };
-export type CalendarSelection = CalendarDate & { courseId: number | null; view: 'month' | 'list' };
-export type CalendarCourse = { id: number; name: string };
-export type CalendarScope = { owner: string; siteId: string; siteUrl: string; userId: number; courseId: number };
-export type CalendarActivity = { courseId: number; moduleId: number; moduleName: string };
+export type CalendarSelection = CalendarDate & {
+    courseId: number | null;
+    siteId?: string | null;
+    view: 'month' | 'list';
+};
+export type CalendarCourse = { id: number; name: string; key?: string; siteId?: string; environment?: string };
+export type CalendarSiteScope = { siteId: string; siteUrl: string; userId: number; label?: string };
+export type CalendarCourseScope = {
+    mode?: 'course';
+    owner: string;
+    siteId: string;
+    siteUrl: string;
+    userId: number;
+    courseId: number;
+};
+export type CalendarPanelScope = {
+    mode: 'panel';
+    owner: string;
+    siteId: string;
+    siteUrl: string;
+    userId: number;
+    courseId: null;
+    sites: CalendarSiteScope[];
+    missingEnvironments: string[];
+};
+export type CalendarScope = CalendarCourseScope | CalendarPanelScope;
+export type CalendarActivity = { courseId: number; moduleId: number; moduleName: string; siteId?: string; siteUrl?: string };
 export type CalendarEvent = {
     id: number;
+    key?: string;
+    siteId?: string;
+    siteUrl?: string;
+    environment?: string;
     name: string;
     courseId?: number;
     courseName?: string;
@@ -61,13 +88,36 @@ export function positiveId(value: unknown): value is number {
 }
 
 export function sameCalendarScope(origin: CalendarScope, current: CalendarScope | undefined): boolean {
-    return !!current && current.owner === origin.owner && current.siteId === origin.siteId
-        && current.userId === origin.userId && current.siteUrl === origin.siteUrl && current.courseId === origin.courseId;
+    if (!current || (origin.mode ?? 'course') !== (current.mode ?? 'course') || current.owner !== origin.owner) {
+        return false;
+    }
+    if (origin.mode === 'panel' && current.mode === 'panel') {
+        return origin.sites.length === current.sites.length && origin.sites.every((site, index) => {
+            const other = current.sites[index];
+
+            return !!other && other.siteId === site.siteId && other.siteUrl === site.siteUrl && other.userId === site.userId;
+        });
+    }
+
+    return current.siteId === origin.siteId && current.userId === origin.userId
+        && current.siteUrl === origin.siteUrl && current.courseId === origin.courseId;
 }
 
 export function isCalendarCoursePath(url: string, courseId: number): boolean {
     return positiveId(courseId)
         && new RegExp(`^/main/[a-z0-9_-]+/course(?:/deep)*/${courseId}(?:/contents)?/?$`).test(url.split(/[?#]/)[0]);
+}
+
+export function isCalendarPanelPath(url: string): boolean {
+    return url.split(/[?#]/)[0].replace(/\/+$/, '') === '/login/painel';
+}
+
+export function calendarEventKey(event: Pick<CalendarEvent, 'id' | 'key' | 'siteId'>): string {
+    return event.key || (event.siteId ? `${event.siteId}:${event.id}` : String(event.id));
+}
+
+export function calendarCourseKey(course: Pick<CalendarCourse, 'id' | 'key' | 'siteId'>): string {
+    return course.key || (course.siteId ? `${course.siteId}:${course.id}` : String(course.id));
 }
 
 export function calendarToday(now = new Date(), timeZone?: string): CalendarDate {
@@ -150,7 +200,7 @@ export function calendarActivity(
 /** Usa a classificação e o texto de horário já calculados pelo Moodle para o usuário. */
 export function calendarEvent(
     event: AddonCalendarEventBase,
-    scope: CalendarScope,
+    scope: Pick<CalendarSiteScope, 'siteUrl' | 'userId'> & Partial<Pick<CalendarSiteScope, 'siteId' | 'label'>>,
     courseId: number | null,
     plainText: (value?: string) => string,
 ): CalendarEvent | undefined {
@@ -167,13 +217,19 @@ export function calendarEvent(
     if (!name) {
         return;
     }
+    const activity = calendarActivity(event.url, scope.siteUrl, eventCourse, event.modulename);
 
     return {
-        id: event.id, name, courseId: eventCourse, courseName: plainText(event.course?.fullname) || undefined,
+        id: event.id,
+        key: scope.siteId ? `${scope.siteId}:${event.id}` : String(event.id),
+        siteId: scope.siteId,
+        siteUrl: scope.siteUrl,
+        environment: scope.label,
+        name, courseId: eventCourse, courseName: plainText(event.course?.fullname) || undefined,
         type, start: Number.isFinite(event.timestart) ? event.timestart : 0,
         time: plainText(event.formattedtime), overdue: event.overdue === true,
         description: typeof event.description === 'string' ? event.description : undefined,
-        activity: calendarActivity(event.url, scope.siteUrl, eventCourse, event.modulename),
+        activity: activity ? { ...activity, siteId: scope.siteId, siteUrl: scope.siteUrl } : undefined,
     };
 }
 
@@ -182,7 +238,7 @@ export function calendarMonthView(
     response: AddonCalendarMonth,
     month: CalendarMonth,
     today: CalendarDate,
-    scope: CalendarScope,
+    scope: Pick<CalendarSiteScope, 'siteUrl' | 'userId'> & Partial<Pick<CalendarSiteScope, 'siteId' | 'label'>>,
     courseId: number | null,
     plainText: (value?: string) => string,
 ): CalendarMonthView {
@@ -201,11 +257,14 @@ export function calendarMonthView(
     const days = Array.from({ length: last }, (_, i): CalendarDay => {
         const day = i + 1;
         const serverDay = source.get(day);
-        const entries = new Map<number, CalendarEvent>();
+        const entries = new Map<string, CalendarEvent>();
         for (const raw of serverDay?.events ?? []) {
             const event = calendarEvent(raw, scope, courseId, plainText);
-            if (event && !entries.has(event.id)) {
-                entries.set(event.id, event);
+            if (event) {
+                const key = calendarEventKey(event);
+                if (!entries.has(key)) {
+                    entries.set(key, event);
+                }
             }
         }
 
@@ -222,6 +281,57 @@ export function calendarMonthView(
     return { weekdays, days, cells: [...Array<null>(padding).fill(null), ...days, ...Array<null>(tail).fill(null)] };
 }
 
+/** Mescla visões mensais de vários ambientes AVA sem colidir IDs entre sites diferentes. */
+export function mergeCalendarMonthViews(
+    views: CalendarMonthView[],
+    month: CalendarMonth,
+    today: CalendarDate,
+): CalendarMonthView {
+    if (views.length === 1) {
+        return views[0];
+    }
+    const base = views[0];
+    const weekdays = base?.weekdays ?? Array.from({ length: 7 }, (_, i) => {
+        const date = new Date(Date.UTC(2024, 0, 7 + i, 12));
+
+        return { short: weekShort.format(date).replace(/\.$/, ''), label: weekFull.format(date) };
+    });
+    const last = civilDate({ year: month.year, month: month.month + 1 }, 0).getUTCDate();
+    const days = Array.from({ length: last }, (_, index): CalendarDay => {
+        const day = index + 1;
+        const entries = new Map<string, CalendarEvent>();
+        let isToday = sameCalendarMonth(month, today) && day === today.day;
+        let newEventAt: number | undefined;
+        for (const view of views) {
+            const current = view.days[index];
+            if (!current) {
+                continue;
+            }
+            isToday = isToday || current.today;
+            newEventAt ??= current.newEventAt;
+            for (const event of current.events) {
+                const key = calendarEventKey(event);
+                if (!entries.has(key)) {
+                    entries.set(key, event);
+                }
+            }
+        }
+
+        return {
+            day,
+            today: isToday,
+            newEventAt,
+            events: [...entries.values()].sort((a, b) =>
+                a.start - b.start || (a.siteId ?? '').localeCompare(b.siteId ?? '') || a.id - b.id),
+        };
+    });
+    const padding = base ? base.cells.findIndex(cell => cell !== null) : civilDate(month).getUTCDay();
+    const leading = padding >= 0 ? padding : 0;
+    const tail = (7 - (leading + last) % 7) % 7;
+
+    return { weekdays, days, cells: [...Array<null>(leading).fill(null), ...days, ...Array<null>(tail).fill(null)] };
+}
+
 export function calendarEventKind(event: CalendarEvent): { label: string; icon: string } {
     if (event.activity) {
         return { label: 'Atividade', icon: 'fas-clipboard-list' };
@@ -236,17 +346,18 @@ export function calendarEventKind(event: CalendarEvent): { label: string; icon: 
     }
 }
 
-/** Na lista mensal, cada ID aparece uma vez, mesmo quando o Moodle o inclui em vários dias. */
+/** Na lista mensal, cada evento aparece uma vez, mesmo quando o Moodle o inclui em vários dias. */
 export function calendarListDays(days: CalendarDay[]): CalendarDay[] {
-    const seen = new Set<number>();
+    const seen = new Set<string>();
 
     return days.map(day => ({
         ...day,
         events: day.events.filter(event => {
-            if (seen.has(event.id)) {
+            const key = calendarEventKey(event);
+            if (seen.has(key)) {
                 return false;
             }
-            seen.add(event.id);
+            seen.add(key);
 
             return true;
         }),

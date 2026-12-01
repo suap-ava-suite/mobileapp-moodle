@@ -61,6 +61,7 @@ export class PainelNativeComponent {
     readonly groupChange = output<NativePainelGroup>();
     readonly openHelp = output<PainelHelpLinkId>();
     readonly openProfile = output<void>();
+    readonly openCalendar = output<void>();
     readonly marketplace = output<void>();
     readonly logout = output<void>();
     readonly refresh = output<void>();
@@ -339,6 +340,14 @@ export class PainelNativeComponent {
             }
             this.openCourse.emit(course);
         }
+    }
+
+    requestCalendar(): void {
+        if (this.busy()) {
+            return;
+        }
+        this.closePanel();
+        this.openCalendar.emit();
     }
 
     requestLogout(): void {

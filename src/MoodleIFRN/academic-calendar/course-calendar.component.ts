@@ -28,18 +28,20 @@ import type { IonModal } from '@ionic/angular';
 import { CoreSharedModule } from '@/core/shared.module';
 import { CoreNetwork } from '@services/network';
 import { ModalController } from '@singletons';
-import { IfrnCalendarDataService } from './calendar-data.service';
+import { IfrnCalendarDataService, type CalendarMonthLoadResult } from './calendar-data.service';
 import {
-    calendarDayLabel, calendarEventKind, calendarListDays, calendarMonthLabel, calendarMonthView, calendarToday,
-    sameCalendarMonth, shiftCalendarMonth,
-    type CalendarCourse, type CalendarDay, type CalendarEvent, type CalendarMonthView, type CalendarScope, type CalendarSelection,
+    calendarCourseKey, calendarDayLabel, calendarEventKey, calendarEventKind, calendarListDays, calendarMonthLabel,
+    calendarToday, sameCalendarMonth, shiftCalendarMonth,
+    type CalendarActivity, type CalendarCourse, type CalendarDay, type CalendarEvent, type CalendarMonthView,
+    type CalendarScope, type CalendarSelection,
 } from './calendar-model';
 import type { CalendarExit, CalendarModalResult } from './calendar-navigation.service';
 import { CalendarPendingReads, CalendarReadTimeout, calendarAccessDenied, calendarRead } from './calendar-read';
-import type { AddonCalendarMonth } from '@addons/calendar/services/calendar';
 
 const TIME_ZONE_WAIT = 2_500;
 const CHECK_SESSION = 'Não foi possível confirmar o acesso. Volte ao curso e verifique sua sessão.';
+const CHECK_PANEL_SESSION = 'Não foi possível confirmar sua sessão no Painel. Atualize o Painel e tente novamente.';
+const NO_CONNECTED_AVA = 'Nenhuma sessão AVA conectada ainda. Abra uma disciplina no Painel para carregar as datas do calendário.';
 
 @Component({
     selector: 'ifrn-course-calendar',
@@ -58,13 +60,14 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
     @Input() initialSelection?: CalendarSelection;
     @Input() refreshOnEnter = false;
 
-    readonly selection = signal<CalendarSelection>({ ...calendarToday(), courseId: null, view: 'month' });
+    readonly selection = signal<CalendarSelection>({ ...calendarToday(), courseId: null, siteId: null, view: 'month' });
     readonly monthView = signal<CalendarMonthView | undefined>(undefined);
     readonly today = signal(calendarToday());
     readonly courses = signal<CalendarCourse[]>([]);
     readonly initialized = signal(false);
     readonly loading = signal(true);
     readonly error = signal('');
+    readonly partialNotice = signal('');
     readonly canCreate = signal(false);
     readonly detail = signal<CalendarEvent | undefined>(undefined);
     readonly detailLoading = signal(false);
@@ -74,12 +77,27 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
 
     readonly monthLabel = computed(() => calendarMonthLabel(this.selection()));
     readonly dayLabel = computed(() => calendarDayLabel(this.selection()));
-    readonly selectedCourseName = computed(() => {
-        const courseId = this.selection().courseId;
+    readonly selectedCourseKey = computed(() => {
+        const { courseId, siteId } = this.selection();
+        if (courseId === null) {
+            return '';
+        }
 
-        return courseId === null
-            ? 'Todos os cursos deste AVA'
-            : this.courses().find(course => course.id === courseId)?.name || 'Disciplina atual';
+        return siteId ? `${siteId}:${courseId}` : String(courseId);
+    });
+
+    readonly selectedCourseName = computed(() => {
+        if (!this.isPanelMode) {
+            return this.courseName || this.courses()[0]?.name || 'Disciplina atual';
+        }
+        const { courseId, siteId } = this.selection();
+        if (courseId === null) {
+            return 'Todos os cursos';
+        }
+        const matched = this.courses().find(course =>
+            course.id === courseId && (!siteId || !course.siteId || course.siteId === siteId));
+
+        return matched?.name || 'Disciplina selecionada';
     });
 
     readonly displayedDays = computed(() => {
@@ -90,17 +108,53 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
 
     readonly hasMonthEvents = computed(() => this.monthView()?.days.some(day => day.events.length > 0) ?? false);
     readonly eventKind = calendarEventKind;
+    readonly eventTrackKey = calendarEventKey;
+    readonly courseOptionValue = calendarCourseKey;
 
     private readonly data = inject(IfrnCalendarDataService);
     private readonly detailModal = viewChild<IonModal>('detailModal');
     private readonly life = new AbortController();
-    private readonly pendingMonths = new CalendarPendingReads<AddonCalendarMonth>();
+    private readonly pendingMonths = new CalendarPendingReads<CalendarMonthLoadResult>();
     private timeZone?: string;
     private monthRevision = 0;
     private detailRevision = 0;
     private permissionRevision = 0;
     private accessDenied = false;
     private readonly sessionEnded = (): void => { void this.close(); };
+
+    get isPanelMode(): boolean {
+        return this.scope?.mode === 'panel';
+    }
+
+    get hasConnectedSites(): boolean {
+        return this.scope?.mode !== 'panel' || this.scope.sites.length > 0;
+    }
+
+    get showEnvironmentLabel(): boolean {
+        return this.scope?.mode === 'panel' && this.scope.sites.length > 1;
+    }
+
+    get missingEnvironmentsNotice(): string {
+        if (this.scope?.mode !== 'panel' || !this.scope.missingEnvironments.length || !this.scope.sites.length) {
+            return '';
+        }
+
+        const missing = this.scope.missingEnvironments.join(', ');
+
+        return `Para exibir também as datas de ${missing}, abra uma disciplina desse ambiente no Painel.`;
+    }
+
+    isDirectActivity(activity?: CalendarActivity): boolean {
+        if (!activity) {
+            return false;
+        }
+        if (!this.isPanelMode) {
+            return true;
+        }
+
+        return typeof this.data.isCurrentMoodleSite === 'function'
+            && this.data.isCurrentMoodleSite(activity.siteId);
+    }
 
     ngOnInit(): void {
         if (!this.active()) {
@@ -122,6 +176,7 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
         this.monthView.set(undefined);
         this.courses.set([]);
         this.canCreate.set(false);
+        this.partialNotice.set('');
         this.closeDetail();
         this.loading.set(false);
         await this.detailModal()?.dismiss().catch(() => false);
@@ -129,7 +184,7 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
     }
 
     moveMonth(step: -1 | 1): void {
-        if (!this.initialized() || !this.active()) {
+        if (!this.initialized() || !this.hasConnectedSites || !this.active()) {
             return;
         }
         const month = shiftCalendarMonth(this.selection(), step);
@@ -139,7 +194,7 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
     }
 
     currentMonth(): void {
-        if (!this.initialized() || !this.active()) {
+        if (!this.initialized() || !this.hasConnectedSites || !this.active()) {
             return;
         }
         const today = calendarToday(new Date(), this.timeZone);
@@ -160,12 +215,29 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
     }
 
     chooseCourse(value: string): void {
-        const courseId = value === '' ? null : Number(value);
-        if (!this.initialized() || !this.active() || this.selection().courseId === courseId
-            || (courseId !== null && !this.courses().some(course => course.id === courseId))) {
+        if (!this.isPanelMode || !this.initialized() || !this.hasConnectedSites || !this.active()) {
             return;
         }
-        this.selection.update(selection => ({ ...selection, courseId }));
+        if (value === '') {
+            if (this.selection().courseId === null && !this.selection().siteId) {
+                return;
+            }
+            this.selection.update(selection => ({ ...selection, courseId: null, siteId: null }));
+            void this.loadMonth();
+            void this.loadPermission();
+
+            return;
+        }
+        const matched = this.courses().find(course =>
+            calendarCourseKey(course) === value || (!value.includes(':') && String(course.id) === value));
+        if (!matched) {
+            return;
+        }
+        const nextSiteId = matched.siteId ?? null;
+        if (this.selection().courseId === matched.id && (this.selection().siteId ?? null) === nextSiteId) {
+            return;
+        }
+        this.selection.update(selection => ({ ...selection, courseId: matched.id, siteId: nextSiteId }));
         void this.loadMonth();
         void this.loadPermission();
     }
@@ -192,19 +264,38 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
 
             return;
         }
+        if (!this.hasConnectedSites) {
+            this.monthView.set(undefined);
+            this.loading.set(false);
+            this.error.set(NO_CONNECTED_AVA);
+
+            return;
+        }
         const selection = this.selection();
+        const effectiveCourseId = this.scope.mode === 'panel' ? selection.courseId : this.scope.courseId;
+        const effectiveSiteId = this.scope.mode === 'panel' ? (selection.siteId ?? null) : this.scope.siteId;
         const fromServer = refresh || this.accessDenied;
-        const key = JSON.stringify([selection.year, selection.month, selection.courseId, fromServer]);
+        const key = JSON.stringify([selection.year, selection.month, effectiveSiteId, effectiveCourseId, fromServer]);
         this.monthView.set(undefined);
         this.error.set('');
+        this.partialNotice.set('');
         this.loading.set(true);
         try {
-            const load = () => this.data.loadMonth(this.scope, selection, selection.courseId, fromServer);
-            const response = await this.pendingMonths.get(key, () => calendarRead(load, this.life.signal));
+            const today = this.today();
+            const load = () => this.data.loadMonthView(
+                this.scope,
+                selection,
+                today,
+                effectiveCourseId,
+                fromServer,
+                effectiveSiteId,
+            );
+            const result = await this.pendingMonths.get(key, () => calendarRead(load, this.life.signal));
             if (revision === this.monthRevision && this.active()) {
-                const today = this.today();
-                const view = calendarMonthView(response, selection, today, this.scope, selection.courseId, this.data.plainText);
-                this.monthView.set(view);
+                this.monthView.set(result.view);
+                this.partialNotice.set(result.partialFailure
+                    ? 'Alguns ambientes não puderam ser atualizados agora.'
+                    : '');
                 if (this.accessDenied) {
                     this.accessDenied = false;
                     void this.loadPermission();
@@ -281,11 +372,15 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
         }
         const selection = this.selection();
         const timestamp = this.monthView()?.days.find(day => day.day === selection.day)?.newEventAt;
-        await this.leave({ type: 'create', selection, timestamp });
+        const siteId = this.scope.mode === 'panel'
+            ? this.data.preferredPanelCreateSiteId(this.scope, selection.siteId)
+            : this.scope.siteId;
+        await this.leave({ type: 'create', selection, timestamp, siteId });
     }
 
     async openActivity(): Promise<void> {
-        const activity = this.detail()?.activity;
+        const currentDetail = this.detail();
+        const activity = currentDetail?.activity;
         if (!activity || this.detailLoading() || !this.active() || this.actionPending()) {
             return;
         }
@@ -293,6 +388,23 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
         const revision = this.detailRevision;
         const selection = this.selection();
         try {
+            if (this.scope.mode === 'panel' && !this.isDirectActivity(activity)) {
+                const modal = this.detailModal();
+                if (modal && !await modal.dismiss()) {
+                    return;
+                }
+                if (this.active()) {
+                    await this.leave({
+                        type: 'course',
+                        courseId: activity.courseId,
+                        courseName: currentDetail?.courseName,
+                        siteUrl: activity.siteUrl || currentDetail?.siteUrl,
+                        selection,
+                    });
+                }
+
+                return;
+            }
             const open = await calendarRead(() => this.data.prepareActivity(this.scope, activity), this.life.signal);
             if (revision === this.detailRevision && this.active()) {
                 const modal = this.detailModal();
@@ -300,7 +412,13 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
                     return;
                 }
                 if (this.active()) {
-                    await this.leave({ type: 'activity', moduleName: activity.moduleName, open, selection });
+                    await this.leave({
+                        type: 'activity',
+                        moduleName: activity.moduleName,
+                        siteId: activity.siteId,
+                        open,
+                        selection,
+                    });
                 }
             }
         } catch (error) {
@@ -319,14 +437,52 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
     }
 
     private async initialize(): Promise<void> {
-        this.courses.set([{ id: this.scope.courseId, name: this.courseName || 'Disciplina atual' }]);
-        const options = this.loadCourses();
+        if (this.scope.mode === 'panel') {
+            if (!this.scope.sites.length) {
+                const today = calendarToday();
+                this.today.set(today);
+                this.selection.set({ ...today, courseId: null, siteId: null, view: this.initialSelection?.view ?? 'month' });
+                this.initialized.set(true);
+                this.loading.set(false);
+                this.error.set(NO_CONNECTED_AVA);
+
+                return;
+            }
+            const options = this.loadCourses();
+            this.timeZone = await calendarRead(() => this.data.timeZone(this.scope), this.life.signal, TIME_ZONE_WAIT)
+                .catch(() => undefined);
+            const preserved = this.initialSelection;
+            if (preserved?.courseId) {
+                await options;
+            }
+            if (!this.active()) {
+                this.denyAccess();
+
+                return;
+            }
+            const today = calendarToday(new Date(), this.timeZone);
+            this.today.set(today);
+            const matchedCourse = preserved?.courseId
+                ? this.courses().find(course =>
+                    course.id === preserved.courseId && (!preserved.siteId || !course.siteId || course.siteId === preserved.siteId))
+                : undefined;
+            this.selection.set({
+                ...(preserved ?? today),
+                view: preserved?.view ?? 'month',
+                courseId: matchedCourse ? matchedCourse.id : null,
+                siteId: matchedCourse ? (matchedCourse.siteId ?? null) : null,
+            });
+            this.initialized.set(true);
+            void this.loadMonth(this.refreshOnEnter && this.isOnline());
+            void this.loadPermission();
+
+            return;
+        }
+
+        this.courses.set([{ id: this.scope.courseId, name: this.courseName || 'Disciplina atual', siteId: this.scope.siteId }]);
         this.timeZone = await calendarRead(() => this.data.timeZone(this.scope), this.life.signal, TIME_ZONE_WAIT)
             .catch(() => undefined);
         const preserved = this.initialSelection;
-        if (preserved?.courseId && preserved.courseId !== this.scope.courseId) {
-            await options;
-        }
         if (!this.active()) {
             this.denyAccess();
 
@@ -335,9 +491,10 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
         const today = calendarToday(new Date(), this.timeZone);
         this.today.set(today);
         this.selection.set({
-            ...(preserved ?? today), view: preserved?.view ?? 'month',
-            courseId: preserved && (preserved.courseId === null || this.courses().some(course => course.id === preserved.courseId))
-                ? preserved.courseId : this.scope.courseId,
+            ...(preserved ?? today),
+            view: preserved?.view ?? 'month',
+            courseId: this.scope.courseId,
+            siteId: this.scope.siteId,
         });
         this.initialized.set(true);
         void this.loadMonth(this.refreshOnEnter && this.isOnline());
@@ -347,16 +504,22 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
     private async loadCourses(): Promise<void> {
         const choices = await calendarRead(() => this.data.courses(this.scope), this.life.signal).catch((): CalendarCourse[] => []);
         if (this.active()) {
-            const [current] = this.courses();
-            this.courses.set([current, ...choices.filter(course => course.id !== current.id)]);
+            this.courses.set(choices);
         }
     }
 
     private async loadPermission(): Promise<void> {
         const revision = ++this.permissionRevision;
-        const courseId = this.selection().courseId;
+        if (!this.hasConnectedSites) {
+            this.canCreate.set(false);
+
+            return;
+        }
+        const { courseId, siteId } = this.selection();
+        const effectiveCourseId = this.scope.mode === 'panel' ? courseId : this.scope.courseId;
         this.canCreate.set(false);
-        const allowed = await calendarRead(() => this.data.canCreate(this.scope, courseId), this.life.signal).catch(() => false);
+        const allowed = await calendarRead(() => this.data.canCreate(this.scope, effectiveCourseId, siteId), this.life.signal)
+            .catch(() => false);
         if (revision === this.permissionRevision && this.active() && !this.accessDenied) {
             this.canCreate.set(allowed);
         }
@@ -373,7 +536,7 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
         this.monthView.set(undefined);
         this.canCreate.set(false);
         this.loading.set(false);
-        this.error.set(CHECK_SESSION);
+        this.error.set(this.isPanelMode ? CHECK_PANEL_SESSION : CHECK_SESSION);
     }
 
     private active(): boolean {

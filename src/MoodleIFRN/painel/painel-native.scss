@@ -209,6 +209,18 @@ ion-content { --background: var(--dsgov-bg-gray); }
 .painel-card-link:disabled { opacity: .65; cursor: default; }
 .painel-card-link:focus-visible { outline: 3px solid var(--dsgov-blue-70); outline-offset: 4px; }
 .modal-content-body-help-link, .modal-button-option { width: 100%; text-align: start; cursor: pointer; }
+.modal-button-option--with-icon {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    ion-icon {
+        flex-shrink: 0;
+        font-size: 1.05rem;
+        color: var(--primary, #1351b4);
+    }
+}
+:host(.color_mode_high_contrast) .modal-button-option--with-icon ion-icon { color: currentColor; }
 .native-state { padding: 20px; text-align: center; line-height: 1.5; }
 .profile-image img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .sidebar-modal__panel { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
