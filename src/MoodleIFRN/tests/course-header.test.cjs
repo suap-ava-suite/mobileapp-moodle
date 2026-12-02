@@ -56,6 +56,8 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     const profileStart = html.indexOf('ifrn-course-profile-drawer');
     const profileSection = html.slice(profileStart);
     assert.ok(profileSection.includes('Perfil no SUAP'), 'Perfil no SUAP no perfil do curso');
+    assert.ok(!profileSection.includes('ifrn-course-profile-drawer__link--underlined'), 'Perfil no SUAP sem sublinhado no curso');
+    assert.ok(!painelHtml.includes('profile-drawer__link--underlined'), 'Perfil no SUAP sem sublinhado no painel');
     assert.ok(profileSection.includes('Preferências do usuário'), 'Preferências do usuário no perfil do curso');
     assert.ok(profileSection.includes('Preferências de notificação'), 'Preferências de notificação presente');
     assert.ok(profileSection.includes('Preferências de mensagens'), 'Preferências de mensagens presente');
@@ -79,7 +81,14 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
         assert.ok(!courseMenuHtml.includes(removed), `${removed} removido do menu ⋮ (camada ellipses)`);
     }
     assert.match(courseMenuCss, /\.ifrn-ava-sidebar[\s\S]*?--ifrn-primary:\s*#1351b4/);
+    assert.match(courseMenuCss, /\.ifrn-ava-sidebar__title\s+ion-icon\s*\{[^}]*width:\s*18px/);
+    assert.match(courseMenuCss, /\.ifrn-ava-nav-btn\s+ion-icon\s*\{[^}]*width:\s*18px/);
     assert.match(headerCss, /\.ifrn-course-profile-drawer[\s\S]*?--ifrn-header-primary:\s*#1351b4/);
+    assert.match(headerCss, /\.ifrn-course-a11y-drawer__heading\s+ion-icon\s*\{[^}]*width:\s*18px/);
+    assert.match(headerCss, /\.ifrn-course-a11y-drawer__item\s+ion-icon\s*\{[^}]*width:\s*18px/);
+    assert.match(headerCss, /\.ifrn-course-profile-drawer__pref-item\s*>\s*ion-icon\s*\{[^}]*width:\s*18px/);
+    assert.match(painelCss, /\.a11y-drawer__heading\s+ion-icon\s*\{[^}]*width:\s*18px/);
+    assert.match(painelCss, /\.a11y-drawer__item\s+ion-icon\s*\{[^}]*width:\s*18px/);
 });
 
 test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matrícula e aciona menu/perfil/painel', async () => {

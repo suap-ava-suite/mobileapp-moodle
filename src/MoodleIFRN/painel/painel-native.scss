@@ -297,9 +297,9 @@ ion-content { --background: var(--dsgov-bg-gray); }
     line-height: 1.25;
 
     ion-icon {
-        font-size: 22px;
-        width: 22px;
-        height: 22px;
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
         color: #222222;
         flex-shrink: 0;
     }
@@ -335,9 +335,9 @@ ion-content { --background: var(--dsgov-bg-gray); }
     -webkit-tap-highlight-color: transparent;
 
     ion-icon {
-        flex: 0 0 20px;
-        width: 20px;
-        height: 20px;
+        flex: 0 0 18px;
+        width: 18px;
+        height: 18px;
         font-size: 18px;
         color: currentColor;
     }
@@ -514,11 +514,6 @@ ion-content { --background: var(--dsgov-bg-gray); }
     }
 }
 
-.profile-drawer__link--underlined span {
-    padding-bottom: 3px;
-    border-bottom: 1.5px solid rgba(19, 81, 180, 0.45);
-}
-
 .profile-drawer__footer {
     flex-shrink: 0;
     display: flex;
@@ -567,10 +562,6 @@ ion-content { --background: var(--dsgov-bg-gray); }
     .profile-drawer__section-title,
     .profile-drawer__link {
         color: #ffffff !important;
-    }
-
-    .profile-drawer__link--underlined span {
-        border-bottom-color: #ffffff;
     }
 
     .profile-drawer__logout {
@@ -648,7 +639,16 @@ ion-content { --background: var(--dsgov-bg-gray); }
     }
 
     .sidebar-modal__header { padding-block: var(--dsgov-spacing-md); }
-    .sidebar-modal__header-title { font-size: 1.2em; }
+    .sidebar-modal__header-title {
+        font-size: 1.2em;
+
+        ion-icon {
+            flex: 0 0 18px;
+            width: 18px;
+            height: 18px;
+            font-size: 18px;
+        }
+    }
     .native-filter-body { padding-block: var(--dsgov-spacing-md); }
 
     .native-filter-search {
@@ -706,6 +706,12 @@ ion-content { --background: var(--dsgov-bg-gray); }
         text-align: start;
         overflow-wrap: anywhere;
         cursor: pointer;
+
+        ion-icon {
+            width: 18px;
+            height: 18px;
+            font-size: 18px;
+        }
 
         &[aria-expanded='true'] { background: var(--dsgov-bg-blue-light); }
         small { display: block; color: var(--dsgov-text-secondary); }
