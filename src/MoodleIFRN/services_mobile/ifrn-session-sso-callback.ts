@@ -121,9 +121,9 @@ export async function handleIfrnSessionSSOCallback(
 
         void CoreNavigator.navigateToSiteHome({
             params: <CoreRedirectPayload> {
-                redirectPath: undefined,
-                redirectOptions: undefined,
-                urlToOpen: undefined,
+                redirectPath: data.redirectPath,
+                redirectOptions: data.redirectOptions,
+                urlToOpen: data.urlToOpen,
             },
         });
     } catch (error) {

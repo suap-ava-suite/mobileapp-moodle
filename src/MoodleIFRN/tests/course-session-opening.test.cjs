@@ -756,11 +756,18 @@ function realNativeHandler(gateForToken, options = {}) {
                 validateBrowserSSOLogin: async raw => {
                     const token = raw.replace(/^synthetic-([ab])$/i,
                         (_match, suffix) => `SYNTHETIC_${suffix.toUpperCase()}`);
-                    return { siteUrl: 'https://academico.ava.ifrn.edu.br', token, privateToken: `PRIVATE_${token}` };
+                    return {
+                        siteUrl: 'https://academico.ava.ifrn.edu.br',
+                        token,
+                        privateToken: `PRIVATE_${token}`,
+                        redirectPath: '/login/moodle-open-course',
+                        redirectOptions: { params: { courseId: 4022 } },
+                        urlToOpen: 'https://academico.ava.ifrn.edu.br/course/view.php?id=4022',
+                    };
                 },
             } },
             '@services/error-helper': { CoreErrorHelper: { isCanceledError: () => false, getErrorMessageFromError: error => error?.message || '' } },
-            '@services/navigator': { CoreNavigator: { navigateToSiteHome: () => { state.navigations++; return Promise.resolve(); } } },
+            '@services/navigator': { CoreNavigator: { navigateToSiteHome: options => { state.navigations++; state.lastNavigation = options; return Promise.resolve(); } } },
             '@services/overlays/loadings': { CoreLoadings: { show: async () => ({ dismiss: async () => {} }) } },
             '@services/sites': { CoreSites: sites },
             '@services/urlschemes': {
@@ -1309,6 +1316,9 @@ test('native contract fixture accepts a valid synthetic token and creates one se
         assert.equal(native.state.attemptRecord.epoch, epoch);
         assert.equal(native.state.attemptRecord.activated, 1);
         assert.equal(native.state.logins, 1);
+        assert.equal(native.state.lastNavigation?.params?.redirectPath, '/login/moodle-open-course');
+        assert.equal(native.state.lastNavigation?.params?.redirectOptions?.params?.courseId, 4022);
+        assert.equal(native.state.lastNavigation?.params?.urlToOpen, 'https://academico.ava.ifrn.edu.br/course/view.php?id=4022');
     });
 
     test('P0.4 V4 lost COMMIT ACK escapes the actual SSO handler even when CoreConfig never settles', async () => {
