@@ -12,10 +12,10 @@ const { DesktopSQLitePort, method, actualClass } = require('./fixtures/session-p
 const { inspectVersionedPatch, sha256Source } = require('../scripts/apply-versioned-core-patch.cjs');
 
 const REPO_ROOT = path.resolve(__dirname, '../../..');
+const ISOLATION_PATH = path.join(REPO_ROOT, 'src/MoodleIFRN/services_mobile/ifrn-session-isolation.ts');
 const SITES_PATH = path.join(REPO_ROOT, 'src/core/services/sites.ts');
 const SQLITEDB_PATH = path.join(REPO_ROOT, 'src/core/classes/sqlitedb.ts');
 const P04_MANIFEST_PATH = path.join(REPO_ROOT, 'src/MoodleIFRN/patches/p0.4-session-quarantine.manifest.json');
-const P04_PATCH_PATH = path.join(REPO_ROOT, 'src/MoodleIFRN/patches/p0.4-session-quarantine.patch');
 
 function extractClassMethods(sourceText, className, methodNames) {
     const ast = ts.createSourceFile('inline.ts', sourceText, ts.ScriptTarget.Latest, true);
@@ -101,9 +101,10 @@ function makeRealSQLiteReader(t, setupPragmas = [], overrideQuery = null) {
     return { sqlite, db, executedSql, getRows };
 }
 
-function buildProviderFromSource(sitesSource, db) {
+function buildControllerFromSource(isolationSource, db) {
     class SyntheticCoreError extends Error {}
-    const methodBody = extractClassMethods(sitesSource, 'CoreSitesProvider', [
+    const methodBody = extractClassMethods(isolationSource, 'IfrnSessionIsolationController', [
+        'assertNotQuarantined',
         'beginSessionAttempt',
         'writeSessionAuthority',
         'readSessionAuthority',
@@ -120,36 +121,36 @@ function buildProviderFromSource(sitesSource, db) {
         SITES_TABLE_NAME: 'sites_2',
     };
     const transpiled = ts.transpileModule(
-        `class HarnessSitesProvider {\n${methodBody}\n}\nthis.Type = HarnessSitesProvider;`,
+        `class HarnessIsolationController {\n${methodBody}\n}\nthis.Type = HarnessIsolationController;`,
         { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
     ).outputText;
     vm.runInNewContext(transpiled, context);
-    const provider = new context.Type();
-    Object.assign(provider, {
+    const controller = new context.Type();
+    Object.assign(controller, {
         sessionActivationUncertain: false,
         sessionAttemptsReady: true,
         sessionAttemptGeneration: 0,
         activeSessionAttempt: undefined,
-        currentSite: undefined,
     });
-    return { provider, SyntheticCoreError };
+    return { controller, SyntheticCoreError };
 }
 
 function makeRowsResult(rows) {
     return { rows: { length: rows.length, item: index => rows[index] } };
 }
 
-test('P0.4 V5.6 patch and manifest integrity: includes PRAGMA getRecordsSql fix and keeps SQLiteDB.getRecordSql untouched', () => {
+test('P0.4 V5.6 manifest and isolation module integrity: uses getRecordsSql for PRAGMA and keeps SQLiteDB.getRecordSql untouched', () => {
     const manifest = JSON.parse(fs.readFileSync(P04_MANIFEST_PATH, 'utf8'));
     assert.equal(manifest.schema, 'ifrn-core-patch/v1');
     assert.equal(manifest.id, 'ifrn-p0.4-session-quarantine.v1');
-    const sitesTarget = manifest.targets.find(target => target.path === 'src/core/services/sites.ts');
-    assert(sitesTarget, 'Manifest must include src/core/services/sites.ts');
+    assert.equal(manifest.targets.length, 2);
+    assert(manifest.targets.some(target => target.path === 'src/core/services/sites.ts'));
+    assert(manifest.targets.some(target => target.path === 'cordova-plugin-moodleapp/src/android/SecureStorage.java'));
 
-    const patchText = fs.readFileSync(P04_PATCH_PATH, 'utf8');
-    assert.match(patchText, /\+\s+const syncRows = await db\.getRecordsSql<\{ synchronous\?: unknown \}>\('PRAGMA synchronous'\);/);
-    assert.match(patchText, /\+\s+const journalRows = await db\.getRecordsSql<\{ journal_mode\?: unknown \}>\('PRAGMA journal_mode'\);/);
-    assert.doesNotMatch(patchText, /\+.*getRecordSql\([^)]*PRAGMA/i);
+    const isolationText = fs.readFileSync(ISOLATION_PATH, 'utf8');
+    assert.match(isolationText, /const syncRows = await db\.getRecordsSql<\{ synchronous\?: unknown \}>\('PRAGMA synchronous'\);/);
+    assert.match(isolationText, /const journalRows = await db\.getRecordsSql<\{ journal_mode\?: unknown \}>\('PRAGMA journal_mode'\);/);
+    assert.doesNotMatch(isolationText, /getRecordSql\([^)]*PRAGMA/i);
 
     const sqliteDbSource = fs.readFileSync(SQLITEDB_PATH, 'utf8');
     assert.match(sqliteDbSource, /getRecordSql<T = unknown>\(sql: string, params\?: SQLiteDBRecordValue\[\]\): Promise<T> \{\s*const result = await this\.getRecordsSql<T>\(sql, params, 0, 1\);/);
@@ -172,19 +173,18 @@ test('P0.4 V5.6 reproduces the exact V5.5 failure: real SQLiteDB.getRecordSql ap
     ]);
 });
 
-test('P0.4 V5.6 patch is applied on branch and no PRAGMA in src/core/services/sites.ts uses getRecordSql', () => {
+test('P0.4 V5.6 patch is applied on branch and no PRAGMA in sites or isolation module uses getRecordSql', () => {
     const state = inspectVersionedPatch(P04_MANIFEST_PATH, REPO_ROOT);
     assert.equal(state.state, 'already-applied');
     const sitesTarget = state.manifest.targets.find(target => target.path === 'src/core/services/sites.ts');
-    const actualSha = sha256Source(fs.readFileSync(SITES_PATH));
-    assert.equal(actualSha, sitesTarget.postSha256);
+    assert.equal(sha256Source(fs.readFileSync(SITES_PATH)), sitesTarget.postSha256);
 
-    const sitesSource = fs.readFileSync(SITES_PATH, 'utf8');
-    assert.equal(/getRecordSql\([^)]*PRAGMA/i.test(sitesSource), false);
+    assert.equal(/getRecordSql\([^)]*PRAGMA/i.test(fs.readFileSync(SITES_PATH, 'utf8')), false);
+    assert.equal(/getRecordSql\([^)]*PRAGMA/i.test(fs.readFileSync(ISOLATION_PATH, 'utf8')), false);
 });
 
 test('P0.4 V5.6 demonstrates old V5.5 beginSessionAttempt fails on real SQLite while V5.6 succeeds without LIMIT', async t => {
-    const v56SitesSource = fs.readFileSync(SITES_PATH, 'utf8').replace(/\r\n/g, '\n');
+    const v56Source = fs.readFileSync(ISOLATION_PATH, 'utf8').replace(/\r\n/g, '\n');
     const v56Block = [
         "            const syncRows = await db.getRecordsSql<{ synchronous?: unknown }>('PRAGMA synchronous');",
         "            const journalRows = await db.getRecordsSql<{ journal_mode?: unknown }>('PRAGMA journal_mode');",
@@ -209,14 +209,14 @@ test('P0.4 V5.6 demonstrates old V5.5 beginSessionAttempt fails on real SQLite w
         "                throw new CoreError('O SQLite não confirmou uma configuração durável para a sessão Moodle.');",
         "            }",
     ].join('\n');
-    assert(v56SitesSource.includes(v56Block), 'V5.6 PRAGMA block must be present in sites.ts');
-    const oldV55Source = v56SitesSource.replace(v56Block, oldV55Block);
+    assert(v56Source.includes(v56Block), 'V5.6 PRAGMA block must be present in ifrn-session-isolation.ts');
+    const oldV55Source = v56Source.replace(v56Block, oldV55Block);
 
     // 1. Old V5.5 implementation fails on real SQLite with exact Android error.
     const oldFixture = makeRealSQLiteReader(t);
-    const { provider: oldProvider } = buildProviderFromSource(oldV55Source, oldFixture.db);
+    const { controller: oldCtrl } = buildControllerFromSource(oldV55Source, oldFixture.db);
     await assert.rejects(
-        () => oldProvider.beginSessionAttempt('p04-a-student', 'epoch-1', () => true, () => true),
+        () => oldCtrl.beginSessionAttempt(undefined, 'p04-a-student', 'epoch-1', () => true, () => true),
         /near "LIMIT": syntax error/i,
     );
     assert.ok(oldFixture.executedSql.includes('PRAGMA synchronous LIMIT 0, 1'));
@@ -224,8 +224,8 @@ test('P0.4 V5.6 demonstrates old V5.5 beginSessionAttempt fails on real SQLite w
 
     // 2. New V5.6 implementation succeeds on real SQLite without LIMIT.
     const newFixture = makeRealSQLiteReader(t);
-    const { provider: newProvider } = buildProviderFromSource(v56SitesSource, newFixture.db);
-    const attempt = await newProvider.beginSessionAttempt('p04-a-student', 'epoch-1', () => true, () => true);
+    const { controller: newCtrl } = buildControllerFromSource(v56Source, newFixture.db);
+    const attempt = await newCtrl.beginSessionAttempt(undefined, 'p04-a-student', 'epoch-1', () => true, () => true);
     assert.equal(attempt.state, 'pending');
     assert.equal(attempt.generation, 1);
     assert.ok(newFixture.executedSql.includes('PRAGMA synchronous'));
@@ -238,7 +238,7 @@ test('P0.4 V5.6 demonstrates old V5.5 beginSessionAttempt fails on real SQLite w
 });
 
 test('P0.4 V5.6 accepts all durable SQLite modes on real SQLite (synchronous FULL/EXTRA x delete/truncate/persist/wal)', async t => {
-    const v56SitesSource = fs.readFileSync(SITES_PATH, 'utf8');
+    const v56Source = fs.readFileSync(ISOLATION_PATH, 'utf8');
     const validPairs = [
         ['FULL', 'DELETE'],
         ['EXTRA', 'DELETE'],
@@ -251,15 +251,15 @@ test('P0.4 V5.6 accepts all durable SQLite modes on real SQLite (synchronous FUL
             `PRAGMA synchronous=${syncMode};`,
             `PRAGMA journal_mode=${journalMode};`,
         ]);
-        const { provider } = buildProviderFromSource(v56SitesSource, fixture.db);
-        const attempt = await provider.beginSessionAttempt('p04-a-student', 'epoch-durable', () => true, () => true);
+        const { controller } = buildControllerFromSource(v56Source, fixture.db);
+        const attempt = await controller.beginSessionAttempt(undefined, 'p04-a-student', 'epoch-durable', () => true, () => true);
         assert.equal(attempt.state, 'pending', `Expected durable mode ${syncMode}/${journalMode} to pass`);
         assert.equal(fixture.getRows('ifrn_session_attempts', { id: 'active' }).length, 1);
     }
 });
 
 test('P0.4 V5.6 fails closed on real SQLite when synchronous or journal_mode is not durable', async t => {
-    const v56SitesSource = fs.readFileSync(SITES_PATH, 'utf8');
+    const v56Source = fs.readFileSync(ISOLATION_PATH, 'utf8');
     const nonDurableCases = [
         ['PRAGMA synchronous=OFF;', 'PRAGMA journal_mode=DELETE;'],
         ['PRAGMA synchronous=NORMAL;', 'PRAGMA journal_mode=WAL;'],
@@ -268,9 +268,9 @@ test('P0.4 V5.6 fails closed on real SQLite when synchronous or journal_mode is 
     ];
     for (const pragmas of nonDurableCases) {
         const fixture = makeRealSQLiteReader(t, pragmas);
-        const { provider } = buildProviderFromSource(v56SitesSource, fixture.db);
+        const { controller } = buildControllerFromSource(v56Source, fixture.db);
         await assert.rejects(
-            () => provider.beginSessionAttempt('p04-a-student', 'epoch-fail', () => true, () => true),
+            () => controller.beginSessionAttempt(undefined, 'p04-a-student', 'epoch-fail', () => true, () => true),
             /O SQLite não confirmou uma configuração durável/,
         );
         assert.equal(fixture.getRows('ifrn_session_attempts').length, 0);
@@ -278,9 +278,8 @@ test('P0.4 V5.6 fails closed on real SQLite when synchronous or journal_mode is 
 });
 
 test('P0.4 V5.6 validates record existence, synchronous type/value, and journal_mode normalization fail-closed', async t => {
-    const v56SitesSource = fs.readFileSync(SITES_PATH, 'utf8');
+    const v56Source = fs.readFileSync(ISOLATION_PATH, 'utf8');
 
-    // Valid edge normalization: uppercase/whitespace journal_mode and numeric string synchronous.
     const validEdgeCases = [
         { syncRows: [{ synchronous: '2' }], journalRows: [{ journal_mode: ' WAL ' }] },
         { syncRows: [{ synchronous: 3 }], journalRows: [{ journal_mode: 'DELETE' }] },
@@ -292,12 +291,11 @@ test('P0.4 V5.6 validates record existence, synchronous type/value, and journal_
             if (sql === 'PRAGMA journal_mode') return makeRowsResult(edge.journalRows);
             return undefined;
         });
-        const { provider } = buildProviderFromSource(v56SitesSource, fixture.db);
-        const attempt = await provider.beginSessionAttempt('p04-a-student', 'epoch-norm', () => true, () => true);
+        const { controller } = buildControllerFromSource(v56Source, fixture.db);
+        const attempt = await controller.beginSessionAttempt(undefined, 'p04-a-student', 'epoch-norm', () => true, () => true);
         assert.equal(attempt.state, 'pending');
     }
 
-    // Invalid/missing/malformed records must all fail closed.
     const invalidEdgeCases = [
         { syncRows: [], journalRows: [{ journal_mode: 'wal' }] },
         { syncRows: [{ synchronous: 2 }], journalRows: [] },
@@ -322,9 +320,9 @@ test('P0.4 V5.6 validates record existence, synchronous type/value, and journal_
             if (sql === 'PRAGMA journal_mode') return makeRowsResult(edge.journalRows);
             return undefined;
         });
-        const { provider } = buildProviderFromSource(v56SitesSource, fixture.db);
+        const { controller } = buildControllerFromSource(v56Source, fixture.db);
         await assert.rejects(
-            () => provider.beginSessionAttempt('p04-a-student', 'epoch-invalid', () => true, () => true),
+            () => controller.beginSessionAttempt(undefined, 'p04-a-student', 'epoch-invalid', () => true, () => true),
             /O SQLite não confirmou uma configuração durável/,
         );
         assert.equal(fixture.getRows('ifrn_session_attempts').length, 0);

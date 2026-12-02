@@ -25,14 +25,15 @@ A implementação atual integra rotas e guards IFRN no módulo de login e inicia
 - src/core/features/course/pages/contents/contents.ts e contents.html;
 - src/core/components/loading/core-loading.html;
 - src/core/components/tabs-outlet/tabs-outlet.ts (guarda de ativação do outlet para evitar `Outlet is not activated` e callbacks atrasados em `lastActiveComponent`);
-- src/core/services/urlschemes.ts, src/core/services/sites.ts, src/core/services/database/sites.ts, src/core/features/emulator/classes/SecureStorage.ts, cordova-plugin-moodleapp/src/android/SecureStorage.java e cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts (isolamento de sessão P0.4, quarentena visível e leitura durável de `PRAGMA` sem `LIMIT`);
+- src/core/services/urlschemes.ts (apenas reserva do callback SUAP);
+- src/core/services/sites.ts (ganchos mínimos delegando a `src/MoodleIFRN/services_mobile/ifrn-session-isolation.ts`) e cordova-plugin-moodleapp/src/android/SecureStorage.java (escrita durável Android `commit` + aposentadoria segura);
 - angular.json, gulpfile.js, package.json e src/index.html.
 
 O script registra assets do painel e folhas de estilo IFRN, a tarefa Gulp mobilemoodle-ts e os comandos npm patch:ifrn/build:mobilemoodle. Os scripts auxiliares integram o menu e o botão Voltar do curso e ajustam a animação do componente de loading.
 
 O patch versionado `tabs-outlet-activated-guard` usa `scripts/apply-versioned-core-patch.cjs` (`schema: ifrn-core-patch/v1`) sobre `src/core/components/tabs-outlet/tabs-outlet.ts`: protege o subscriber de `activateEvents` contra acesso a `outlet.component` quando `!outlet.isActivated` ou `this.isDestroyed` e descarta eventos atrasados cujo componente não corresponde ao componente ativo atual. O manifesto valida `patchSha256`, `baseSha256` e `postSha256`; é idempotente na segunda execução e interrompe sem gravar se uma futura versão do Moodle alterar `tabs-outlet.ts`. Para reaplicar após atualizar o Moodle Mobile, execute `node src/MoodleIFRN/patch-moodle-ifrn.js` (ou `npm run patch:ifrn`).
 
-O patch versionado `p0.4-session-quarantine` (`schema: ifrn-core-patch/v1`) aplica os 6 arquivos de núcleo/plugin do isolamento de sessão P0.4 com quarentena visível e correção V5.6 de `PRAGMA synchronous`/`journal_mode` via `getRecordsSql`. O build nativo (`src/MoodleIFRN/build-native.mjs`) valida esse estado via `assertP04SessionQuarantineCore`. O manifesto histórico anterior (`p0.4-session-isolation`) permanece preservado em `patches/`. Não edite hashes de manifestos manualmente para forçar a aplicação.
+O patch versionado `p0.4-session-quarantine` (`schema: ifrn-core-patch/v1`) aplica apenas os **2 arquivos externos** necessários para o isolamento de sessão P0.4 (`cordova-plugin-moodleapp/src/android/SecureStorage.java` e ganchos delegados em `src/core/services/sites.ts`); toda a máquina de estados, esquema v5, correção V5.6 de `PRAGMA synchronous`/`journal_mode` via `getRecordsSql`, cliente `cordova.exec` e tratamento do retorno SSO ficam em `src/MoodleIFRN/services_mobile/ifrn-session-*.ts`. O build nativo (`src/MoodleIFRN/build-native.mjs`) valida esse estado via `assertP04SessionQuarantineCore`. O manifesto histórico anterior (`p0.4-session-isolation`) permanece preservado em `patches/`. Não edite hashes de manifestos manualmente para forçar a aplicação.
 
 ## Fluxo recomendado após atualizar Moodle Mobile
 

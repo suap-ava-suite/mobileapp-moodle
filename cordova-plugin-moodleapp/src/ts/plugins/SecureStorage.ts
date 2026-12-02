@@ -17,15 +17,6 @@
  */
 export class SecureStorage {
 
-    /** Probe the Android bridge for the exact durable write and retirement contract. */
-    async supportsIfrnSessionProtocol(): Promise<boolean> {
-        const receipt = await new Promise<unknown>((resolve, reject) => {
-            cordova.exec(resolve, reject, 'SecureStorage', 'ifrnSessionProtocol', []);
-        });
-
-        return receipt === 'ifrn-session-protocol-v1';
-    }
-
     /**
      * Get one or more values.
      *
@@ -64,27 +55,6 @@ export class SecureStorage {
         });
     }
 
-    /** Store values and resolve only after the native secure store confirms the write. */
-    async storeDurable(data: Record<string, string>, collection: string): Promise<void> {
-        const entries = Object.entries(data);
-        if (!entries.length || entries.some(([, value]) => typeof value !== 'string')) {
-            throw new Error('SecureStorage requires a complete credential payload.');
-        }
-
-        const receipt = await new Promise<unknown>((resolve, reject) => {
-            cordova.exec(resolve, reject, 'SecureStorage', 'storeDurable', [data, collection]);
-        });
-        if (receipt !== 'ifrn-secure-commit-v1') {
-            throw new Error('SecureStorage did not acknowledge a durable write.');
-        }
-
-        // Readback checks completeness only. The native ACK above is required for durability.
-        const stored = await this.get(entries.map(([name]) => name), collection);
-        if (entries.some(([name, value]) => stored[name] !== value)) {
-            throw new Error('SecureStorage returned an incomplete credential.');
-        }
-    }
-
     /**
      * Delete one or more values.
      *
@@ -107,13 +77,9 @@ export class SecureStorage {
      * @param collection The collection to delete.
      */
     async deleteCollection(collection: string): Promise<void> {
-        const versioned = /^ifrn-session-[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(collection);
-        const receipt = await new Promise<unknown>((resolve, reject) => {
-            cordova.exec(resolve, reject, 'SecureStorage', versioned ? 'retireIfrnCollection' : 'deleteCollection', [collection]);
+        await new Promise((resolve, reject) => {
+            cordova.exec(resolve, reject, 'SecureStorage', 'deleteCollection', [collection]);
         });
-        if (versioned && receipt !== 'ifrn-secure-retired-v1') {
-            throw new Error('SecureStorage did not acknowledge durable credential retirement.');
-        }
     }
 
 }

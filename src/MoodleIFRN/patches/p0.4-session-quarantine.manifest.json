@@ -3,37 +3,17 @@
   "id": "ifrn-p0.4-session-quarantine.v1",
   "baseCommit": "58640b625",
   "patchPath": "src/MoodleIFRN/patches/p0.4-session-quarantine.patch",
-  "patchSha256": "9a7d8b2d5bc01cc5d2e16a9de4ce948c33d916a8ad2fb9b3da90cb8ef84391e2",
+  "patchSha256": "899ef49963b0882bfe40325653439c8c27de3756ed2433107027542cdedd7f6c",
   "targets": [
     {
       "path": "cordova-plugin-moodleapp/src/android/SecureStorage.java",
       "baseSha256": "c84b2c946e083f039cb9ec7b953141cae14bb7d731fce96246db7d3b6c875dd2",
-      "postSha256": "571ba56955d5177bf8d07ec6133cf55d84b2c997272d6f6b16314ec9224bcd04"
-    },
-    {
-      "path": "cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts",
-      "baseSha256": "fca2798559066a796433beeb715a76660e51ca66ae433e90e102fc017f49c8d7",
-      "postSha256": "ef3780c64d95bb9636c15c6b64873f81f890bdc00655d6681aea0d81bfdda380"
-    },
-    {
-      "path": "src/core/features/emulator/classes/SecureStorage.ts",
-      "baseSha256": "957f7b163c8450ee438acb50bc5f20c7517fd41b1efc31fae7eb1338484d0f3d",
-      "postSha256": "abdcce9d77050efc520997eff34f608de6113d031bbbb154e6b75386f3b3477c"
-    },
-    {
-      "path": "src/core/services/database/sites.ts",
-      "baseSha256": "6b5dc665996056d5d6754f50240e9a5e372d2a28fd013c1275a91f0262283709",
-      "postSha256": "bfe7d98c80db989284e773857e72c160e204f1e5d5a02d0a54c95e0c19902b68"
+      "postSha256": "d0dfff2cbf4c9269cb2280875b51b47b3b60718356ed2c4962bb823ddf6256f4"
     },
     {
       "path": "src/core/services/sites.ts",
       "baseSha256": "8a2d0d27df80ca48817348bce2113fa7a54b959231e598d5097692f2b53ab13d",
-      "postSha256": "3f582a88cfe0793f3d152003ce71960fe53f47245d3124918876a329a8eae79b"
-    },
-    {
-      "path": "src/core/services/urlschemes.ts",
-      "baseSha256": "4fb889bbefab9366749f298e5a69b4f179cfa75800e586c64f1b0a1673a9b44c",
-      "postSha256": "d07a1beff23b25e42ab2a7744751a9a19c3a2fa2e2cf3dac294b7227d536fc28"
+      "postSha256": "154d24483f992e741f4bbb9ea606d5dd29291cdfb2de6268559f7cdc7d010350"
     }
   ]
 }

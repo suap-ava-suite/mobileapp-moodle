@@ -130,6 +130,19 @@ function loadService(overrides = {}) {
             return left.origin === right.origin && left.pathname.replace(/\/$/, '') === right.pathname.replace(/\/$/, '');
         } } },
         '@services/sites': { CoreSites: coreSites },
+        './ifrn-session-sso-callback': {
+            handleIfrnSessionSSOCallback: async (...args) => {
+                const [url, attempt] = args;
+                callbackArgumentCount = args.length;
+                callbackUrl = url;
+                if (overrides.coreHandler) return overrides.coreHandler(url, attempt);
+                await overrides.acceptToken?.(url, attempt);
+                if (attempt && !coreSites.isSessionAttemptCurrent(attempt)) {
+                    throw new Error('Synthetic session attempt was superseded.');
+                }
+                if (attempt) attempt.state = 'committed';
+            },
+        },
         '@services/urlschemes': { CoreCustomURLSchemes: {
             isCustomURLToken: url => url.startsWith('moodlemobile://token='),
             handleCustomURL: async (...args) => {
@@ -524,8 +537,18 @@ function realNativeHandler(gateForToken, options = {}) {
         assert.equal(methods.length, names.length);
         return methods.join('\n');
     };
-    // Use the actual Core SQLite wrapper over desktop SQLite. The secure port below is synthetic.
-    const { APP_SCHEMA } = loadCommonJS('src/core/services/database/sites.ts');
+    // Use the actual Core SQLite wrapper over desktop SQLite with the extracted IFRN session modules.
+    const baseDbSites = loadCommonJS('src/core/services/database/sites.ts');
+    const schemaMod = loadCommonJS('src/MoodleIFRN/services_mobile/ifrn-session-schema.ts', {
+        require: id => ({
+            '@classes/database/database-table-proxy': { CoreDatabaseCachingStrategy: {}, CoreDatabaseTableProxy: class {} },
+            '@classes/database/debug-database-table': { CoreDebugDatabaseTable: class {} },
+            '@classes/database/eager-database-table': { CoreEagerDatabaseTable: class {} },
+            '@classes/database/lazy-database-table': { CoreLazyDatabaseTable: class {} },
+            '@services/database/sites': baseDbSites,
+        }[id] ?? {}),
+    });
+    const APP_SCHEMA = schemaMod.IFRN_SITES_APP_SCHEMA;
     const folder = options.folder ?? fs.mkdtempSync(path.join(os.tmpdir(), 'ifrn-p04-sqlite-'));
     const { DesktopSQLitePort } = require('./fixtures/session-persistence-adapter.cjs');
     const sqlite = new DesktopSQLitePort(path.join(folder, 'session.sqlite'));
@@ -636,14 +659,47 @@ function realNativeHandler(gateForToken, options = {}) {
         setItem: (key, value) => ownerStorage.set(key, String(value)),
         removeItem: key => ownerStorage.delete(key),
     };
+    const ssoState = { ongoing: false };
+    const isolationMod = loadCommonJS('src/MoodleIFRN/services_mobile/ifrn-session-isolation.ts', {
+        URL, crypto, console, sessionStorage: webStorage, localStorage: webStorage,
+        require: id => ({
+            '@classes/errors/error': { CoreError: SyntheticCoreError },
+            '@features/native/services/native': { CoreNative: { plugin: name => name === 'secureStorage' ? secureStorage : undefined } },
+            '@services/app-db': { CoreAppDB: { getDB: () => db } },
+            '@services/config': { CoreConfig: { has: async () => true, get: async () => '', set: async () => {}, delete: async () => {} } },
+            '@services/database/sites': baseDbSites,
+            '@services/platform': { CorePlatform: {} },
+            '@services/sites-factory': { CoreSitesFactory: siteFactory },
+            '@static/promise-utils': { CorePromiseUtils: {
+                ignoreErrors: promise => Promise.resolve(promise).catch(() => undefined),
+                allPromisesIgnoringErrors: promises => Promise.all(promises.map(p => Promise.resolve(p).catch(() => undefined))),
+                timeoutPromise: promise => promise,
+            } },
+            '@static/events': { CoreEvents: { LOGIN: 'login', SITE_ADDED: 'added', SITE_UPDATED: 'updated', trigger: event => {
+                if (event === 'login') state.logins++;
+            } } },
+            '@static/url': { CoreUrl: {
+                decodeURIComponent: value => value,
+                sameDomainAndPath: (left, right) => new URL(left).href.replace(/\/$/, '') === new URL(right).href.replace(/\/$/, ''),
+            } },
+            './ifrn-session-schema': schemaMod,
+            './ifrn-session-storage': {
+                storeIfrnSessionDurable: secureStorage.storeDurable,
+                retireIfrnSessionCollection: secureStorage.deleteCollection,
+                supportsIfrnSessionProtocol: async () => true,
+            },
+        }[id] ?? {}),
+    });
+    const ifrnSession = new isolationMod.IfrnSessionIsolationController();
+    ifrnSession.sessionAttemptsReady = true;
+    ifrnSession.sessionAttemptGeneration = state.attemptRecord?.generation ?? 0;
+
     const context = {
         URL, crypto, console, CoreSitesFactory: siteFactory, CorePromiseUtils: {
             ignoreErrors: promise => Promise.resolve(promise).catch(() => undefined),
             timeoutPromise: promise => promise,
         },
         CoreAppDB: { getDB: () => db }, CoreNative: { plugin: name => name === 'secureStorage' ? secureStorage : undefined },
-        IFRN_SESSION_ATTEMPTS_TABLE_NAME: 'ifrn_session_attempts', IFRN_SESSION_CREDENTIALS_TABLE_NAME: 'ifrn_session_credentials',
-        SITES_TABLE_NAME: 'sites_2',
         CORE_SITE_CURRENT_SITE_ID_CONFIG: 'current_site_id', CoreError: SyntheticCoreError,
         CoreConfig: { has: async () => true, get: async () => '', set: async () => {}, delete: async () => {} },
         CoreEvents: { LOGIN: 'login', SITE_ADDED: 'added', SITE_UPDATED: 'updated', trigger: event => {
@@ -654,30 +710,22 @@ function realNativeHandler(gateForToken, options = {}) {
             decodeURIComponent: value => value,
             sameDomainAndPath: (left, right) => new URL(left).href.replace(/\/$/, '') === new URL(right).href.replace(/\/$/, ''),
         },
-        CoreConstants: { CONFIG: { customurlscheme: 'moodlemobile' } },
-        ApplicationInit: { donePromise: Promise.resolve() }, CoreLoadings: { show: async () => ({ dismiss: async () => {} }) },
-        CoreNavigator: { navigateToSiteHome: () => { state.navigations++; return Promise.resolve(); } },
-        CoreSSO: { finishSSOAuthentication() {} }, CoreContentLinksHelper: { confirmLinkToSite: async () => {} },
-        CoreErrorHelper: { isCanceledError: () => false, getErrorMessageFromError: error => error.message },
-        CoreCustomURLSchemesHandleError: SyntheticURLSchemeError, sessionStorage: webStorage, localStorage: webStorage,
+        sessionStorage: webStorage, localStorage: webStorage,
     };
     const source = `class CoreSitesProvider { static VALID_VERSION = 1;
         ${extract('src/core/services/sites.ts', ['beginSessionAttempt', 'cancelSessionAttempt', 'isSessionAttemptCurrent',
-            'assertSessionAttemptCurrent', 'isSessionAttemptIdCurrent', 'newSite', 'newSiteWithSessionAttempt', 'login',
-            'rollbackUnactivatedSessionAttempt', 'migrateCurrentSiteLegacyTable', 'getStoredCurrentSiteId',
-            'getPersistedSessionOwner', 'removeStoredCurrentSite', 'reconcileSessionCredentials',
-            'canUseIfrnSessionProtocol', 'isIfrnSessionQuarantined'])}
-        ${extract('src/core/services/sites.ts', ['readSessionAuthority', 'writeSessionAuthority', 'sessionReceiptMatches', 'isLoggedIn'])}
-        ${extract('src/core/services/sites.ts', ['restoreSession', 'loadSite'])}
+            'assertSessionAttemptCurrent', 'newSite', 'login', 'migrateCurrentSiteLegacyTable',
+            'getStoredCurrentSiteId', 'removeStoredCurrentSite',
+            'canUseIfrnSessionProtocol', 'isIfrnSessionQuarantined', 'isLoggedIn', 'restoreSession', 'loadSite'])}
     }
-    class CoreCustomURLSchemesProvider {
-        ${extract('src/core/services/urlschemes.ts', ['handleCustomURL', 'createSiteIfNeeded'])}
-    }
-    this.types = { CoreSitesProvider, CoreCustomURLSchemesProvider };`;
+    this.types = { CoreSitesProvider };`;
     vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
     const sites = new context.types.CoreSitesProvider();
     Object.assign(sites, {
-        sessionAttemptsReady: true, sessionAttemptGeneration: state.attemptRecord?.generation ?? 0, activeSessionAttempt: undefined,
+        ifrnSession,
+        reconcileSessionCredentials: () => ifrnSession.reconcileSessionCredentials(),
+        writeSessionAuthority: record => ifrnSession.writeSessionAuthority(record),
+        readSessionAuthority: () => ifrnSession.readSessionAuthority(),
         sites: {}, sitesDB: { migrateSiteSchemas: async () => {} }, isValidMoodleVersion: () => 1,
         createSiteID: (url, username) => `synthetic-${url.includes('presencial') ? 'p' : 'a'}-${username}`,
         getSite: async id => {
@@ -697,22 +745,46 @@ function realNativeHandler(gateForToken, options = {}) {
         getPublicConfigAndCheckApplication: async () => {}, updateSiteInfo: async () => {},
     });
     context.CoreSites = sites;
-    const handler = new context.types.CoreCustomURLSchemesProvider();
-    Object.assign(handler, {
-        lastUrls: {}, logger: { debug() {} }, isCustomURL: () => true, isCustomURLToken: () => true,
-        isCustomURLLink: () => false, removeCustomURLScheme: value => value.replace('moodlemobile://', ''),
-        getCustomURLTokenData: async url => {
-            const tokenValue = decodeURIComponent(url.match(/(?:[?&]|\/)token=([^&]+)/)?.[1] || '');
-            const token = tokenValue.replace(/^synthetic-([ab])$/i,
-                (_match, suffix) => `SYNTHETIC_${suffix.toUpperCase()}`);
-            return { siteUrl: 'https://academico.ava.ifrn.edu.br', token,
-                privateToken: `PRIVATE_${token}`, isSSOToken: true };
-        },
+
+    const ssoCallbackMod = loadCommonJS('src/MoodleIFRN/services_mobile/ifrn-session-sso-callback.ts', {
+        URL, console, atob: value => value,
+        require: id => ({
+            '@classes/errors/error': { CoreError: SyntheticCoreError },
+            '@features/login/services/login-helper': { CoreLoginHelper: {
+                isSiteUrlAllowed: async () => true,
+                getOAuthIdFromParams: () => undefined,
+                validateBrowserSSOLogin: async raw => {
+                    const token = raw.replace(/^synthetic-([ab])$/i,
+                        (_match, suffix) => `SYNTHETIC_${suffix.toUpperCase()}`);
+                    return { siteUrl: 'https://academico.ava.ifrn.edu.br', token, privateToken: `PRIVATE_${token}` };
+                },
+            } },
+            '@services/error-helper': { CoreErrorHelper: { isCanceledError: () => false, getErrorMessageFromError: error => error?.message || '' } },
+            '@services/navigator': { CoreNavigator: { navigateToSiteHome: () => { state.navigations++; return Promise.resolve(); } } },
+            '@services/overlays/loadings': { CoreLoadings: { show: async () => ({ dismiss: async () => {} }) } },
+            '@services/sites': { CoreSites: sites },
+            '@services/urlschemes': {
+                CoreCustomURLSchemes: {
+                    isCustomURL: () => true,
+                    isCustomURLToken: () => true,
+                    removeCustomURLScheme: value => value.replace('moodlemobile://', ''),
+                    removeCustomURLTokenScheme: value => value.replace(/^moodlemobile:\/\/token=/, ''),
+                },
+                CoreCustomURLSchemesHandleError: SyntheticURLSchemeError,
+            },
+            '@singletons': { ApplicationInit: { donePromise: Promise.resolve() }, Translate: { instant: key => key } },
+            '@static/sso': { CoreSSO: {
+                isSSOAuthenticationOngoing: () => ssoState.ongoing,
+                startSSOAuthentication: () => { ssoState.ongoing = true; },
+                finishSSOAuthentication: () => { ssoState.ongoing = false; },
+            } },
+            '@static/url': { CoreUrl: { decodeURIComponent: value => value } },
+        }[id] ?? {}),
     });
 
     return {
         accept: async (url, attempt) => {
-            try { return await handler.handleCustomURL(url, attempt); }
+            try { return await ssoCallbackMod.handleIfrnSessionSSOCallback(url, attempt); }
             catch (error) { state.unexpectedError = error.message; throw error; }
         },
         state, sites, db, close, folder,
@@ -1192,25 +1264,27 @@ test('native contract fixture accepts a valid synthetic token and creates one se
     });
 
     test('P0.4 real SecureStorage bridge requires the native receipt and complete readback', async () => {
-        const pluginPath = 'cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts';
+        const storagePath = 'src/MoodleIFRN/services_mobile/ifrn-session-storage.ts';
         const data = { token: 'SYNTHETIC_A', privateToken: '' };
         let receipt;
         let stored = {};
         const calls = [];
-        const { SecureStorage } = loadCommonJS(pluginPath, {
-            cordova: { exec(success, _reject, _service, action) {
-                calls.push(action);
-                success(action === 'storeDurable' ? receipt : stored);
-            } },
+        const { storeIfrnSessionDurable } = loadCommonJS(storagePath, {
+            require: () => ({ CoreNative: { plugin: () => undefined } }),
+            globalThis: {
+                cordova: { exec(success, _reject, _service, action) {
+                    calls.push(action);
+                    success(action === 'storeDurable' ? receipt : stored);
+                } },
+            },
         });
-        const storage = new SecureStorage();
-        await assert.rejects(storage.storeDurable(data, 'synthetic'), /did not acknowledge/);
+        await assert.rejects(storeIfrnSessionDurable(data, 'synthetic'), /did not acknowledge/);
         assert.deepEqual(calls, ['storeDurable'], 'a legacy ACK must not be upgraded by in-memory readback');
         receipt = 'ifrn-secure-commit-v1';
         stored = { token: data.token };
-        await assert.rejects(storage.storeDurable(data, 'synthetic'), /incomplete credential/);
+        await assert.rejects(storeIfrnSessionDurable(data, 'synthetic'), /incomplete credential/);
         stored = data;
-        await storage.storeDurable(data, 'synthetic');
+        await storeIfrnSessionDurable(data, 'synthetic');
         assert.deepEqual(calls, ['storeDurable', 'storeDurable', 'get', 'storeDurable', 'get']);
     });
 }

@@ -46,6 +46,7 @@ import { CoreUrl } from '@static/url';
 import { CoreEvents } from '@static/events';
 import { CoreLogger } from '@static/logger';
 import { useIfrnBrazilianPortuguese } from './ifrn-language';
+import { handleIfrnSessionSSOCallback } from './ifrn-session-sso-callback';
 import { CourseOpeningAttempt } from '../navigation/course-opening-attempt';
 import {
     isNativeCourseContentReady,
@@ -2940,7 +2941,7 @@ export class MoodleSiteService {
                         try {
                             attempt.assertActive();
                             this.durableCourseSessionAttempt = durableAttempt;
-                            await CoreCustomURLSchemes.handleCustomURL(url, durableAttempt);
+                            await handleIfrnSessionSSOCallback(url, durableAttempt);
                         } catch (error) {
                             if (!this.courseSessionQuarantined) {
                                 await CoreSites.cancelSessionAttempt(durableAttempt).catch(() => undefined);

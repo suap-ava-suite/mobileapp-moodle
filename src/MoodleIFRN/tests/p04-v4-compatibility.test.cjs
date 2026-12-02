@@ -6,16 +6,13 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const test = require('node:test');
 
-function loadMethods(file, className, methods, context) {
-    const ast = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-    const cls = ast.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === className);
-    assert(cls);
-    const bodies = methods.map(name => {
-        const method = cls.members.find(node => ts.isMethodDeclaration(node) && node.name.getText(ast) === name);
-        assert(method, name);
-        return method.getText(ast);
-    }).join('\n');
-    return vm.runInNewContext(ts.transpile('new (class {' + bodies + '})()'), context);
+function loadModule(file, mocks, globals = {}) {
+    const exports = {};
+    const out = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    vm.runInNewContext(out, { exports, require: id => mocks[id] ?? {}, ...globals });
+    return exports;
 }
 
 function fixture({ android, receipt, hasDb = false, rejected = false, schemaVersion = 5 }) {
@@ -23,31 +20,70 @@ function fixture({ android, receipt, hasDb = false, rejected = false, schemaVers
     let reconciles = 0;
     const schemas = [];
     const platform = { ready: async () => {}, isAndroid: () => android };
-    const secure = loadMethods('cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts', 'SecureStorage',
-        ['supportsIfrnSessionProtocol'], { cordova: { exec(ok, fail, plugin, method) {
-            probes++;
-            assert.equal(plugin, 'SecureStorage');
-            assert.equal(method, 'ifrnSessionProtocol');
-            if (rejected) fail(Error('Native bridge refused'));
-            else ok(receipt);
-        } } });
-    const provider = loadMethods('src/core/services/sites.ts', 'CoreSitesProvider', [
-        'detectIfrnSessionProtocol', 'initializeDatabase', 'canUseIfrnSessionProtocol', 'isIfrnSessionQuarantined',
-    ], {
-        CorePlatform: platform, CoreNative: { plugin: () => secure }, CorePromiseUtils: { timeoutPromise: p => p },
-        CoreError: Error, IFRN_SESSION_ATTEMPTS_TABLE_NAME: 'ifrn_session_attempts',
-        SCHEMA_VERSIONS_TABLE_NAME: 'schema_versions', APP_SCHEMA: { version: 5, name: 'CoreSitesProvider' }, LEGACY_APP_SCHEMA: { version: 2 },
-        CoreAppDB: { getDB: () => ({
-            getRecordsSql: async sql => sql.includes('schema_versions') ? [{ version: schemaVersion }] :
-                hasDb ? [{ name: 'ifrn_session_attempts' }] : [],
-            getAllRecords: async () => [{ id: 'active', generation: 7 }],
-        }), createTablesFromSchema: async schema => schemas.push(schema.version) },
-        CoreSessionSiteTable: class { async initialize() {} },
+
+    const storage = loadModule('src/MoodleIFRN/services_mobile/ifrn-session-storage.ts', {
+        '@features/native/services/native': { CoreNative: { plugin: () => undefined } },
+    }, {
+        globalThis: {
+            cordova: {
+                exec(ok, fail, plugin, method) {
+                    probes++;
+                    assert.equal(plugin, 'SecureStorage');
+                    assert.equal(method, 'ifrnSessionProtocol');
+                    if (rejected) fail(Error('Native bridge refused'));
+                    else ok(receipt);
+                },
+            },
+        },
     });
-    Object.assign(provider, { sitesTable: { setInstance() {} }, sessionAttemptsReady: false,
-        sessionActivationUncertain: false, sessionAttemptGeneration: 0,
-        reconcileSessionCredentials: async () => { reconciles++; } });
-    return { provider, schemas, stats: () => ({ probes, reconciles }) };
+
+    const isolation = loadModule('src/MoodleIFRN/services_mobile/ifrn-session-isolation.ts', {
+        '@classes/errors/error': { CoreError: Error },
+        '@features/native/services/native': { CoreNative: { plugin: () => undefined } },
+        '@services/app-db': {
+            CoreAppDB: {
+                getDB: () => ({
+                    getRecordsSql: async sql => sql.includes('schema_versions') ? [{ version: schemaVersion }] :
+                        hasDb ? [{ name: 'ifrn_session_attempts' }] : [],
+                    getAllRecords: async () => [{ id: 'active', generation: 7 }],
+                }),
+                createTablesFromSchema: async schema => schemas.push(schema.version),
+            },
+        },
+        '@services/config': { CoreConfig: {} },
+        '@services/database/sites': {
+            APP_SCHEMA: { version: 2, name: 'CoreSitesProvider' },
+            SCHEMA_VERSIONS_TABLE_NAME: 'schema_versions',
+            SITES_TABLE_NAME: 'sites_2',
+        },
+        '@services/platform': { CorePlatform: platform },
+        '@services/sites-factory': { CoreSitesFactory: {} },
+        '@static/promise-utils': { CorePromiseUtils: { timeoutPromise: p => p } },
+        '@static/events': { CoreEvents: {} },
+        '@static/url': { CoreUrl: {} },
+        './ifrn-session-schema': {
+            CoreSessionSiteTable: class { async initialize() {} },
+            IFRN_SESSION_ATTEMPTS_TABLE_NAME: 'ifrn_session_attempts',
+            IFRN_SESSION_CREDENTIALS_TABLE_NAME: 'ifrn_session_credentials',
+            IFRN_SITES_APP_SCHEMA: { version: 5, name: 'CoreSitesProvider' },
+        },
+        './ifrn-session-storage': storage,
+    });
+
+    const controller = new isolation.IfrnSessionIsolationController();
+    controller.reconcileSessionCredentials = async () => { reconciles++; };
+    const sitesTableRef = { setInstance() {} };
+
+    return {
+        provider: {
+            initializeDatabase: () => controller.initializeDatabase(sitesTableRef),
+            canUseIfrnSessionProtocol: () => controller.canUseIfrnSessionProtocol(),
+            isIfrnSessionQuarantined: () => controller.isIfrnSessionQuarantined(),
+            get sessionAttemptGeneration() { return controller.sessionAttemptGeneration; },
+        },
+        schemas,
+        stats: () => ({ probes, reconciles }),
+    };
 }
 
 test('P0.4 V4 keeps the base schema and never probes native secure storage on iOS and web', async () => {

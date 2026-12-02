@@ -47,8 +47,7 @@ public class SecureStorage extends CordovaPlugin {
         try {
             switch (action) {
                 case "ifrnSessionProtocol": {
-                    if (!preferences.getBoolean("IFRNSessionProtocol", false)
-                            || !EncryptionHandler.Companion.encryptionSupported()) {
+                    if (!EncryptionHandler.Companion.encryptionSupported()) {
                         callbackContext.success("disabled");
                         return true;
                     }

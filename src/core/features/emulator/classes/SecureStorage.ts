@@ -19,10 +19,6 @@ import { SecureStorage } from 'cordova-plugin-moodleapp';
  */
 export class SecureStorageMock implements SecureStorage {
 
-    async supportsIfrnSessionProtocol(): Promise<boolean> {
-        return false;
-    }
-
     /**
      * Get one or more values.
      *
@@ -97,11 +93,6 @@ export class SecureStorageMock implements SecureStorage {
             const value = data[name];
             localStorage.setItem(this.getPrefixedName(name, collection), value);
         }
-    }
-
-    /** Test-only implementation; localStorage does not provide native durability guarantees. */
-    async storeDurable(): Promise<void> {
-        throw new Error('Durable native credential storage is unavailable in the browser emulator.');
     }
 
     /**

@@ -25,21 +25,17 @@ import {
     CoreSite,
     CoreSiteConfig,
 } from '@classes/sites/site';
-import { SQLiteDB, SQLiteDBRecordValue, SQLiteDBRecordValues, SQLiteDBTableSchema } from '@classes/sqlitedb';
+import { SQLiteDB, SQLiteDBRecordValues, SQLiteDBTableSchema } from '@classes/sqlitedb';
 import { CoreError, CoreErrorDebug } from '@classes/errors/error';
 import { CoreLoginError, CoreLoginErrorOptions } from '@classes/errors/loginerror';
 import { makeSingleton, Translate, Http } from '@singletons';
 import { CoreLogger } from '@static/logger';
 import {
     APP_SCHEMA,
-    LEGACY_APP_SCHEMA,
-    IFRN_SESSION_ATTEMPTS_TABLE_NAME,
-    IFRN_SESSION_CREDENTIALS_TABLE_NAME,
     SCHEMA_VERSIONS_TABLE_SCHEMA,
     SITES_TABLE_NAME,
     SCHEMA_VERSIONS_TABLE_NAME,
     SiteDBEntry,
-    SessionAttemptDBEntry,
     SchemaVersionsDBEntry,
 } from '@services/database/sites';
 import { CoreNetworkError } from '@classes/errors/network-error';
@@ -54,12 +50,8 @@ import { CoreSitePlugins } from '@features/siteplugins/services/siteplugins';
 import { CorePromisedValue } from '@classes/promised-value';
 import { CoreDatabaseConfiguration, CoreDatabaseTable } from '@classes/database/database-table';
 import { CoreDatabaseCachingStrategy, CoreDatabaseTableProxy } from '@classes/database/database-table-proxy';
-import { CoreDebugDatabaseTable } from '@classes/database/debug-database-table';
-import { CoreEagerDatabaseTable } from '@classes/database/eager-database-table';
-import { CoreLazyDatabaseTable } from '@classes/database/lazy-database-table';
 import { asyncInstance, AsyncInstance } from '../utils/async-instance';
 import { CoreConfig } from './config';
-import { CorePlatform } from './platform';
 import { CoreNetwork } from '@services/network';
 import { CoreUserGuestSupportConfig } from '@features/user/classes/support/guest-support-config';
 import { CoreLang, CoreLangFormat } from '@services/lang';
@@ -78,60 +70,13 @@ import { CorePromiseUtils } from '@static/promise-utils';
 import { CoreOpener } from '@static/opener';
 import { CoreAlerts } from './overlays/alerts';
 import { CoreErrorLogs } from '@static/error-logs';
+import { CoreSessionSiteTable, IfrnSiteDBEntry } from '@/MoodleIFRN/services_mobile/ifrn-session-schema';
+import { CoreSitesSessionAttempt, IfrnSessionIsolationController } from '@/MoodleIFRN/services_mobile/ifrn-session-isolation';
+
+export type { CoreSitesSessionAttempt };
 
 export const CORE_SITE_SCHEMAS = new InjectionToken<CoreSiteSchema[]>('CORE_SITE_SCHEMAS');
 export const CORE_SITE_CURRENT_SITE_ID_CONFIG = 'current_site_id';
-
-/** Owner-bound authorization for one native course authentication attempt. */
-export type CoreSitesSessionAttempt = {
-    attemptId: string;
-    generation: number;
-    owner: string;
-    epoch: string;
-    previousSiteId?: string;
-    previousCredentialKey?: string | null;
-    state: SessionAttemptDBEntry['state'];
-    isOwnerCurrent: () => boolean;
-    validateIdentity: (username: string) => boolean;
-    expectedSiteUrl?: string;
-    processing?: boolean;
-    loginDispatched?: boolean;
-};
-
-/** Refresh the sites cache after a confirmed SQLite transaction, without a second write. */
-class CoreSessionSiteTable extends CoreDatabaseTableProxy<SiteDBEntry> {
-
-    constructor(db: SQLiteDB) {
-        super({ cachingStrategy: CoreDatabaseCachingStrategy.Eager }, db, SITES_TABLE_NAME);
-        this.targetConstructors[CoreDatabaseCachingStrategy.Eager] = SessionEagerSiteTable;
-        this.targetConstructors[CoreDatabaseCachingStrategy.Lazy] = SessionLazySiteTable;
-    }
-
-    syncCacheRecord(record: SiteDBEntry): void {
-        const instance = this.target.instance;
-        const table = instance instanceof CoreDebugDatabaseTable ? instance.getTarget() : instance;
-        if (table instanceof SessionEagerSiteTable || table instanceof SessionLazySiteTable) {
-            table.syncCacheRecord(record);
-        }
-    }
-
-}
-
-class SessionEagerSiteTable extends CoreEagerDatabaseTable<SiteDBEntry> {
-
-    syncCacheRecord(record: SiteDBEntry): void {
-        this.records[this.serializePrimaryKey({ id: record.id })] = record;
-    }
-
-}
-
-class SessionLazySiteTable extends CoreLazyDatabaseTable<SiteDBEntry> {
-
-    syncCacheRecord(record: SiteDBEntry): void {
-        this.records[this.serializePrimaryKey({ id: record.id })] = record;
-    }
-
-}
 
 /**
  * Sites DB Manager.
@@ -410,14 +355,10 @@ export class CoreSitesProvider {
     protected sites: { [s: string]: CoreSite } = {};
     protected logoutPromise?: CorePromisedValue<void>;
     protected deleteTokensListeners: CoreSitesDeleteTokensListener[] = [];
-    protected activeSessionAttempt?: CoreSitesSessionAttempt;
-    protected sessionAttemptGeneration = 0;
-    protected sessionAttemptsReady = false;
-
-    protected sessionActivationUncertain = false;
 
     protected sitesTable = asyncInstance<CoreSessionSiteTable>();
     protected sitesDB: CoreSitesDB; // To handle sites DB.
+    protected readonly ifrnSession = new IfrnSessionIsolationController();
 
     // Variables to run code after login navigation.
     protected isLoginNavigationFinished = false;
@@ -456,12 +397,12 @@ export class CoreSitesProvider {
         });
 
         CoreEvents.on(CoreEvents.LOGIN, async (data) => {
-            const attempt = CoreSites.activeSessionAttempt;
+            const attemptId = CoreSites.ifrnSession.activeSessionAttempt?.attemptId;
             const expectedSite = CoreSites.getCurrentSite();
             if (data.siteId) {
                 const site = await CoreSites.getSite(data.siteId);
                 if (CoreSites.getCurrentSite() !== expectedSite || site !== expectedSite
-                        || !CoreSites.isSessionAttemptIdCurrent(attempt?.attemptId)) {
+                        || !CoreSites.ifrnSession.isSessionAttemptIdCurrent(attemptId)) {
                     return;
                 }
                 const info = site.getInfo();
@@ -470,7 +411,7 @@ export class CoreSitesProvider {
                 }
             }
 
-            if (!CoreSites.isSessionAttemptIdCurrent(attempt?.attemptId)) {
+            if (!CoreSites.ifrnSession.isSessionAttemptIdCurrent(attemptId)) {
                 return;
             }
             CoreLang.loadCustomStringsFromSite();
@@ -516,266 +457,37 @@ export class CoreSitesProvider {
      * Initialize database.
      */
     async initializeDatabase(): Promise<void> {
-        const enabled = await this.detectIfrnSessionProtocol();
-        const db = CoreAppDB.getDB();
-        // An experimental database needs the same native bridge to be safely reopened.
-        if (!enabled && CorePlatform.isAndroid() && (await db.getRecordsSql(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", [IFRN_SESSION_ATTEMPTS_TABLE_NAME],
-        )).length) {
-            this.sessionActivationUncertain = true;
-            throw new CoreError('A recuperação da sessão exige a versão experimental Android compatível.');
-        }
-        if (enabled) {
-            // Keep the legacy path closed until the experimental schema is fully confirmed.
-            this.sessionActivationUncertain = true;
-        }
-        await CoreAppDB.createTablesFromSchema(enabled ? APP_SCHEMA : LEGACY_APP_SCHEMA);
-        if (enabled) {
-            const versions = await db.getRecordsSql<{ version: number }>(
-                `SELECT version FROM ${SCHEMA_VERSIONS_TABLE_NAME} WHERE name = ?`, [APP_SCHEMA.name],
-            );
-            if (versions[0]?.version !== APP_SCHEMA.version) {
-                throw new CoreError('O esquema experimental da sessão Moodle não pôde ser confirmado.');
-            }
-        }
-
-        const sitesTable = new CoreSessionSiteTable(CoreAppDB.getDB());
-
-        await sitesTable.initialize();
-
-        this.sitesTable.setInstance(sitesTable);
-        if (!enabled) {
-            return;
-        }
-
-        // Fail closed if the attempt authority table was not installed by the app DB migration.
-        // Seed the in-memory counter from the durable receipt before accepting any new attempt.
-        const attempts = await CoreAppDB.getDB().getAllRecords<SessionAttemptDBEntry>(IFRN_SESSION_ATTEMPTS_TABLE_NAME);
-        const activeAttempt = attempts.find(record => record.id === 'active');
-        this.sessionAttemptGeneration = Math.max(this.sessionAttemptGeneration, activeAttempt?.generation ?? 0);
-        await this.reconcileSessionCredentials();
-        this.sessionAttemptsReady = true;
-        this.sessionActivationUncertain = false;
+        await this.ifrnSession.initializeDatabase(this.sitesTable);
     }
 
-    /** In-memory quarantine status. Reading it never touches the database. */
     isIfrnSessionQuarantined(): boolean {
-        return this.sessionActivationUncertain;
+        return this.ifrnSession.isIfrnSessionQuarantined();
     }
 
-    /** Whether initialization confirmed the native protocol and its schema. */
     canUseIfrnSessionProtocol(): boolean {
-        return this.sessionAttemptsReady;
+        return this.ifrnSession.canUseIfrnSessionProtocol();
     }
 
-    protected async detectIfrnSessionProtocol(): Promise<boolean> {
-        await CorePlatform.ready();
-        if (!CorePlatform.isAndroid()) {
-            return false;
-        }
-        const secure = CoreNative.plugin('secureStorage');
-        try {
-            return secure ? await CorePromiseUtils.timeoutPromise(secure.supportsIfrnSessionProtocol(), 2000) : false;
-        } catch {
-            return false;
-        }
-    }
-
-    /** Reconcile abandoned credential versions before enabling this provider instance. */
-    protected async reconcileSessionCredentials(): Promise<void> {
-        const secure = CoreNative.plugin('secureStorage');
-        if (!secure?.deleteCollection) {
-            return;
-        }
-        const db = CoreAppDB.getDB();
-        // Fence interrupted preparation while preserving the previous recoverable site.
-        await db.executeBatch([[
-            `UPDATE ${IFRN_SESSION_ATTEMPTS_TABLE_NAME} SET state = ?, siteId = NULL, credentialKey = NULL
-                WHERE id = ? AND activated = 0 AND state IN (?, ?)`,
-            ['cancelled', 'active', 'pending', 'committed'],
-        ]]);
-        const orphans = await db.getRecordsSql<{ id: string; attemptId: string; generation: number; owner: string; epoch: string }>(
-            `SELECT credentials.* FROM ${IFRN_SESSION_CREDENTIALS_TABLE_NAME} credentials
-                WHERE NOT EXISTS (SELECT 1 FROM ${SITES_TABLE_NAME} WHERE credentialKey = credentials.id)
-                AND NOT EXISTS (SELECT 1 FROM ${IFRN_SESSION_ATTEMPTS_TABLE_NAME}
-                    WHERE credentialKey = credentials.id OR previousCredentialKey = credentials.id)`,
-        );
-        for (const record of orphans) {
-            if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(record.attemptId)
-                    || record.id !== `ifrn-session-${record.attemptId}`
-                    || !Number.isSafeInteger(record.generation) || record.generation < 1 || !record.owner || !record.epoch) {
-                continue;
-            }
-            try {
-                await CorePromiseUtils.timeoutPromise(secure.deleteCollection(record.id), 8000);
-            } catch {
-                // Preserve the inventory for retry on the next startup.
-                continue;
-            }
-            await db.executeBatch([[
-                `DELETE FROM ${IFRN_SESSION_CREDENTIALS_TABLE_NAME} WHERE id = ? AND generation = ? AND attemptId = ?`,
-                [record.id, record.generation, record.attemptId],
-            ]]);
-        }
-    }
-
-    /** Start a new owner-bound session attempt and durably supersede every older pending attempt. */
-    async beginSessionAttempt(
+    beginSessionAttempt(
         owner: string,
         epoch: string,
         isOwnerCurrent: () => boolean,
         validateIdentity: (username: string) => boolean,
         expectedSiteUrl?: string,
     ): Promise<CoreSitesSessionAttempt> {
-        if (this.sessionActivationUncertain) {
-            throw new CoreError('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
-        }
-        if (!this.sessionAttemptsReady || !owner || !epoch || !isOwnerCurrent()) {
-            throw new CoreError('Não foi possível preparar uma tentativa Moodle segura.');
-        }
-
-        const previousAttempt = this.activeSessionAttempt;
-        const generation = ++this.sessionAttemptGeneration;
-        const attempt: CoreSitesSessionAttempt = {
-            attemptId: crypto.randomUUID(),
-            generation,
-            owner: owner.trim().toLowerCase(),
-            epoch,
-            isOwnerCurrent,
-            validateIdentity,
-            expectedSiteUrl,
-            state: 'pending',
-        };
-
-        if (previousAttempt && previousAttempt.state !== 'committed') {
-            previousAttempt.state = 'cancelled';
-        }
-        this.activeSessionAttempt = attempt;
-
-        const db = CoreAppDB.getDB();
-        try {
-            const syncRows = await db.getRecordsSql<{ synchronous?: unknown }>('PRAGMA synchronous');
-            const journalRows = await db.getRecordsSql<{ journal_mode?: unknown }>('PRAGMA journal_mode');
-            const syncRecord = Array.isArray(syncRows) ? syncRows[0] : undefined;
-            const journalRecord = Array.isArray(journalRows) ? journalRows[0] : undefined;
-            const rawSync = syncRecord?.synchronous;
-            const syncValue = typeof rawSync === 'number'
-                ? rawSync
-                : (typeof rawSync === 'string' && /^\d+$/.test(rawSync.trim()) ? Number(rawSync.trim()) : NaN);
-            const journalMode = typeof journalRecord?.journal_mode === 'string'
-                ? journalRecord.journal_mode.trim().toLowerCase()
-                : '';
-            if (!syncRecord || !journalRecord || !Number.isInteger(syncValue) || ![2, 3].includes(syncValue)
-                    || !['delete', 'truncate', 'persist', 'wal'].includes(journalMode)) {
-                throw new CoreError('O SQLite não confirmou uma configuração durável para a sessão Moodle.');
-            }
-
-            const previous = await this.readSessionAuthority();
-            const current = this.currentSite;
-            const acknowledgedPrevious = !previousAttempt || previousAttempt.attemptId !== previous?.attemptId
-                || previousAttempt.state === 'committed';
-            const previousSiteId = acknowledgedPrevious && previous?.state === 'committed' && previous.activated === 1
-                && previous.owner === attempt.owner && previous.epoch === attempt.epoch
-                ? previous.siteId
-                : !previous && current && validateIdentity(current.getInfo()?.username ?? '') ? current.getId() : undefined;
-            if (previousSiteId) {
-                const record = (await db.getRecords<SiteDBEntry>(SITES_TABLE_NAME, { id: previousSiteId }))[0];
-                if (record && (record.credentialKey ?? null) === (previous?.credentialKey ?? null)) {
-                    attempt.previousSiteId = previousSiteId;
-                    attempt.previousCredentialKey = record.credentialKey ?? null;
-                }
-            }
-            this.assertSessionAttemptCurrent(attempt);
-            await this.writeSessionAuthority({ ...attempt, id: 'active', activated: 0 });
-
-            this.assertSessionAttemptCurrent(attempt);
-            const receipt = await this.readSessionAuthority();
-            this.assertSessionAttemptCurrent(attempt);
-            if (!this.sessionReceiptMatches(receipt, attempt) || receipt?.state !== 'pending') {
-                throw new CoreError('A tentativa de sessão Moodle foi substituída por uma mais recente.');
-            }
-
-            return attempt;
-        } catch (error) {
-            // Even a rejected reservation may have reached SQLite. It remains non-restorable.
-            await this.cancelSessionAttempt(attempt).catch(() => undefined);
-            throw error;
-        }
+        return this.ifrnSession.beginSessionAttempt(this.currentSite, owner, epoch, isOwnerCurrent, validateIdentity, expectedSiteUrl);
     }
 
-    /** Persist the latest authority under a generation fence. */
-    protected async writeSessionAuthority(record: SessionAttemptDBEntry): Promise<void> {
-        await CoreAppDB.getDB().executeBatch([[
-            `INSERT OR REPLACE INTO ${IFRN_SESSION_ATTEMPTS_TABLE_NAME}
-                (id, attemptId, generation, state, previousSiteId, owner, epoch, siteId, credentialKey,
-                 previousCredentialKey, activated)
-                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
-                    SELECT 1 FROM ${IFRN_SESSION_ATTEMPTS_TABLE_NAME} WHERE id = ? AND generation >= ?
-                )`,
-            ['active', record.attemptId, record.generation, record.state, record.previousSiteId ?? null,
-                record.owner ?? null, record.epoch ?? null, record.siteId ?? null, record.credentialKey ?? null,
-                record.previousCredentialKey ?? null, record.activated ?? 0, 'active', record.generation],
-        ]]);
+    cancelSessionAttempt(attempt: CoreSitesSessionAttempt): Promise<void> {
+        return this.ifrnSession.cancelSessionAttempt(attempt);
     }
 
-    protected async readSessionAuthority(): Promise<SessionAttemptDBEntry | undefined> {
-        const records = await CoreAppDB.getDB().getRecords<SessionAttemptDBEntry>(IFRN_SESSION_ATTEMPTS_TABLE_NAME, { id: 'active' });
-
-        return records[0];
-    }
-
-    protected sessionReceiptMatches(
-        receipt: SessionAttemptDBEntry | undefined,
-        attempt: CoreSitesSessionAttempt,
-    ): boolean {
-        return !!receipt && receipt.attemptId === attempt.attemptId && receipt.generation === attempt.generation
-            && receipt.owner === attempt.owner && receipt.epoch === attempt.epoch;
-    }
-
-    /** Invalidate immediately and acknowledge cancellation only after the SQLite transaction returns. */
-    async cancelSessionAttempt(attempt: CoreSitesSessionAttempt): Promise<void> {
-        if (this.sessionActivationUncertain) {
-            return;
-        }
-        if (attempt.state === 'committed' || attempt.state === 'cancelled' || attempt.state === 'unknown') {
-            return;
-        }
-
-        attempt.state = 'cancelled';
-        if (this.activeSessionAttempt === attempt) {
-            this.activeSessionAttempt = undefined;
-        }
-
-        await CoreAppDB.getDB().executeBatch([[
-            `UPDATE ${IFRN_SESSION_ATTEMPTS_TABLE_NAME} SET state = ?, siteId = NULL, credentialKey = NULL
-                WHERE id = ? AND attemptId = ? AND generation = ? AND owner = ? AND epoch = ?
-                AND COALESCE(activated, 0) = 0 AND state IN (?, ?, ?)`,
-            ['cancelled', 'active', attempt.attemptId, attempt.generation, attempt.owner, attempt.epoch,
-                'pending', 'prepared', 'committed'],
-        ]]);
-    }
-
-    /** Check whether an attempt still owns the current session publication lease. */
     isSessionAttemptCurrent(attempt: CoreSitesSessionAttempt): boolean {
-        return !this.sessionActivationUncertain && this.activeSessionAttempt === attempt
-            && attempt.generation === this.sessionAttemptGeneration
-            && attempt.state !== 'cancelled'
-            && attempt.state !== 'unknown'
-            && attempt.isOwnerCurrent();
+        return this.ifrnSession.isSessionAttemptCurrent(attempt);
     }
 
-    /** Throw before shared effects when an attempt was cancelled, superseded or expired. */
     assertSessionAttemptCurrent(attempt: CoreSitesSessionAttempt): void {
-        if (!this.isSessionAttemptCurrent(attempt)) {
-            throw new CoreError('A tentativa de sessão Moodle foi cancelada ou substituída.');
-        }
-    }
-
-    /** Current attempt identifier used by async LOGIN observers to drop stale follow-up work. */
-    isSessionAttemptIdCurrent(attemptId?: string): boolean {
-        return !attemptId || !!this.activeSessionAttempt
-            && this.activeSessionAttempt.attemptId === attemptId
-            && this.isSessionAttemptCurrent(this.activeSessionAttempt);
+        this.ifrnSession.assertSessionAttemptCurrent(attempt);
     }
 
     /**
@@ -1147,13 +859,24 @@ export class CoreSitesProvider {
         oauthId?: number,
         sessionAttempt?: CoreSitesSessionAttempt,
     ): Promise<string> {
-        if (this.sessionActivationUncertain) {
-            throw new CoreError('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
-        }
+        this.ifrnSession.assertNotQuarantined();
         if (sessionAttempt) {
-            return this.newSiteWithSessionAttempt(siteUrl, token, privateToken, login, oauthId, sessionAttempt);
+            return this.ifrnSession.newSiteWithSessionAttempt({
+                getCurrentSite: () => this.currentSite,
+                setCurrentSite: site => { this.currentSite = site; },
+                getCurrentSiteId: () => this.getCurrentSiteId(),
+                setCachedSite: (id, site) => { this.sites[id] = site; },
+                syncSiteCacheRecord: record => this.sitesTable.syncCacheRecord(record),
+                isValidMoodleVersion: info => this.isValidMoodleVersion(info),
+                isValidVersionCode: code => code === CoreSitesProvider.VALID_VERSION,
+                treatInvalidAppVersion: code => this.treatInvalidAppVersion(code),
+                createSiteID: (url, username) => this.createSiteID(url, username),
+                migrateSiteSchemas: site => this.sitesDB.migrateSiteSchemas(site),
+                getSiteConfig: site => this.getSiteConfig(site),
+                getContentAllowedScriptUrlsFromConfig: config => this.getContentAllowedScriptUrlsFromConfig(config),
+                login: (id, attempt) => this.login(id, attempt),
+            }, siteUrl, token, privateToken, login, oauthId, sessionAttempt);
         }
-
         if (typeof login !== 'boolean') {
             login = true;
         }
@@ -1247,211 +970,6 @@ export class CoreSitesProvider {
             }
 
             throw error;
-        }
-    }
-
-    /**
-     * Persist a private candidate, receive the staging ACK and then publish it atomically.
-     */
-    protected async newSiteWithSessionAttempt(
-        siteUrl: string,
-        token: string,
-        privateToken: string,
-        login: boolean,
-        oauthId: number | undefined,
-        attempt: CoreSitesSessionAttempt,
-    ): Promise<string> {
-        this.assertSessionAttemptCurrent(attempt);
-        if (!login || attempt.processing || attempt.state !== 'pending') {
-            throw new CoreError('A tentativa não aceita outro retorno de autenticação.');
-        }
-
-        attempt.processing = true;
-        const expectedSiteUrl = attempt.expectedSiteUrl ?? siteUrl;
-        const isExpectedSite = (url: string): boolean => new URL(url).origin === new URL(expectedSiteUrl).origin
-            && CoreUrl.sameDomainAndPath(url, expectedSiteUrl);
-        if (!isExpectedSite(siteUrl)) {
-            throw new CoreError('O retorno Moodle pertence a outro ambiente.');
-        }
-
-        const authSite = CoreSitesFactory.makeAuthenticatedSite(siteUrl, token, { privateToken });
-        const info = await authSite.fetchSiteInfo();
-        this.assertSessionAttemptCurrent(attempt);
-        if (!isExpectedSite(info.siteurl) || !attempt.validateIdentity(info.username)) {
-            throw new CoreError('A identidade ou o ambiente Moodle diverge da sessão SUAP autenticada.');
-        }
-
-        const result = this.isValidMoodleVersion(info);
-        if (result !== CoreSitesProvider.VALID_VERSION) {
-            return this.treatInvalidAppVersion(result);
-        }
-
-        const siteId = this.createSiteID(info.siteurl, info.username);
-        const db = CoreAppDB.getDB();
-        const previousSiteRecord = (await db.getRecords<SiteDBEntry>(SITES_TABLE_NAME, { id: siteId }))[0];
-        if (previousSiteRecord?.token || previousSiteRecord?.privateToken) {
-            throw new CoreError('Conclua a migração de credenciais antes de testar a publicação P0.4.');
-        }
-
-        const site = CoreSitesFactory.makeSite(siteId, siteUrl, token, { info, privateToken });
-        site.setOAuthId(oauthId);
-        this.assertSessionAttemptCurrent(attempt);
-        if (!previousSiteRecord) {
-            await this.sitesDB.migrateSiteSchemas(site);
-        }
-
-        const config = await this.getSiteConfig(site);
-        if (this.getContentAllowedScriptUrlsFromConfig(config).length) {
-            throw new CoreError('A publicação experimental exige um ambiente Moodle confiável.');
-        }
-        if (config !== undefined) {
-            site.setConfig(config);
-        }
-        this.assertSessionAttemptCurrent(attempt);
-
-        const credentialKey = `ifrn-session-${attempt.attemptId}`;
-        const secureStorage = CoreNative.plugin('secureStorage');
-        if (!token || !secureStorage?.storeDurable) {
-            throw new CoreError('O armazenamento seguro não pode confirmar a preparação da sessão Moodle.');
-        }
-
-        const fence = ['active', attempt.attemptId, attempt.generation, attempt.owner, attempt.epoch];
-        const matches = 'id = ? AND attemptId = ? AND generation = ? AND owner = ? AND epoch = ?';
-        let activationStarted = false;
-        let activationAcknowledged = false;
-        try {
-            await db.executeBatch([[
-                `INSERT INTO ${IFRN_SESSION_CREDENTIALS_TABLE_NAME} (id, attemptId, generation, owner, epoch) VALUES (?, ?, ?, ?, ?)`,
-                [credentialKey, attempt.attemptId, attempt.generation, attempt.owner, attempt.epoch],
-            ]]);
-            this.assertSessionAttemptCurrent(attempt);
-            await secureStorage.storeDurable({ token, privateToken }, credentialKey);
-            this.assertSessionAttemptCurrent(attempt);
-            attempt.state = 'prepared';
-
-            // Stage the candidate without exposing it to routine sites_2 readers.
-            await db.executeBatch([[
-                `UPDATE ${IFRN_SESSION_ATTEMPTS_TABLE_NAME} SET state = ?, siteId = ?, credentialKey = ?
-                    WHERE ${matches} AND state = ? AND activated = 0`,
-                ['committed', siteId, credentialKey, ...fence, 'pending'],
-            ]]);
-            this.assertSessionAttemptCurrent(attempt);
-            const prepared = await this.readSessionAuthority();
-            this.assertSessionAttemptCurrent(attempt);
-            if (!this.sessionReceiptMatches(prepared, attempt) || prepared?.state !== 'committed'
-                    || prepared.activated !== 0 || prepared.credentialKey !== credentialKey || prepared.siteId !== siteId) {
-                throw new CoreError('A preparação da sessão Moodle foi substituída.');
-            }
-
-            const siteRecord: SiteDBEntry = {
-                id: siteId, siteUrl, token: '', privateToken: '', info: JSON.stringify(info),
-                config: config ? JSON.stringify(config) : null, loggedOut: 0, oauthId: oauthId ?? null, credentialKey,
-            };
-            activationStarted = true;
-            await CorePromiseUtils.timeoutPromise(db.executeBatch([
-                [
-                    `INSERT OR REPLACE INTO ${SITES_TABLE_NAME}
-                        (id, siteUrl, token, info, privateToken, config, loggedOut, oauthId, credentialKey)
-                        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (
-                            SELECT 1 FROM ${IFRN_SESSION_ATTEMPTS_TABLE_NAME}
-                            WHERE ${matches} AND state = 'committed' AND activated = 0 AND siteId = ? AND credentialKey = ?
-                        )`,
-                    [siteId, siteUrl, '', siteRecord.info ?? null, '', siteRecord.config ?? null, 0,
-                        siteRecord.oauthId ?? null, credentialKey, ...fence, siteId, credentialKey],
-                ],
-                [
-                    `UPDATE ${IFRN_SESSION_ATTEMPTS_TABLE_NAME} SET activated = 1
-                        WHERE ${matches} AND state = 'committed' AND activated = 0 AND siteId = ? AND credentialKey = ?
-                        AND EXISTS (SELECT 1 FROM ${SITES_TABLE_NAME} WHERE id = ? AND credentialKey = ?)`,
-                    [...fence, siteId, credentialKey, siteId, credentialKey],
-                ],
-            ]), 8000);
-            activationAcknowledged = true;
-
-            // A read on the writer connection is meaningful only after its transaction ACK.
-            const receipt = await this.readSessionAuthority();
-            if (!this.isSessionAttemptCurrent(attempt) || !this.sessionReceiptMatches(receipt, attempt)
-                    || receipt?.state !== 'committed' || receipt.activated !== 1
-                    || receipt.siteId !== siteId || receipt.credentialKey !== credentialKey) {
-                throw new CoreError('A sessão Moodle foi substituída antes da ativação.');
-            }
-
-            attempt.state = 'committed';
-            this.sitesTable.syncCacheRecord(siteRecord);
-            this.sites[siteId] = site;
-            this.currentSite = site;
-            void this.login(siteId, attempt);
-            CoreEvents.trigger(CoreEvents.SITE_ADDED, info, siteId);
-
-            return siteId;
-        } catch (error) {
-            if (attempt.state === 'committed') {
-                throw error;
-            }
-            if (activationStarted && !activationAcknowledged) {
-                // Do not read a possibly uncommitted receipt, delete its credential or retry the write.
-                this.sessionActivationUncertain = true;
-                attempt.state = 'unknown';
-                throw new CoreError('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
-            }
-            if (activationAcknowledged) {
-                try {
-                    await this.rollbackUnactivatedSessionAttempt(attempt, siteId, credentialKey, previousSiteRecord);
-                } catch {
-                    attempt.state = 'unknown';
-                    throw new CoreError('O descarte da sessão Moodle ainda precisa ser confirmado.');
-                }
-            }
-            await Promise.all([
-                CorePromiseUtils.ignoreErrors(secureStorage.deleteCollection(credentialKey)),
-                this.cancelSessionAttempt(attempt).catch(() => undefined),
-            ]);
-
-            throw error;
-        }
-    }
-
-    /** Revoke a durable candidate if it committed after its in-memory attempt lost ownership. */
-    protected async rollbackUnactivatedSessionAttempt(
-        attempt: CoreSitesSessionAttempt,
-        siteId: string,
-        credentialKey: string,
-        previousSiteRecord?: SiteDBEntry,
-    ): Promise<void> {
-        const db = CoreAppDB.getDB();
-        const statements: [string, SQLiteDBRecordValue[]][] = [[
-            `UPDATE ${IFRN_SESSION_ATTEMPTS_TABLE_NAME} SET state = ?, siteId = NULL, credentialKey = NULL, activated = 0
-                WHERE id = ? AND attemptId = ? AND generation = ? AND owner = ? AND epoch = ?
-                    AND state = ? AND siteId = ? AND credentialKey = ?`,
-            ['cancelled', 'active', attempt.attemptId, attempt.generation, attempt.owner, attempt.epoch,
-                'committed', siteId, credentialKey],
-        ]];
-
-        if (previousSiteRecord) {
-            statements.push([
-                `UPDATE ${SITES_TABLE_NAME} SET siteUrl = ?, token = ?, info = ?, privateToken = ?, config = ?,
-                    loggedOut = ?, oauthId = ?, credentialKey = ? WHERE id = ? AND credentialKey = ?`,
-                [previousSiteRecord.siteUrl, previousSiteRecord.token, previousSiteRecord.info ?? null,
-                    previousSiteRecord.privateToken, previousSiteRecord.config ?? null, previousSiteRecord.loggedOut,
-                    previousSiteRecord.oauthId ?? null, previousSiteRecord.credentialKey ?? null, siteId, credentialKey],
-            ]);
-        } else {
-            statements.push([
-                `DELETE FROM ${SITES_TABLE_NAME} WHERE id = ? AND credentialKey = ?`,
-                [siteId, credentialKey],
-            ]);
-        }
-
-        await db.executeBatch(statements);
-
-        const [receipt, records] = await Promise.all([
-            this.readSessionAuthority(),
-            db.getRecords<SiteDBEntry>(SITES_TABLE_NAME, { id: siteId }),
-        ]);
-        if (receipt?.attemptId === attempt.attemptId && receipt.generation === attempt.generation
-                && receipt.state === 'committed' && receipt.siteId === siteId && receipt.credentialKey === credentialKey
-                || records[0]?.credentialKey === credentialKey) {
-            throw new CoreError('Não foi possível confirmar o descarte da sessão Moodle obsoleta.');
         }
     }
 
@@ -1785,9 +1303,7 @@ export class CoreSitesProvider {
      * @returns Promise resolved with true if site is loaded, resolved with false if cannot login.
      */
     async loadSite(siteId: string, redirectData?: CoreRedirectPayload, isRecoveryCurrent?: () => boolean): Promise<boolean> {
-        if (this.sessionActivationUncertain) {
-            throw new CoreError('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
-        }
+        this.ifrnSession.assertNotQuarantined();
         this.logger.debug(`Load site ${siteId}`);
 
         const site = await this.getSite(siteId);
@@ -1926,12 +1442,7 @@ export class CoreSitesProvider {
         // Site deleted from sites list, now delete the folder.
         await site.deleteFolder();
 
-        await CorePromiseUtils.allPromisesIgnoringErrors([
-            CoreNative.plugin('secureStorage')?.deleteCollection(siteId) ?? Promise.resolve(),
-            storedSite?.credentialKey
-                ? CoreNative.plugin('secureStorage')?.deleteCollection(storedSite.credentialKey) ?? Promise.resolve()
-                : Promise.resolve(),
-        ]);
+        await this.ifrnSession.deleteSiteCredentials(siteId, storedSite?.credentialKey);
 
         CoreEvents.trigger(CoreEvents.SITE_DELETED, site, siteId);
     }
@@ -1971,7 +1482,7 @@ export class CoreSitesProvider {
         }
 
         // Retrieve and create the site.
-        let record: SiteDBEntry;
+        let record: IfrnSiteDBEntry;
         try {
             record = await this.sitesTable.getOneByPrimaryKey({ id: siteId });
         } catch (error) {
@@ -2259,49 +1770,7 @@ export class CoreSitesProvider {
      * @param siteId ID of the site the user is accessing.
      */
     async login(siteId: string, attempt?: CoreSitesSessionAttempt): Promise<void> {
-        if (this.sessionActivationUncertain) {
-            throw new CoreError('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
-        }
-        if (attempt) {
-            this.assertSessionAttemptCurrent(attempt);
-            if (attempt.state !== 'committed' || attempt.loginDispatched || this.getCurrentSiteId() !== siteId) {
-                return;
-            }
-            attempt.loginDispatched = true;
-            CoreEvents.trigger(CoreEvents.LOGIN, { siteId }, siteId);
-
-            return;
-        }
-
-        const previousAttempt = this.activeSessionAttempt;
-        const generation = ++this.sessionAttemptGeneration;
-        if (previousAttempt) {
-            await this.cancelSessionAttempt(previousAttempt);
-            if (this.activeSessionAttempt === previousAttempt) {
-                this.activeSessionAttempt = undefined;
-            }
-        }
-
-        if (this.sessionAttemptsReady) {
-            const authority = await this.readSessionAuthority();
-            if (generation !== this.sessionAttemptGeneration) {
-                return;
-            }
-            const restoreConfirmed = authority?.state === 'committed' && authority.activated === 1
-                && authority.siteId === siteId && authority.owner === this.getPersistedSessionOwner();
-            if (authority && !restoreConfirmed) {
-                await this.writeSessionAuthority({
-                    id: 'active', attemptId: '', generation, state: 'legacy', siteId, activated: 1,
-                });
-            }
-        }
-
-        if (generation === this.sessionAttemptGeneration) {
-            await CoreConfig.set(CORE_SITE_CURRENT_SITE_ID_CONFIG, siteId);
-        }
-        if (generation === this.sessionAttemptGeneration) {
-            CoreEvents.trigger(CoreEvents.LOGIN, { siteId }, siteId);
-        }
+        await this.ifrnSession.handleLogin(() => this.getCurrentSiteId(), siteId, attempt);
     }
 
     /**
@@ -2310,9 +1779,7 @@ export class CoreSitesProvider {
      * @param options Options.
      */
     async logout(options: CoreSitesLogoutOptions = {}): Promise<void> {
-        if (this.sessionActivationUncertain) {
-            throw new CoreError('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
-        }
+        this.ifrnSession.assertNotQuarantined();
         this.logoutPromise = this.logoutPromise ?? new CorePromisedValue<void>();
 
         await CoreNavigator.navigate('/logout', {
@@ -2334,11 +1801,9 @@ export class CoreSitesProvider {
      * @param options Logout options.
      */
     async internalLogout(options: InternalLogoutOptions = {}): Promise<void> {
-        if (this.sessionActivationUncertain) {
-            throw new CoreError('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
-        }
+        this.ifrnSession.assertNotQuarantined();
         if (!this.currentSite) {
-            if (this.sessionAttemptsReady) {
+            if (this.ifrnSession.canUseIfrnSessionProtocol()) {
                 await this.removeStoredCurrentSite();
             }
 
@@ -2403,7 +1868,7 @@ export class CoreSitesProvider {
      * Restores the session to the previous one so the user doesn't has to login everytime the app is started.
      */
     async restoreSession(): Promise<void> {
-        if (this.sessionActivationUncertain) {
+        if (this.ifrnSession.isIfrnSessionQuarantined()) {
             return;
         }
         await this.handleAutoLogout();
@@ -2415,15 +1880,12 @@ export class CoreSitesProvider {
         this.sessionRestored = true;
 
         try {
-            const generation = this.sessionAttemptGeneration;
-            const owner = this.getPersistedSessionOwner();
-            const epoch = sessionStorage.getItem('ifrn_moodle_session_epoch');
+            const isRecoveryCurrent = this.ifrnSession.createRestoreGuard();
             const siteId = await this.getStoredCurrentSiteId();
             this.logger.debug(`Restore session in site ${siteId}`);
 
             if (siteId) {
-                await this.loadSite(siteId, undefined, () => this.sessionAttemptGeneration === generation
-                    && this.getPersistedSessionOwner() === owner && sessionStorage.getItem('ifrn_moodle_session_epoch') === epoch);
+                await this.loadSite(siteId, undefined, isRecoveryCurrent);
             }
         } catch {
             // No current session.
@@ -2495,15 +1957,7 @@ export class CoreSitesProvider {
         const site = await this.getSite(siteId);
         const stored = await this.sitesTable.getOneByPrimaryKey({ id: siteId });
         if (stored.credentialKey) {
-            const storage = CoreNative.plugin('secureStorage');
-            if (!storage?.storeDurable) {
-                throw new CoreError('O armazenamento seguro não pode renovar a credencial P0.4.');
-            }
-            await storage.storeDurable({ token, privateToken }, stored.credentialKey);
-            const current = (await CoreAppDB.getDB().getRecords<SiteDBEntry>(SITES_TABLE_NAME, { id: siteId }))[0];
-            if (current?.credentialKey !== stored.credentialKey) {
-                throw new CoreError('A credencial Moodle foi substituída durante a atualização.');
-            }
+            await this.ifrnSession.renewDurableSiteToken(siteId, stored.credentialKey, token, privateToken);
         }
 
         site.token = token;
@@ -2511,7 +1965,7 @@ export class CoreSitesProvider {
         site.setLoggedOut(false); // Token updated means the user authenticated again, not logged out anymore.
 
         const promises: Promise<unknown>[] = [];
-        const newData: Partial<SiteDBEntry> = {
+        const newData: Partial<IfrnSiteDBEntry> = {
             token: '',
             privateToken: '',
             loggedOut: 0,
@@ -2583,12 +2037,7 @@ export class CoreSitesProvider {
                     loadedSite.privateToken = '';
                 }
 
-                await CorePromiseUtils.allPromisesIgnoringErrors([
-                    CoreNative.plugin('secureStorage')?.deleteCollection(site.id) ?? Promise.resolve(),
-                    site.credentialKey
-                        ? CoreNative.plugin('secureStorage')?.deleteCollection(site.credentialKey) ?? Promise.resolve()
-                        : Promise.resolve(),
-                ]);
+                await this.ifrnSession.deleteSiteCredentials(site.id, site.credentialKey);
             })),
             ...this.deleteTokensListeners.map(listener => Promise.resolve(listener())),
         ]);
@@ -2744,95 +2193,14 @@ export class CoreSitesProvider {
      * @returns Promise resolved with the site ID.
      */
     async getStoredCurrentSiteId(): Promise<string> {
-        if (this.sessionActivationUncertain || this.activeSessionAttempt?.state === 'unknown') {
-            return '';
-        }
-        await this.migrateCurrentSiteLegacyTable();
-        if (!this.sessionAttemptsReady || !(await this.readSessionAuthority())) {
-            return CoreConfig.get(CORE_SITE_CURRENT_SITE_ID_CONFIG);
-        }
-
-        const db = CoreAppDB.getDB();
-        // Demand a terminal batch ACK before looking at a possibly ambiguous receipt. Never reset a Cordova queue.
-        await CorePromiseUtils.timeoutPromise(db.executeBatch([[
-            `SELECT id FROM ${IFRN_SESSION_ATTEMPTS_TABLE_NAME} WHERE id = ?`, ['active'],
-        ]]), 8000);
-        const receipt = await this.readSessionAuthority();
-        if (!receipt || receipt.state === 'logged-out') {
-            return '';
-        }
-        if (receipt.state === 'legacy') {
-            return receipt.siteId ?? '';
-        }
-        const epoch = sessionStorage.getItem('ifrn_moodle_session_epoch');
-        if (!epoch || receipt.owner !== this.getPersistedSessionOwner() || receipt.epoch !== epoch) {
-            return '';
-        }
-
-        const activated = receipt.state === 'committed' && receipt.activated === 1;
-        const siteId = activated ? receipt.siteId : receipt.previousSiteId;
-        const credentialKey = activated ? receipt.credentialKey : receipt.previousCredentialKey;
-        if (!siteId || (activated && !credentialKey)) {
-            return '';
-        }
-
-        const record = (await db.getRecords<SiteDBEntry>(SITES_TABLE_NAME, { id: siteId }))[0];
-        if (!record || record.loggedOut || (record.credentialKey ?? null) !== (credentialKey ?? null)) {
-            return '';
-        }
-        if (credentialKey) {
-            const data = await CoreNative.plugin('secureStorage')?.get(['token', 'privateToken'], credentialKey);
-            if (!data?.token || typeof data.privateToken !== 'string') {
-                return '';
-            }
-        }
-
-        const current = await this.readSessionAuthority();
-
-        return current?.attemptId === receipt.attemptId && current.generation === receipt.generation
-            && current.state === receipt.state && current.activated === receipt.activated
-            && current.owner === this.getPersistedSessionOwner() && sessionStorage.getItem('ifrn_moodle_session_epoch') === epoch
-            ? siteId : '';
-    }
-
-    /** Read the current non-secret identity, preferring the active SUAP context. */
-    protected getPersistedSessionOwner(): string | undefined {
-        try {
-            const owner = sessionStorage.getItem('ifrn_painel_owner')
-                || sessionStorage.getItem('ifrn_username')
-                || localStorage.getItem('ifrn_painel_owner')
-                || localStorage.getItem('ifrn_username');
-
-            return owner?.trim().toLowerCase() || undefined;
-        } catch {
-            return undefined;
-        }
+        return this.ifrnSession.handleGetStoredCurrentSiteId(() => this.migrateCurrentSiteLegacyTable());
     }
 
     /**
-     * Remove the stored site and durably fence off pending attempts.
+     * Remove current site stored in DB.
      */
     async removeStoredCurrentSite(): Promise<void> {
-        if (this.sessionActivationUncertain) {
-            throw new CoreError('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
-        }
-        const generation = ++this.sessionAttemptGeneration;
-        const previousAttempt = this.activeSessionAttempt;
-        this.activeSessionAttempt = undefined;
-        if (previousAttempt && previousAttempt.state !== 'committed') {
-            previousAttempt.state = 'cancelled';
-        }
-
-        if (this.sessionAttemptsReady && (previousAttempt || await this.readSessionAuthority())) {
-            await this.writeSessionAuthority({ id: 'active', attemptId: '', generation, state: 'logged-out' });
-            const receipt = await this.readSessionAuthority();
-            if (receipt?.state !== 'logged-out' || receipt.generation !== generation) {
-                throw new CoreError('A sessão Moodle mudou antes de confirmar a saída.');
-            }
-        }
-        if (generation === this.sessionAttemptGeneration) {
-            await CoreConfig.delete(CORE_SITE_CURRENT_SITE_ID_CONFIG);
-        }
+        await this.ifrnSession.handleRemoveStoredCurrentSite();
     }
 
     /**
@@ -3115,7 +2483,7 @@ export class CoreSitesProvider {
      * @param site Site data.
      * @returns Site with tokens loaded.
      */
-    protected async loadSiteTokens(site: SiteDBEntry): Promise<SiteDBEntry> {
+    protected async loadSiteTokens(site: IfrnSiteDBEntry): Promise<IfrnSiteDBEntry> {
         if (site.token) {
             return site;
         }

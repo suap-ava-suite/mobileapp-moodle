@@ -39,19 +39,19 @@ test('retired session patch is rejected without overwriting local code', t => {
     assert.throws(() => assertStandardSessionCore(root, [{ ...targets[0], path: '../outside.ts' }]), /baseline de sessão/);
 });
 
-test('P0.4 session quarantine guard verifies applied core and matching node_modules plugin without overwriting', t => {
+test('P0.4 session quarantine guard verifies the 2 applied external core/plugin targets without overwriting', t => {
     const repoRoot = path.resolve(__dirname, '../../..');
-    assert.equal(assertP04SessionQuarantineCore(repoRoot), 6);
+    assert.equal(assertP04SessionQuarantineCore(repoRoot), 2);
 
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ifrn-p04-guard-test-'));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     const crypto = require('node:crypto');
     const sha = value => crypto.createHash('sha256').update(value.replace(/\r\n/g, '\n')).digest('hex');
-    const baseText = 'export class SecureStorage { old = 1; }\n';
-    const postText = 'export class SecureStorage { new = 2; }\n';
-    const patchText = 'diff --git a/cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts b/cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts\n';
+    const baseText = 'export class CoreSitesProvider { old = 1; }\n';
+    const postText = 'export class CoreSitesProvider { new = 2; }\n';
+    const patchText = 'diff --git a/src/core/services/sites.ts b/src/core/services/sites.ts\n';
 
-    const targetRel = 'cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts';
+    const targetRel = 'src/core/services/sites.ts';
     const patchRel = 'src/MoodleIFRN/patches/test-p04.patch';
     const manifestRel = 'src/MoodleIFRN/patches/test-p04.manifest.json';
 
@@ -74,15 +74,5 @@ test('P0.4 session quarantine guard verifies applied core and matching node_modu
 
     // Applied target passes.
     fs.writeFileSync(path.join(root, targetRel), postText);
-    assert.equal(assertP04SessionQuarantineCore(root, manifestRel), 1);
-
-    // Stale node_modules plugin fails closed.
-    const nmPlugin = path.join(root, 'node_modules', targetRel);
-    fs.mkdirSync(path.dirname(nmPlugin), { recursive: true });
-    fs.writeFileSync(nmPlugin, baseText);
-    assert.throws(() => assertP04SessionQuarantineCore(root, manifestRel), /diverge da versão P0\.4/);
-
-    // Matching node_modules plugin passes.
-    fs.writeFileSync(nmPlugin, postText);
     assert.equal(assertP04SessionQuarantineCore(root, manifestRel), 1);
 });

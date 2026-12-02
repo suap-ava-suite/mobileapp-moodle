@@ -26,6 +26,7 @@ const REQUIRED_FILES = [
     'src/core/features/course/components/course-index/course-index.html',
     'src/core/components/loading/core-loading.html',
     'src/core/components/tabs-outlet/tabs-outlet.ts',
+    'src/core/services/urlschemes.ts',
     'src/MoodleIFRN/patch-moodle-ifrn.js',
     'src/MoodleIFRN/moodle-course/patch-course-menu.cjs',
     'src/MoodleIFRN/moodle-course/patch-loading-animation.cjs',
@@ -78,8 +79,9 @@ function runPatchScript(cwd, extraArgs = []) {
     });
 }
 
-test('patch-moodle-ifrn.js aplica os 6 arquivos P0.4 em cópia limpa compatível e é idempotente', t => {
+test('patch-moodle-ifrn.js aplica os 2 arquivos externos P0.4 em cópia limpa compatível e é idempotente', t => {
     const data = loadManifestAndBases();
+    assert.equal(data.manifest.targets.length, 2, 'O patch externo P0.4 deve limitar-se a SecureStorage.java e sites.ts');
     const tempRoot = createDisposableCopy(t, data);
     const manifestPath = path.join(tempRoot, MANIFEST_REL);
 

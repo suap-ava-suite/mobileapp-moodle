@@ -6,7 +6,6 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
-const { execFileSync } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 const ts = require('typescript');
 const { inspectVersionedPatch } = require('../scripts/apply-versioned-core-patch.cjs');
@@ -16,11 +15,7 @@ const manifestName = 'src/MoodleIFRN/patches/p0.4-session-quarantine.manifest.js
 const manifestPath = path.join(project, manifestName);
 const checked = inspectVersionedPatch(manifestPath, project);
 assert.equal(checked.state, 'already-applied', 'O patch versionado P0.4 deve estar aplicado no repositório');
-
-const schemaRelative = 'src/core/services/database/sites.ts';
-const oldSchemaSource = execFileSync('git', ['show', checked.manifest.baseCommit + ':' + schemaRelative], {
-    cwd: project, encoding: 'utf8',
-});
+assert.equal(checked.manifest.targets.length, 2, 'O patch externo P0.4 deve conter exatamente 2 arquivos');
 
 function compiled(source) {
     return ts.transpileModule(source, {
@@ -28,9 +23,13 @@ function compiled(source) {
     }).outputText;
 }
 
-function loadSchema(source) {
+function loadModule(filename, mocks = {}, globals = {}) {
     const exports = {};
-    vm.runInNewContext(compiled(source), { exports });
+    vm.runInNewContext(compiled(fs.readFileSync(filename, 'utf8')), {
+        exports,
+        require: id => mocks[id] ?? {},
+        ...globals,
+    });
     return exports;
 }
 
@@ -46,19 +45,27 @@ function methodSource(filename, className, names) {
     }).join('\n');
 }
 
-const baseline = loadSchema(oldSchemaSource);
-const updated = loadSchema(fs.readFileSync(path.join(project, schemaRelative), 'utf8'));
+const baseline = loadModule(path.join(project, 'src/core/services/database/sites.ts'));
+const updated = loadModule(path.join(project, 'src/MoodleIFRN/services_mobile/ifrn-session-schema.ts'), {
+    '@classes/database/database-table-proxy': { CoreDatabaseCachingStrategy: {}, CoreDatabaseTableProxy: class {} },
+    '@classes/database/debug-database-table': { CoreDebugDatabaseTable: class {} },
+    '@classes/database/eager-database-table': { CoreEagerDatabaseTable: class {} },
+    '@classes/database/lazy-database-table': { CoreLazyDatabaseTable: class {} },
+    '@services/database/sites': baseline,
+});
 assert.equal(baseline.APP_SCHEMA.version, 2);
-assert.equal(updated.APP_SCHEMA.version, 5);
+assert.equal(updated.IFRN_SITES_APP_SCHEMA.version, 5);
 
-// The precursor used by the v1 harness already had credentialKey and the attempt receipt.
-const v1Shape = { ...updated.APP_SCHEMA, version: 4, tables: Array.from(updated.APP_SCHEMA.tables)
-    .filter(table => table.name !== updated.IFRN_SESSION_CREDENTIALS_TABLE_NAME) };
+const v1Shape = {
+    ...updated.IFRN_SITES_APP_SCHEMA,
+    version: 4,
+    tables: Array.from(updated.IFRN_SITES_APP_SCHEMA.tables)
+        .filter(table => table.name !== updated.IFRN_SESSION_CREDENTIALS_TABLE_NAME),
+};
 const appDBMethods = methodSource(path.join(project, 'src/core/services/app-db.ts'), 'CoreAppDBService', [
     'createTablesFromSchema', 'getInstalledSchemaVersion',
 ]);
-const siteMethods = methodSource(path.join(project, 'src/core/services/sites.ts'), 'CoreSitesProvider', [
-    'reconcileSessionCredentials', 'getStoredCurrentSiteId', 'getPersistedSessionOwner', 'readSessionAuthority',
+const siteTokenMethods = methodSource(path.join(project, 'src/core/services/sites.ts'), 'CoreSitesProvider', [
     'migrateCurrentSiteLegacyTable', 'loadSiteTokens', 'getTokensFromSecureStorage',
 ]);
 
@@ -122,23 +129,50 @@ function openFixture(t) {
         },
     };
     function createProviders() {
-        const context = {
-            ...updated,
-            CoreAppDB: { getDB: () => port },
-            CoreNative: { plugin: () => ({
-                get: async (_keys, id) => storage.get(id) ?? {},
-                deleteCollection: async id => { deletions.push(id); storage.delete(id); },
-            }) },
-            CorePromiseUtils: { timeoutPromise: value => value },
-            CORE_SITE_CURRENT_SITE_ID_CONFIG: 'current_site_id',
-            CoreConfig: { has: async name => configValue(name) !== undefined, get: async name => configValue(name) ?? '' },
-            CoreError: Error,
+        const securePlugin = {
+            get: async (_keys, id) => storage.get(id) ?? {},
+            deleteCollection: async id => { deletions.push(id); storage.delete(id); },
+        };
+        const coreConfig = {
+            has: async name => configValue(name) !== undefined,
+            get: async name => configValue(name) ?? '',
+        };
+        const globals = {
             localStorage: { getItem: k => localStorage.get(k) ?? null },
             sessionStorage: { getItem: k => sessionStorage.get(k) ?? null },
         };
+        const isolationMod = loadModule(path.join(project, 'src/MoodleIFRN/services_mobile/ifrn-session-isolation.ts'), {
+            '@classes/errors/error': { CoreError: Error },
+            '@features/native/services/native': { CoreNative: { plugin: () => securePlugin } },
+            '@services/app-db': { CoreAppDB: { getDB: () => port } },
+            '@services/config': { CoreConfig: coreConfig },
+            '@services/database/sites': baseline,
+            '@services/platform': { CorePlatform: {} },
+            '@services/sites-factory': { CoreSitesFactory: {} },
+            '@static/promise-utils': { CorePromiseUtils: { timeoutPromise: value => value } },
+            '@static/events': { CoreEvents: {} },
+            '@static/url': { CoreUrl: {} },
+            './ifrn-session-schema': updated,
+            './ifrn-session-storage': {
+                retireIfrnSessionCollection: async id => { deletions.push(id); storage.delete(id); },
+            },
+        }, globals);
+
+        const controller = new isolationMod.IfrnSessionIsolationController();
+        controller.sessionAttemptsReady = true;
+
+        const context = {
+            ...baseline,
+            CoreAppDB: { getDB: () => port },
+            CoreNative: { plugin: () => securePlugin },
+            CORE_SITE_CURRENT_SITE_ID_CONFIG: 'current_site_id',
+            CoreConfig: coreConfig,
+            CoreError: Error,
+            ...globals,
+        };
         const providers = compiled([
             'globalThis.coreApp = class { ' + appDBMethods + ' };',
-            'globalThis.sites = class { ' + siteMethods + ' };',
+            'globalThis.sites = class { ' + siteTokenMethods + ' };',
         ].join('\n'));
         vm.runInNewContext(providers, context);
         const migration = new context.coreApp();
@@ -156,8 +190,7 @@ function openFixture(t) {
             },
         };
         const sites = new context.sites();
-        sites.sessionAttemptsReady = true;
-        return { migration, sites };
+        return { migration, sites, controller };
     }
     let providers = createProviders();
     return {
@@ -186,9 +219,9 @@ function openFixture(t) {
         getRow(table, id) { return db.prepare('SELECT * FROM ' + table + ' WHERE id = ?').get(id); },
         version() { return db.prepare('SELECT version FROM schema_versions WHERE name = ?').get('CoreSitesProvider').version; },
         integrity() { return db.prepare('PRAGMA quick_check').get().quick_check; },
-        migrate() { return providers.migration.createTablesFromSchema(updated.APP_SCHEMA); },
-        reconcile() { return providers.sites.reconcileSessionCredentials(); },
-        restoredId() { return providers.sites.getStoredCurrentSiteId(); },
+        migrate() { return providers.migration.createTablesFromSchema(updated.IFRN_SITES_APP_SCHEMA); },
+        reconcile() { return providers.controller.reconcileSessionCredentials(); },
+        restoredId() { return providers.controller.handleGetStoredCurrentSiteId(() => providers.sites.migrateCurrentSiteLegacyTable()); },
         loadSite(id) { return providers.sites.loadSiteTokens(this.getRow('sites_2', id)); },
         reopen() { db.close(); db = new DatabaseSync(file); providers = createProviders(); },
     };
@@ -305,7 +338,7 @@ test('P0.4 v3 migration can replay all DDL when the schema version stamp was int
 
 test('P0.4 v3 startup retires an abandoned inventoried version and preserves the previous saved account', async t => {
     const f = openFixture(t);
-    f.seed(updated.APP_SCHEMA);
+    f.seed(updated.IFRN_SITES_APP_SCHEMA);
     f.putSite('site-a', academic, key(firstId));
     f.putReceipt({ state: 'committed', activated: 0, current: { id: nextId, site: 'site-a' },
         previous: { id: firstId, site: 'site-a' } });
