@@ -49,51 +49,34 @@
         </div>
     </ion-toolbar>
 
-    <!-- Fallback do menu da disciplina quando a aba Conteúdos ainda não montou o drawer completo -->
+    <!-- Fallback do menu "Outros" (camada ellipses) quando outra aba do curso está ativa -->
     <ion-modal [isOpen]="fallbackMenuOpen" (didDismiss)="closeFallbackMenu()"
         [enterAnimation]="menuEnterAnimation" [leaveAnimation]="menuLeaveAnimation"
-        aria-label="Menu do curso"
-        class="ifrn-ava-side-modal ifrn-ava-side-modal--left">
+        aria-label="Outros"
+        class="ifrn-ava-side-modal ifrn-ava-side-modal--left ifrn-ava-side-modal--a11y-drawer">
         <ng-template>
-            <div class="ifrn-course-drawer">
-                <header class="ifrn-course-drawer__header">
-                    <h1 class="ifrn-course-drawer__title">{{ environmentLabel }}</h1>
-                    <button type="button" class="ifrn-course-drawer__close" (click)="closeFallbackMenu()"
+            <div class="ifrn-course-a11y-drawer">
+                <div class="ifrn-course-a11y-drawer__top">
+                    <button type="button" class="ifrn-course-a11y-drawer__close" (click)="closeFallbackMenu()"
                         aria-label="Fechar menu">
-                        <ion-icon name="fas-xmark" aria-hidden="true" />
+                        <ion-icon name="close-outline" aria-hidden="true" />
                     </button>
-                </header>
-                <div class="ifrn-course-drawer__body">
-                    <nav class="ifrn-course-drawer__nav" aria-label="Atalhos da disciplina">
-                        <button type="button" class="ifrn-course-drawer__btn" [disabled]="!calendarEnabled || busy"
+                    <div class="ifrn-course-a11y-drawer__heading">
+                        <ion-icon name="fas-ellipsis-vertical" aria-hidden="true" />
+                        <span>Outros</span>
+                    </div>
+                </div>
+                <div class="ifrn-course-a11y-drawer__body">
+                    <nav class="ifrn-course-a11y-drawer__list" aria-label="Outros">
+                        <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="!calendarEnabled || busy"
                             (click)="openCourseCalendar()">
                             <ion-icon name="fas-calendar-days" aria-hidden="true" />
-                            <span><strong>Calendário</strong><small>Eventos, atividades e prazos</small></span>
+                            <span>Calendário</span>
                         </button>
-                        <button type="button" class="ifrn-course-drawer__btn" [disabled]="!notificationsEnabled || busy"
-                            (click)="openNotifications()">
-                            <ion-icon name="fas-bell" aria-hidden="true" />
-                            <span><strong>Notificações</strong><small>Avisos deste ambiente</small></span>
-                        </button>
-                        <button type="button" class="ifrn-course-drawer__btn" [disabled]="!messagesAvailable || busy"
-                            (click)="openMessages()">
-                            <ion-icon name="fas-comments" aria-hidden="true" />
-                            <span><strong>Mensagens</strong><small>Conversas e contatos</small></span>
-                        </button>
-                        <button type="button" class="ifrn-course-drawer__btn" [disabled]="busy"
+                        <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="busy"
                             (click)="triggerCourseSummary()">
-                            <ion-icon name="fas-circle-info" aria-hidden="true" />
-                            <span><strong>Detalhes da disciplina</strong><small>Resumo e informações da disciplina</small></span>
-                        </button>
-                        <button type="button" class="ifrn-course-drawer__btn" [disabled]="busy"
-                            (click)="openAccessibility()">
-                            <ion-icon name="fas-universal-access" aria-hidden="true" />
-                            <span><strong>Acessibilidade</strong><small>Contraste e zoom</small></span>
-                        </button>
-                        <button type="button" class="ifrn-course-drawer__btn" [disabled]="busy"
-                            (click)="openHelp()">
-                            <ion-icon name="fas-question" aria-hidden="true" />
-                            <span><strong>Ajuda</strong><small>Central de Ajuda, Ouvidoria e Contatos</small></span>
+                            <ion-icon name="fas-info" aria-hidden="true" />
+                            <span>Detalhes da disciplina</span>
                         </button>
                     </nav>
                 </div>

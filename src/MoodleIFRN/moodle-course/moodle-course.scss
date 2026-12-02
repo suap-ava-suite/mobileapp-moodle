@@ -1245,8 +1245,10 @@ body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--a11y {
     .ifrn-ava-sidebar__env, .ifrn-ava-check__label, .ifrn-ava-cycle__btn {
         background: #111; color: #fff; border-color: #777;
     }
-    .ifrn-ava-sidebar__title, .ifrn-ava-nav-btn, .ifrn-ava-nav-btn ion-icon,
+    .ifrn-ava-sidebar__title, .ifrn-ava-sidebar__title ion-icon, .ifrn-ava-sidebar__close,
+    .ifrn-ava-nav-btn, .ifrn-ava-nav-btn ion-icon,
     .ifrn-ava-a11y__title, .ifrn-ava-a11y__title ion-icon { color: #ff0; }
+    .ifrn-ava-sidebar__divider { background: #777; }
     .ifrn-ava-nav-btn small { color: #ddd; }
     .ifrn-ava-nav-btn:hover { background: #222; }
 }

@@ -59,64 +59,94 @@
     }
 }
 
-/* Menu de curso — superfície branca do IFRN26 */
+/* Menu "Outros" (camada ellipses do Figma DSGOV) — gaveta parcial pela esquerda */
 .ifrn-ava-sidebar {
+    /* O ion-modal é anexado ao body e não herda variáveis declaradas em :host. */
+    --ifrn-primary: #1351b4;
+    --ifrn-primary-dark: #0c326f;
+    --ifrn-primary-light: #eaeff8;
+    --ifrn-primary-soft: #f0f5ff;
+    --ifrn-web-menu: #1351b4;
+    --ifrn-web-menu-dark: #0c326f;
+    --ifrn-web-menu-soft: #eaeff8;
     display: flex;
     flex-direction: column;
     height: 100%;
     background: #ffffff;
-    color: var(--ifrn-primary-dark, #0c326f);
+    color: #222222;
+    font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
+    padding-top: max(12px, var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px));
+    padding-bottom: max(16px, var(--ion-safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px));
 }
 
-.ifrn-ava-sidebar__header {
+.ifrn-ava-sidebar__top {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 30px;
+    padding: 12px 20px 20px 24px;
     flex-shrink: 0;
-    margin: 0 1rem 0.75rem;
-    padding-top: calc(1rem + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
 }
 
-.ifrn-ava-sidebar__title {
-    margin: 0;
-    font-size: 1.15rem;
-    font-weight: 700;
-    line-height: 1.2;
-    color: var(--ifrn-primary-dark);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.ifrn-ava-menu-trigger {
-    background: var(--ifrn-primary-dark, #0c326f);
-
-    &:focus-visible {
-        outline-color: var(--ifrn-primary-light, #eaeff8);
-    }
-}
-
-.ifrn-ava-sidebar__toggle {
-    width: 44px;
-    height: 44px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: var(--ifrn-primary-dark, #0c326f);
-    color: #fff;
+.ifrn-ava-sidebar__close {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-inline-start: -8px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #333333;
     cursor: pointer;
-    flex-shrink: 0;
 
-    .ifrn-ava-menu-trigger__icon {
-        width: 16px;
-        height: 11px;
-        display: block;
+    ion-icon {
+        font-size: 30px;
+        width: 30px;
+        height: 30px;
+        color: inherit;
     }
+
+    &:hover,
+    &:focus-visible {
+        background: var(--ifrn-primary-soft);
+    }
+}
+
+.ifrn-ava-sidebar__title {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 0;
+    color: #000000;
+    font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
+    font-size: 1.25rem;
+    font-weight: 400;
+    line-height: 1.25;
+
+    ion-icon {
+        flex: 0 0 22px;
+        width: 22px;
+        height: 22px;
+        font-size: 20px;
+        color: #333333;
+    }
+
+    span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.ifrn-ava-sidebar__divider {
+    height: 1px;
+    margin: 0 10px;
+    background: #d4d4d4;
+    flex-shrink: 0;
 }
 
 .ifrn-ava-sidebar__body {
@@ -124,79 +154,55 @@
     min-height: 0;
     overflow: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 0 0.5rem max(1.25rem, env(safe-area-inset-bottom));
-}
-
-.ifrn-ava-sidebar__env {
-    margin: 0 0.5rem 1rem;
-    padding: 0.55rem 0.85rem;
-    border: 1px solid #e6e6e6;
-    border-radius: 20px;
-    background: #fff;
-    color: var(--ifrn-primary-dark, #0c326f);
-    font-size: 0.75rem;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
+    padding: 18px 16px 20px 16px;
 }
 
 .ifrn-ava-sidebar__nav {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
-}
-
-.ifrn-ava-sidebar__divider {
-    height: 1px;
-    margin: 0.75rem 0.5rem;
-    background: #e6e6e6;
+    gap: 10px;
 }
 
 .ifrn-ava-nav-btn {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 16px;
     width: 100%;
     margin: 0;
-    min-height: 44px;
-    padding: 0.65rem 1rem;
+    min-height: 46px;
+    padding: 10px 8px;
     border: 0;
-    border-radius: 4px;
+    border-radius: 8px;
     background: transparent;
-    color: var(--ifrn-primary);
+    color: var(--ifrn-primary, #1351b4);
     text-align: left;
-    font: inherit;
+    font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.35;
     cursor: pointer;
-    transition: background 0.15s ease-in;
+    transition: background-color 150ms ease, color 150ms ease;
 
     ion-icon {
-        flex-shrink: 0;
-        margin-top: 2px;
-        font-size: 1.1rem;
-        color: var(--ifrn-primary);
+        flex: 0 0 22px;
+        width: 22px;
+        height: 22px;
+        font-size: 18px;
+        color: var(--ifrn-primary, #1351b4);
     }
 
     span {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
         min-width: 0;
-    }
-
-    strong {
-        font-size: 0.95rem;
-        font-weight: 600;
-        line-height: 1.25;
-    }
-
-    small {
-        font-size: 0.75rem;
-        line-height: 1.35;
-        color: var(--ifrn-muted);
+        color: inherit;
     }
 
     &:hover:not(:disabled),
     &:focus-visible:not(:disabled) {
-        background: var(--ifrn-primary-light);
+        background: var(--ifrn-primary-soft, #f0f5ff);
+    }
+
+    &:active:not(:disabled) {
+        background: var(--ifrn-primary-light, #eaeff8);
     }
 
     &:disabled {
@@ -391,79 +397,6 @@
     --ifrn-web-menu: #1351b4;
     --ifrn-web-menu-dark: #0c326f;
     --ifrn-web-menu-soft: #eaeff8;
-}
-
-.ifrn-ava-sidebar {
-    /* O ion-modal é anexado ao body e não herda variáveis declaradas em :host. */
-    --ifrn-web-menu: #1351b4;
-    --ifrn-web-menu-dark: #0c326f;
-    --ifrn-web-menu-soft: #eaeff8;
-    background: #fff;
-    color: #0c326f;
-}
-
-.ifrn-ava-sidebar__header {
-    margin: 0 12px 8px;
-    padding-top: calc(10px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
-}
-
-.ifrn-ava-sidebar__title {
-    color: #0c326f;
-    font-size: 1.05rem;
-    letter-spacing: 0.01em;
-}
-
-.ifrn-ava-sidebar__toggle {
-    background: var(--ifrn-primary-dark, #0c326f);
-    border-radius: 10px;
-}
-
-.ifrn-ava-sidebar__body {
-    padding: 4px 10px max(12px, env(safe-area-inset-bottom));
-}
-
-.ifrn-ava-sidebar__nav {
-    gap: 4px;
-}
-
-.ifrn-ava-nav-btn {
-    min-height: 52px;
-    padding: 9px 12px;
-    border-radius: 12px;
-    color: #0c326f;
-    transition: background-color 150ms ease, color 150ms ease;
-
-    ion-icon {
-        color: #1351b4;
-        font-size: 1.1rem;
-    }
-
-    small {
-        color: #666;
-    }
-
-    &:hover:not(:disabled),
-    &:focus-visible:not(:disabled) {
-        background: #eaeff8;
-    }
-
-    &:active:not(:disabled) {
-        background: #c5d6f5;
-    }
-
-    &:disabled {
-        color: #888;
-
-        small,
-        ion-icon {
-            color: inherit;
-        }
-    }
-}
-
-.ifrn-ava-sidebar__divider {
-    margin: 8px 4px;
-    background: #e6e6e6;
 }
 
 /* Paleta azul DSGOV no painel de acessibilidade, mantendo alvo de toque confortável no celular. */

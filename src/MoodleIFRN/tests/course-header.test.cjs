@@ -52,7 +52,7 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.match(painelHtml, /\[class\.sidebar-modal--a11y-drawer\]="section\(\) === 'accessibility' \|\| section\(\) === 'help'"/);
     assert.match(painelHtml, /\[class\.sidebar-modal--profile-drawer\]="section\(\) === 'profile'"/);
     assert.doesNotMatch(painelCss, /\.a11y-drawer__section-title\s*\{[^}]*border-top:/);
-    // Perfil dentro do curso segue perfil2 (sem Painel AVA/Detalhes/Calendário) e Detalhes/Ajuda ficam no menu ⋮
+    // Perfil dentro do curso segue perfil2 (sem Painel AVA/Detalhes/Calendário)
     const profileStart = html.indexOf('ifrn-course-profile-drawer');
     const profileSection = html.slice(profileStart);
     assert.ok(profileSection.includes('Perfil no SUAP'), 'Perfil no SUAP no perfil do curso');
@@ -60,9 +60,18 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.ok(!profileSection.includes('Calendário'), 'Calendário removido do perfil dentro do curso');
     assert.ok(!profileSection.includes('Painel AVA'), 'botão Painel AVA removido do perfil do curso');
     assert.ok(!profileSection.includes('Detalhes'), 'Detalhes da disciplina removido do perfil do curso');
+
+    // Menu ⋮ ("Outros" — camada ellipses do Figma): gaveta parcial esquerda com exatamente 4 itens
     const courseMenuHtml = fs.readFileSync(path.join(courseDir, 'course-menu.html'), 'utf8');
-    assert.ok(courseMenuHtml.includes('Detalhes da disciplina'), 'Detalhes da disciplina realocado no menu ⋮');
-    assert.ok(courseMenuHtml.includes('Ajuda'), 'Ajuda adicionada no menu ⋮');
+    const courseMenuCss = require('sass').compile(path.join(courseDir, 'course-menu.scss')).css;
+    assert.ok(courseMenuHtml.includes('ifrn-ava-side-modal--a11y-drawer'), 'menu ⋮ usa largura parcial responsiva');
+    assert.ok(courseMenuHtml.includes('name="fas-ellipsis-vertical"'), 'ícone ⋮ no cabeçalho do menu Outros');
+    assert.ok(courseMenuHtml.includes('<span>Outros</span>'), 'título Outros presente');
+    assert.match(courseMenuHtml, /name="fas-list-ol"[\s\S]*?Índice da disciplina[\s\S]*?name="fas-box-archive"[\s\S]*?Gaveta de blocos[\s\S]*?name="fas-calendar-days"[\s\S]*?Calendário[\s\S]*?name="fas-info"[\s\S]*?Detalhes da disciplina/);
+    for (const removed of ['Notificações', 'Mensagens', 'Acessibilidade', 'Ajuda']) {
+        assert.ok(!courseMenuHtml.includes(removed), `${removed} removido do menu ⋮ (camada ellipses)`);
+    }
+    assert.match(courseMenuCss, /\.ifrn-ava-sidebar[\s\S]*?--ifrn-primary:\s*#1351b4/);
     assert.match(headerCss, /\.ifrn-course-profile-drawer[\s\S]*?--ifrn-header-primary:\s*#1351b4/);
 });
 
