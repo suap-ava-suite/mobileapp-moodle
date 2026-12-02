@@ -4,7 +4,7 @@
 <ul>
 <li>moodle-course/patch-course-menu.cjs;</li>
 <li>moodle-course/patch-loading-animation.cjs;</li>
-<li>scripts/apply-versioned-core-patch.cjs, usando patches/tabs-outlet-activated-guard.manifest.json e patches/tabs-outlet-activated-guard.patch (aplicado automaticamente na release/2.0.1). O patch experimental P0.4 permanece arquivado e desativado na release/2.0.1.</li>
+<li>scripts/apply-versioned-core-patch.cjs, usando <code>patches/tabs-outlet-activated-guard.*</code> (guarda de ativação do outlet) e <code>patches/p0.4-session-quarantine.*</code> (isolamento de sessão P0.4, quarentena visível e correção SQLite <code>PRAGMA</code>). O manifesto histórico anterior (<code>p0.4-session-isolation</code>) permanece preservado como referência.</li>
 </ul>
 </section>
 <section class="doc-section searchable" id="o-que-pode-ser-alterado"><p class="eyebrow">DOCUMENTAÇÃO TÉCNICA</p><h2>O que pode ser alterado</h2>
@@ -18,12 +18,12 @@
 <li>src/core/features/course/pages/contents/contents.ts e contents.html;</li>
 <li>src/core/components/loading/core-loading.html;</li>
 <li>src/core/components/tabs-outlet/tabs-outlet.ts (guarda de ativação do outlet para evitar Outlet is not activated e callbacks atrasados em lastActiveComponent);</li>
-<li>src/core/services/urlschemes.ts;</li>
+<li>src/core/services/urlschemes.ts, src/core/services/sites.ts, src/core/services/database/sites.ts, src/core/features/emulator/classes/SecureStorage.ts, cordova-plugin-moodleapp/src/android/SecureStorage.java e cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts (isolamento de sessão P0.4, quarentena visível e leitura durável de PRAGMA sem LIMIT);</li>
 <li>angular.json, gulpfile.js, package.json e src/index.html.</li>
 </ul>
 <p>O script registra assets do painel e folhas de estilo IFRN, a tarefa Gulp mobilemoodle-ts e os comandos npm patch:ifrn/build:mobilemoodle. Os scripts auxiliares integram o menu e o botão Voltar do curso e ajustam a animação do componente de loading.</p>
 <p>O patch versionado <code>tabs-outlet-activated-guard</code> usa <code>scripts/apply-versioned-core-patch.cjs</code> (<code>schema: ifrn-core-patch/v1</code>) sobre <code>src/core/components/tabs-outlet/tabs-outlet.ts</code>: protege o subscriber de <code>activateEvents</code> contra acesso a <code>outlet.component</code> quando <code>!outlet.isActivated</code> ou <code>this.isDestroyed</code> e descarta eventos atrasados cujo componente não corresponde ao componente ativo atual. O manifesto valida <code>patchSha256</code>, <code>baseSha256</code> e <code>postSha256</code>; é idempotente na segunda execução e interrompe sem gravar se uma futura versão do Moodle alterar <code>tabs-outlet.ts</code>. Para reaplicar após atualizar o Moodle Mobile, execute <code>node src/MoodleIFRN/patch-moodle-ifrn.js</code> (ou <code>npm run patch:ifrn</code>).</p>
-<p>Além dessas edições, o manifesto histórico P0.4 permanece preservado em <code>patches/</code> (desativado no fluxo oficial da <code>release/2.0.1</code>). Não edite hashes de manifestos manualmente para forçar a aplicação.</p>
+<p>O patch versionado <code>p0.4-session-quarantine</code> (<code>schema: ifrn-core-patch/v1</code>) aplica os 6 arquivos de núcleo/plugin do isolamento de sessão P0.4 com quarentena visível e correção V5.6 de <code>PRAGMA synchronous</code>/<code>journal_mode</code> via <code>getRecordsSql</code>. O build nativo (<code>src/MoodleIFRN/build-native.mjs</code>) valida esse estado via <code>assertP04SessionQuarantineCore</code>. O manifesto histórico anterior (<code>p0.4-session-isolation</code>) permanece preservado em <code>patches/</code>. Não edite hashes de manifestos manualmente para forçar a aplicação.</p>
 </section>
 <section class="doc-section searchable" id="fluxo-recomendado-apos-atualizar-moodle-mobile"><p class="eyebrow">DOCUMENTAÇÃO TÉCNICA</p><h2>Fluxo recomendado após atualizar Moodle Mobile</h2>
 <ol>
@@ -48,7 +48,7 @@ git diff --check</code></pre><button class="copy-button" type="button">Copiar c�
 <p>Esse comando compila o painel local TypeScript/SCSS e sincroniza assets. Ele não compila uma APK/AAB nem um binário iOS.</p>
 </section>
 <section class="doc-section searchable" id="modos-restritos"><p class="eyebrow">DOCUMENTAÇÃO TÉCNICA</p><h2>Modos restritos</h2>
-<p>O script também reconhece --course-menus-only, --mobile-auth-callback-only e --tabs-outlet-only. Esses modos mexem em trechos do núcleo e devem ser utilizados apenas em uma atualização em que o mantenedor confirmou que esse patch isolado é desejado.</p>
+<p>O script também reconhece <code>--course-menus-only</code>, <code>--mobile-auth-callback-only</code>, <code>--tabs-outlet-only</code> e <code>--p04-session-only</code>. Esses modos mexem em trechos do núcleo e devem ser utilizados apenas em uma atualização em que o mantenedor confirmou que esse patch isolado é desejado.</p>
 </section>
 <section class="doc-section searchable" id="reversao-e-manutencao"><p class="eyebrow">DOCUMENTAÇÃO TÉCNICA</p><h2>Reversão e manutenção</h2>
 <p>Não reverta arquivos inteiros cegamente: cada destino pode ter mudanças legítimas posteriores. Para desfazer uma integração, reverta seletivamente o commit que a introduziu, após revisar o diff e os testes. Nunca use git reset --hard ou git clean como estratégia de atualização.</p>

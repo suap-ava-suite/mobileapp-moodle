@@ -37,6 +37,13 @@
 
         <main class="moodle-open-course__content" aria-labelledby="moodle-open-course-title">
             <section class="moodle-open-course__card">
+                @if (phase === 'quarantine') {
+                    <div role="alert" aria-atomic="true">
+                        <h2>Não foi possível concluir a confirmação da sua sessão.</h2>
+                        <p>Por segurança, a abertura da disciplina foi interrompida. Feche completamente o
+                            aplicativo e abra novamente para recuperar sua sessão.</p>
+                    </div>
+                } @else {
                 <h2>{{ courseName || ('Curso ' + courseId) }}</h2>
 
                 @if (phase === 'need-connect') {
@@ -130,6 +137,7 @@
                         Voltar ao Painel AVA
                     </ion-button>
                 </div>
+                }
             </section>
         </main>
     }

@@ -158,17 +158,26 @@ test('the account-switch redirect cannot start OAuth twice when the cached bridg
     assert.equal(s.page.phase, 'loading');
 });
 
-function serviceWithStorage(entries) {
+function serviceWithStorage(entries, isSessionQuarantined = () => false) {
     const { MoodleSiteService } = load('src/MoodleIFRN/services_mobile/moodle-site.service.ts', {
         '@angular/core': { Injectable: () => c => c, inject: () => ({}) },
         '@static/logger': { CoreLogger: { getInstance: () => ({}) } },
         '@services/config': { CoreConfig: { delete: async () => {} } },
+        '@services/sites': { CoreSites: { isIfrnSessionQuarantined: isSessionQuarantined, canUseIfrnSessionProtocol: () => false } },
     }, { URL, sessionStorage: {
         getItem: key => entries.get(key) ?? null,
         removeItem: key => entries.delete(key),
     } });
     return new MoodleSiteService();
 }
+
+test('course session quarantine reads the synchronous CoreSites flag without querying CoreConfig', () => {
+    let quarantined = false;
+    const service = serviceWithStorage(new Map(), () => quarantined);
+    assert.equal(service.courseSessionQuarantined, false);
+    quarantined = true;
+    assert.equal(service.courseSessionQuarantined, true);
+});
 
 test('OAuth resume is one-use, scoped to course and environment, and expires', () => {
     const key = 'ifrn_moodle_resume_oauth';
@@ -255,4 +264,28 @@ test('releasing a stalled browser preserves the pending course, account checks a
     assert.equal(entries.get('ifrn_moodle_identity_mismatch'), '1');
     assert.equal(JSON.parse(entries.get('ifrn_moodle_pending_open_course')).courseId, 4024);
     assert.equal(entries.get('ifrn_painel_token'), 'credential-fixture');
+});
+
+test('P0.4 V4 renders its stable quarantine phase after SSO failure and blocks new login', async () => {
+    const s = setup();
+    s.page.courseId = 2836;
+    let starts = 0;
+    s.service.startSuapOAuthLogin = async () => {
+        starts++;
+        s.service.courseSessionQuarantined = true;
+        throw Error('internal database text');
+    };
+    await s.page.connectMoodle();
+    assert.equal(s.page.phase, 'quarantine');
+    assert.equal(s.page.loading, false);
+    assert.equal(s.page.formError, '');
+    assert.equal(s.timers.size, 0);
+    await s.page.retryConnect();
+    assert.equal(s.page.phase, 'quarantine');
+    assert.equal(starts, 1);
+    const html = fs.readFileSync('src/MoodleIFRN/moodle-open-course/moodle-open-course.html', 'utf8');
+    const branch = html.match(/@if \(phase === 'quarantine'\) \{([\s\S]*?)\} @else/)[1];
+    assert.match(branch, /role="alert"/);
+    assert.match(branch, /Feche completamente o[\s\S]*abra novamente/);
+    assert.doesNotMatch(branch, /\(click\)|SQLite|CoreConfig/);
 });

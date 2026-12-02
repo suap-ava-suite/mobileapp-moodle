@@ -21,6 +21,8 @@ import { SQLiteDB, SQLiteDBTableSchema } from '@classes/sqlitedb';
  */
 export const SITES_TABLE_NAME = 'sites_2';
 export const SCHEMA_VERSIONS_TABLE_NAME = 'schema_versions';
+export const IFRN_SESSION_ATTEMPTS_TABLE_NAME = 'ifrn_session_attempts';
+export const IFRN_SESSION_CREDENTIALS_TABLE_NAME = 'ifrn_session_credentials';
 
 /**
  * Database variables for CoreSite class.
@@ -33,7 +35,7 @@ export const LAST_VIEWED_PRIMARY_KEYS = ['component', 'id'] as const;
 // Schema to register in App DB.
 export const APP_SCHEMA: CoreAppSchema = {
     name: 'CoreSitesProvider',
-    version: 2,
+    version: 5,
     tables: [
         {
             name: SITES_TABLE_NAME,
@@ -72,9 +74,70 @@ export const APP_SCHEMA: CoreAppSchema = {
                     name: 'oauthId',
                     type: 'INTEGER',
                 },
+                {
+                    name: 'credentialKey',
+                    type: 'TEXT',
+                },
+            ],
+        },
+        {
+            name: IFRN_SESSION_CREDENTIALS_TABLE_NAME,
+            columns: [
+                { name: 'id', type: 'TEXT', primaryKey: true },
+                { name: 'attemptId', type: 'TEXT', notNull: true },
+                { name: 'generation', type: 'INTEGER', notNull: true },
+                { name: 'owner', type: 'TEXT', notNull: true },
+                { name: 'epoch', type: 'TEXT', notNull: true },
+            ],
+        },
+        {
+            name: IFRN_SESSION_ATTEMPTS_TABLE_NAME,
+            columns: [
+                { name: 'id', type: 'TEXT', primaryKey: true },
+                { name: 'attemptId', type: 'TEXT' },
+                { name: 'generation', type: 'INTEGER' },
+                { name: 'state', type: 'TEXT' },
+                { name: 'previousSiteId', type: 'TEXT' },
+                { name: 'previousCredentialKey', type: 'TEXT' },
+                { name: 'owner', type: 'TEXT' },
+                { name: 'epoch', type: 'TEXT' },
+                { name: 'siteId', type: 'TEXT' },
+                { name: 'credentialKey', type: 'TEXT' },
+                { name: 'activated', type: 'INTEGER' },
             ],
         },
     ],
+    async migrate(db: SQLiteDB, oldVersion: number): Promise<void> {
+        if (oldVersion < 2) {
+            await db.migrateTable('sites', SITES_TABLE_NAME);
+        }
+
+        // DDL can have succeeded before an interrupted schema-version write.
+        const sitesColumns = await db.getRecordsSql<{ name: string }>(`PRAGMA table_info(${SITES_TABLE_NAME})`);
+        if (!sitesColumns.some(column => column.name === 'credentialKey')) {
+            await db.addColumn(SITES_TABLE_NAME, 'credentialKey', 'TEXT');
+        }
+        const attemptColumns = await db.getRecordsSql<{ name: string }>(
+            `PRAGMA table_info(${IFRN_SESSION_ATTEMPTS_TABLE_NAME})`,
+        );
+        if (!attemptColumns.some(column => column.name === 'previousCredentialKey')) {
+            await db.addColumn(IFRN_SESSION_ATTEMPTS_TABLE_NAME, 'previousCredentialKey', 'TEXT');
+        }
+        if (!attemptColumns.some(column => column.name === 'activated')) {
+            // Older experimental receipts are missing the activation decision.
+            await db.addColumn(IFRN_SESSION_ATTEMPTS_TABLE_NAME, 'activated', 'INTEGER');
+        }
+    },
+};
+
+/** Base Moodle schema used when the native experimental protocol is unavailable. */
+export const LEGACY_APP_SCHEMA: CoreAppSchema = {
+    name: APP_SCHEMA.name,
+    version: 2,
+    tables: APP_SCHEMA.tables?.filter(table => table.name === SITES_TABLE_NAME).map(table => ({
+        ...table,
+        columns: table.columns.filter(column => column.name !== 'credentialKey'),
+    })),
     async migrate(db: SQLiteDB, oldVersion: number): Promise<void> {
         if (oldVersion < 2) {
             await db.migrateTable('sites', SITES_TABLE_NAME);
@@ -187,6 +250,21 @@ export type SiteDBEntry = {
     config?: string | null;
     loggedOut: number;
     oauthId?: number | null;
+    credentialKey?: string | null;
+};
+
+export type SessionAttemptDBEntry = {
+    id: string;
+    attemptId: string;
+    generation: number;
+    state: 'pending' | 'prepared' | 'committed' | 'cancelled' | 'unknown' | 'logged-out' | 'legacy';
+    previousSiteId?: string | null;
+    previousCredentialKey?: string | null;
+    owner?: string | null;
+    epoch?: string | null;
+    siteId?: string | null;
+    credentialKey?: string | null;
+    activated?: number | null;
 };
 
 export type SchemaVersionsDBEntry = {

@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { inspectVersionedPatch, sha256Source } = require('./apply-versioned-core-patch.cjs');
 
 /** Rejeita uma ponte de plataforma ausente ou vazia antes que o Angular empacote um app nativo quebrado. */
 function assertCordovaRuntime(root, platform) {
@@ -35,4 +36,20 @@ function assertStandardSessionCore(root, targets) {
     }
     return targets.length;
 }
-module.exports = { assertCordovaRuntime, assertStandardSessionCore };
+
+/** Guard de build somente leitura: garante que o patch versionado P0.4 (quarentena visível + SQLite PRAGMA) está aplicado e alinhado com o plugin importado. */
+function assertP04SessionQuarantineCore(root, manifestRelativePath = 'src/MoodleIFRN/patches/p0.4-session-quarantine.manifest.json') {
+    const manifestPath = path.join(root, manifestRelativePath);
+    const inspected = inspectVersionedPatch(manifestPath, root);
+    if (inspected.state !== 'already-applied') {
+        throw new Error('O núcleo ainda não contém o patch P0.4 de quarentena visível aplicado integralmente. Execute node src/MoodleIFRN/patch-moodle-ifrn.js antes do build nativo.');
+    }
+    const localTs = inspected.manifest.targets.find(target => target.path === 'cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts');
+    const importedTs = path.join(root, 'node_modules/cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts');
+    if (localTs && fs.existsSync(importedTs) && sha256Source(fs.readFileSync(importedTs)) !== localTs.postSha256) {
+        throw new Error('O plugin Moodle importado em node_modules diverge da versão P0.4 do checkout. Isole ou reconstrua as dependências do build.');
+    }
+    return inspected.targets.length;
+}
+
+module.exports = { assertCordovaRuntime, assertStandardSessionCore, assertP04SessionQuarantineCore };

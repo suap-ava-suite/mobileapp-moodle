@@ -26,7 +26,7 @@ import { CorePlatform } from '@services/platform';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
 
 /** Estados da ponte Painel → Moodle (bate com o template). */
-type OpenCoursePhase = 'loading' | 'need-connect' | 'waiting-browser' | 'error';
+type OpenCoursePhase = 'loading' | 'need-connect' | 'waiting-browser' | 'error' | 'quarantine';
 
 /**
  * Ponte mínima IFRN → Moodle Mobile nativo.
@@ -190,6 +190,9 @@ export class MoodleOpenCoursePage implements OnDestroy {
             return;
         }
 
+        if (this.showSessionQuarantine()) {
+            return;
+        }
         this.moodleSite.ensureLoginObserver();
         this.phase = 'loading';
 
@@ -325,7 +328,7 @@ export class MoodleOpenCoursePage implements OnDestroy {
      * Verifica a sessão antes de oferecer ou iniciar uma conexão solicitada pelo usuário.
      */
     async tryOpenOrPromptConnect(connectIfNeeded = false): Promise<void> {
-        if (this.loading || !this.courseId || this.courseOpeningOrigin?.signal.aborted) {
+        if (this.showSessionQuarantine() || this.loading || !this.courseId || this.courseOpeningOrigin?.signal.aborted) {
             return;
         }
         const entry = this.entryVersion;
@@ -362,6 +365,9 @@ export class MoodleOpenCoursePage implements OnDestroy {
             }
         } catch (error) {
             if (entry !== this.entryVersion) {
+                return;
+            }
+            if (this.showSessionQuarantine()) {
                 return;
             }
             logSiteError('course-bridge-open', error, {
@@ -408,7 +414,7 @@ export class MoodleOpenCoursePage implements OnDestroy {
     }
 
     private async startOAuthFlow(options: { resumeAfterSwitch?: boolean } = {}): Promise<void> {
-        if (this.loading || !this.courseId) {
+        if (this.showSessionQuarantine() || this.loading || !this.courseId) {
             return;
         }
         const entry = this.entryVersion;
@@ -469,6 +475,9 @@ export class MoodleOpenCoursePage implements OnDestroy {
             if (entry !== this.entryVersion) {
                 return;
             }
+            if (this.showSessionQuarantine()) {
+                return;
+            }
             logSiteError('course-bridge-oauth', error, {
                 siteUrl: this.moodleSiteUrl,
                 courseId: this.courseId,
@@ -487,7 +496,23 @@ export class MoodleOpenCoursePage implements OnDestroy {
         }
     }
 
+    private showSessionQuarantine(): boolean {
+        if (!this.moodleSite.courseSessionQuarantined) {
+            return false;
+        }
+        this.clearBrowserWait();
+        this.loading = false;
+        this.formError = '';
+        this.phase = 'quarantine';
+        this.moodleSite.hideNativeCourseHandoff();
+
+        return true;
+    }
+
     private revealBridgeError(message: string): void {
+        if (this.showSessionQuarantine()) {
+            return;
+        }
         this.clearBrowserWait();
         this.formError = message;
         this.phase = 'error';

@@ -37,7 +37,7 @@ import {
 import { markNativeSuapEntryAuthenticated } from '@/MoodleIFRN/navigation/suap-entry-state';
 import { isNativeMoodleLanding } from '@/MoodleIFRN/navigation/navigation-policy';
 import { CoreNavigator, CoreRedirectPayload } from '@services/navigator';
-import { CoreSites, CoreSiteCheckResponse } from '@services/sites';
+import { CoreSites, CoreSiteCheckResponse, CoreSitesSessionAttempt } from '@services/sites';
 import { CoreSitesFactory } from '@services/sites-factory';
 import { CoreConfig } from '@services/config';
 import { CoreCustomURLSchemes } from '@services/urlschemes';
@@ -721,6 +721,7 @@ export class MoodleSiteService {
 
     /** Impede duas preparações OAuth de curso em paralelo / reentrância. */
     private oauthFlowActive = false;
+    private courseOAuthResumeArmed = false;
 
     private loginObserverRegistered = false;
 
@@ -763,6 +764,7 @@ export class MoodleSiteService {
 
     private cancelSilentCourseSso?: () => void;
     private courseSsoGeneration = 0;
+    private durableCourseSessionAttempt?: CoreSitesSessionAttempt;
     private courseSsoCleanup?: Promise<void>;
     private courseOAuthBrowserSubscriptions: Array<{ unsubscribe: () => void }> = [];
     private cancelledCourseId?: number;
@@ -1001,7 +1003,7 @@ export class MoodleSiteService {
     /** Cancelamento explícito pelo usuário; nenhum redirecionamento automático. */
     dismissCourseRecovery(): void {
         this.cancelCourseOAuthBrowser();
-        void CoreConfig.delete(LOGIN_SSO_LAUNCH_DATA).catch(() => undefined);
+        void this.deleteCourseLaunchIfAvailable().catch(() => undefined);
         this.cancelledCourseId = this.courseOpening?.courseId;
         this.courseOpening?.attempt.cancel();
         this.sessionOpening?.attempt.cancel();
@@ -1022,7 +1024,7 @@ export class MoodleSiteService {
     /** Permite uma nova tentativa explícita após um navegador que nunca retornou; mantém o curso e todas as sessões. */
     releaseOAuthBrowserWait(): void {
         this.cancelCourseOAuthBrowser();
-        void CoreConfig.delete(LOGIN_SSO_LAUNCH_DATA).catch(() => undefined);
+        void this.deleteCourseLaunchIfAvailable().catch(() => undefined);
         this.oauthFlowActive = false;
         this.oauthCallbackReceived = false;
         sessionStorage.removeItem(OAUTH_PENDING_KEY);
@@ -1030,9 +1032,32 @@ export class MoodleSiteService {
         this.hideNativeCourseHandoff();
     }
 
+    get courseSessionQuarantined(): boolean {
+        return CoreSites?.isIfrnSessionQuarantined?.() === true;
+    }
+
+    /** Evita enfileirar escritas na fila SQLite compartilhada quando o resultado terminal é desconhecido. */
+    private scheduleCourseLaunchCleanup(): void {
+        if (!this.courseSessionQuarantined) {
+            this.courseSsoCleanup = this.nativeCourseLoginQueue.idle()
+                .then(() => this.deleteCourseLaunchIfAvailable()).catch(() => undefined);
+        }
+    }
+
+    private async deleteCourseLaunchIfAvailable(): Promise<void> {
+        if (!this.courseSessionQuarantined) {
+            await CoreConfig.delete(LOGIN_SSO_LAUNCH_DATA);
+        }
+    }
+
     /** Fecha somente o InAppBrowser de OAuth dos cursos e descarta o launch pendente. */
     cancelCourseOAuthBrowser(): void {
         this.courseSsoGeneration = (this.courseSsoGeneration || 0) + 1;
+        const durableAttempt = this.durableCourseSessionAttempt;
+        if (durableAttempt) {
+            this.durableCourseSessionAttempt = undefined;
+            void CoreSites.cancelSessionAttempt(durableAttempt).catch(() => undefined);
+        }
         const cancel = this.cancelSilentCourseSso;
         cancel?.();
         this.cancelSilentCourseSso = undefined;
@@ -1045,8 +1070,7 @@ export class MoodleSiteService {
             if (!cancel) {
                 browser?.close();
             }
-            this.courseSsoCleanup = this.nativeCourseLoginQueue.idle()
-                .then(() => CoreConfig.delete(LOGIN_SSO_LAUNCH_DATA)).catch(() => undefined);
+            this.scheduleCourseLaunchCleanup();
         }
     }
 
@@ -1225,6 +1249,9 @@ export class MoodleSiteService {
         });
 
         CoreEvents.on(CoreEvents.LOGIN, () => {
+            if (this.courseSessionQuarantined) {
+                return;
+            }
             const site = CoreSites.getCurrentSite();
             if (site && !site.isLoggedOut() && CoreSites.isLoggedIn()
                 && site.getURL().replace(/\/$/, '') === 'https://academico.ava.ifrn.edu.br') {
@@ -1273,6 +1300,10 @@ export class MoodleSiteService {
 
     /** Consome o retorno OAuth apenas quando a ponte oficial estiver ativa. */
     async resumePendingOAuthCourse(origin?: AbortSignal): Promise<boolean> {
+        if (this.courseSessionQuarantined || (CoreSites?.canUseIfrnSessionProtocol?.() === true
+                && this.oauthReturnNavigating?.phase !== 'landing')) {
+            return false;
+        }
         const pending = this.getPendingOpenCourse();
         if (origin?.aborted || sessionStorage.getItem(OAUTH_PENDING_KEY) !== '1' || !pending
             || !this.hasMatchingPresencialSession(pending.siteUrl)) {
@@ -1558,6 +1589,9 @@ export class MoodleSiteService {
         courseName?: string,
         origin?: AbortSignal,
     ): Promise<'opened' | 'need-connect' | 'cancelled'> {
+        if (this.courseSessionQuarantined) {
+            return Promise.reject(new Error('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.'));
+        }
         if (origin?.aborted) {
             return Promise.resolve('cancelled');
         }
@@ -2104,6 +2138,9 @@ export class MoodleSiteService {
     }
 
     private async performOpenCourseById(courseId: number, attempt: CourseOpeningAttempt): Promise<number> {
+        if (this.courseSessionQuarantined) {
+            throw new Error('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
+        }
         try {
             await attempt.stage('language', () => useIfrnBrazilianPortuguese(), 5000, false);
         } catch (error) {
@@ -2249,6 +2286,9 @@ export class MoodleSiteService {
             // navegação nativa estabilizar. Uma navegação rejeitada não ativa a rota
             // do curso, então reporta o erro sem aguardar o timeout de 45s da rota.
             const navigate = async (): Promise<void> => {
+                if (this.courseSessionQuarantined) {
+                    throw new Error('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
+                }
                 const routeResult = navigation.promise.then(
                     () => ({ status: 'fulfilled' as const }),
                     (reason: unknown) => ({ status: 'rejected' as const, reason }),
@@ -2578,6 +2618,11 @@ export class MoodleSiteService {
     consumeOAuthResume(courseId: number, siteUrl: string): boolean {
         const raw = sessionStorage.getItem(RESUME_OAUTH_KEY);
         sessionStorage.removeItem(RESUME_OAUTH_KEY);
+        const armed = this.courseOAuthResumeArmed;
+        this.courseOAuthResumeArmed = false;
+        if (this.courseSessionQuarantined || (CoreSites?.canUseIfrnSessionProtocol?.() === true && !armed)) {
+            return false;
+        }
         try {
             const marker = JSON.parse(raw || 'null');
 
@@ -2598,6 +2643,9 @@ export class MoodleSiteService {
     startSuapOAuthLogin(
         options: { resumeAfterSwitch?: boolean } = {},
     ): Promise<'switched' | 'opened' | 'already-active'> {
+        if (this.courseSessionQuarantined) {
+            return Promise.reject(new Error('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.'));
+        }
         if (this.oauthPreparation) {
             if (options.resumeAfterSwitch) {
                 // A nova ponte pode entrar antes de logout/navegação resolver a preparação anterior.
@@ -2670,6 +2718,7 @@ export class MoodleSiteService {
             if (!pending) {
                 throw new Error('Nenhum curso informado para conectar o ambiente Moodle. Volte ao Painel.');
             }
+            this.courseOAuthResumeArmed = true;
             sessionStorage.setItem(RESUME_OAUTH_KEY, JSON.stringify({
                 courseId: pending.courseId,
                 siteUrl: resolveMoodleSiteUrl(pending.siteUrl),
@@ -2794,11 +2843,20 @@ export class MoodleSiteService {
         siteCheck: CoreSiteCheckResponse,
         redirectData?: CoreRedirectPayload,
     ): Promise<void> {
+        if (this.courseSessionQuarantined) {
+            throw new Error('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
+        }
         this.cancelCourseOAuthBrowser();
         const generation = this.courseSsoGeneration;
         const owner = sessionStorage.getItem('ifrn_username');
         const panelOwner = sessionStorage.getItem('ifrn_painel_owner');
-        const epoch = sessionStorage.getItem(COURSE_SESSION_EPOCH_KEY);
+        let epoch = sessionStorage.getItem(COURSE_SESSION_EPOCH_KEY);
+        if (!epoch && (panelOwner || owner) && CoreSites.canUseIfrnSessionProtocol?.() === true) {
+            // Uma nova WebView não possui época; gera semente numérica compatível com rotação no logout.
+            const random = crypto.getRandomValues(new Uint32Array(2));
+            epoch = String(random[0] * 65536 + (random[1] & 0xffff));
+            sessionStorage.setItem(COURSE_SESSION_EPOCH_KEY, epoch);
+        }
         const isCurrent = (): boolean => this.courseSsoGeneration === generation
             && sessionStorage.getItem('ifrn_username') === owner
             && sessionStorage.getItem('ifrn_painel_owner') === panelOwner
@@ -2859,17 +2917,51 @@ export class MoodleSiteService {
                 acceptToken: async (url, attempt) => {
                     attempt.assertActive();
                     this.oauthCallbackReceived = true;
-                    // Usa a validação oficial de passport/token/site do Moodle. Nenhum registro
-                    // experimental de sessão ou isolamento nativo de credenciais é instalado pelo IFRN.
-                    await this.nativeCourseLoginQueue.run(
-                        () => CoreCustomURLSchemes.handleCustomURL(url),
-                        () => {
-                            attempt.assertActive();
-                            if (!isCurrent()) {
-                                throw new Error('A tentativa de conexão foi cancelada.');
+                    if (CoreSites.canUseIfrnSessionProtocol?.() === true) {
+                        const ownerIsCurrent = (): boolean => {
+                            try {
+                                attempt.assertActive();
+
+                                return isCurrent();
+                            } catch {
+                                return false;
                             }
-                        },
-                    );
+                        };
+                        if (!epoch) {
+                            throw new Error('Reabra o Painel AVA para confirmar a sessão SUAP.');
+                        }
+                        const durableAttempt = await CoreSites.beginSessionAttempt(
+                            attemptOwner,
+                            epoch,
+                            ownerIsCurrent,
+                            username => matchMoodleAgainstCandidates(username, identityCandidates).matches,
+                            siteCheck.siteUrl,
+                        );
+                        try {
+                            attempt.assertActive();
+                            this.durableCourseSessionAttempt = durableAttempt;
+                            await CoreCustomURLSchemes.handleCustomURL(url, durableAttempt);
+                        } catch (error) {
+                            if (!this.courseSessionQuarantined) {
+                                await CoreSites.cancelSessionAttempt(durableAttempt).catch(() => undefined);
+                            }
+                            throw error;
+                        } finally {
+                            if (this.durableCourseSessionAttempt === durableAttempt) {
+                                this.durableCourseSessionAttempt = undefined;
+                            }
+                        }
+                    } else {
+                        await this.nativeCourseLoginQueue.run(
+                            () => CoreCustomURLSchemes.handleCustomURL(url),
+                            () => {
+                                attempt.assertActive();
+                                if (!isCurrent()) {
+                                    throw new Error('A tentativa de conexão foi cancelada.');
+                                }
+                            },
+                        );
+                    }
                     if (!this.hasMatchingPresencialSession(siteCheck.siteUrl)) {
                         throw new Error('A conta Moodle retornada não corresponde à conta SUAP ativa.');
                     }
@@ -2884,10 +2976,17 @@ export class MoodleSiteService {
         try {
             await flow.completion;
         } catch (error) {
+            if (this.courseSessionQuarantined) {
+                this.oauthCallbackReceived = false;
+                this.oauthFlowActive = false;
+                sessionStorage.removeItem(OAUTH_PENDING_KEY);
+                sessionStorage.removeItem(RESUME_OAUTH_KEY);
+                this.hideNativeCourseHandoff();
+                throw new Error('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.');
+            }
             if (isCurrent()) {
                 this.oauthCallbackReceived = false;
-                this.courseSsoCleanup = this.nativeCourseLoginQueue.idle()
-                    .then(() => CoreConfig.delete(LOGIN_SSO_LAUNCH_DATA)).catch(() => undefined);
+                this.scheduleCourseLaunchCleanup();
                 await this.courseSsoCleanup;
             }
             throw error;

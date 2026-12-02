@@ -27,6 +27,11 @@ const REQUIRED_FILES = [
     'src/core/features/course/components/course-index/course-index.html',
     'src/core/components/loading/core-loading.html',
     'src/core/services/urlschemes.ts',
+    'cordova-plugin-moodleapp/src/android/SecureStorage.java',
+    'cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts',
+    'src/core/features/emulator/classes/SecureStorage.ts',
+    'src/core/services/database/sites.ts',
+    'src/core/services/sites.ts',
     TARGET_REL,
     'src/MoodleIFRN/patch-moodle-ifrn.js',
     'src/MoodleIFRN/moodle-course/patch-course-menu.cjs',
@@ -34,6 +39,8 @@ const REQUIRED_FILES = [
     'src/MoodleIFRN/scripts/apply-versioned-core-patch.cjs',
     'src/MoodleIFRN/patches/tabs-outlet-activated-guard.patch',
     MANIFEST_REL,
+    'src/MoodleIFRN/patches/p0.4-session-quarantine.patch',
+    'src/MoodleIFRN/patches/p0.4-session-quarantine.manifest.json',
 ];
 
 function getCleanTabsOutletBase() {
@@ -152,6 +159,7 @@ test('patch-moodle-ifrn.js preserva todos os patches existentes e sua ordem de e
         'patchCourseMenu(PROJECT_ROOT);',
         'patchLoadingAnimation(PROJECT_ROOT);',
         'patchTabsOutletActivation(PROJECT_ROOT);',
+        'patchP04SessionQuarantine(PROJECT_ROOT);',
     ];
 
     let cursor = -1;

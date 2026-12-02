@@ -3,6 +3,29 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 const test = require('node:test');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const desktopFixtures = new Map();
+
+test.after(() => {
+    for (const [folder, closeHandles] of desktopFixtures) {
+        closeHandles.forEach(close => close());
+        assert.equal(path.dirname(fs.realpathSync(folder)), fs.realpathSync(os.tmpdir()));
+        assert.match(path.basename(folder), /^ifrn-p04-sqlite-/);
+        fs.rmSync(folder, { recursive: true });
+    }
+});
+
+function loadCommonJS(file, globals = {}) {
+    const exports = {};
+    const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    vm.runInNewContext(output, { exports, ...globals });
+
+    return exports;
+}
 const ssoModule = { exports: {} };
 const queueModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/MoodleIFRN/navigation/native-course-login-queue.ts', 'utf8'), {
@@ -42,6 +65,9 @@ function loadService(overrides = {}) {
         ['ifrn_painel_owner', 'synthetic-owner'],
         ['ifrn_moodle_session_epoch', 'synthetic-epoch'],
     ]);
+    if (overrides.coreSites?.writeSessionAuthority) {
+        session.set('ifrn_experiment_p04', '1');
+    }
     let coreGeneration = 0;
     let activeCoreAttempt;
     const defaultCoreSites = {
@@ -98,7 +124,7 @@ function loadService(overrides = {}) {
             },
             openBrowserForOAuthLogin: async () => { externalFallbackCalls++; return true; },
         } },
-        '@services/config': { CoreConfig: { delete: async () => {}, get: async () => { throw new Error('No records found'); } } },
+        '@services/config': { CoreConfig: { delete: overrides.deleteConfig || (async () => {}), get: async () => { throw new Error('No records found'); } } },
         '@static/url': { CoreUrl: { sameDomainAndPath: (a, b) => {
             const left = new URL(a); const right = new URL(b);
             return left.origin === right.origin && left.pathname.replace(/\/$/, '') === right.pathname.replace(/\/$/, '');
@@ -127,6 +153,7 @@ function loadService(overrides = {}) {
         '@static/events': { CoreEvents: { trigger: (event, data) => lastTriggeredEvent = { event, data } } },
     };
     const context = { exports: {}, require: id => mocks[id] || {}, console, URL, setTimeout, clearTimeout,
+        crypto: require('node:crypto').webcrypto,
         document: { documentElement: { classList: { add() {}, remove() {} } } },
         sessionStorage: {
             getItem: key => session.get(key) || null,
@@ -497,86 +524,79 @@ function realNativeHandler(gateForToken, options = {}) {
         assert.equal(methods.length, names.length);
         return methods.join('\n');
     };
-    const state = { persisted: 0, logins: 0, navigations: 0, secureWrites: 0, tableWrites: 0,
-        secureCollections: new Map(), siteRecords: new Map(), cacheRecords: new Map(), attemptRecord: undefined };
-    const matches = (record, attemptId, generation, owner, epoch) => record
-        && record.attemptId === attemptId && record.generation === generation
-        && record.owner === owner && record.epoch === epoch;
+    // Use the actual Core SQLite wrapper over desktop SQLite. The secure port below is synthetic.
+    const { APP_SCHEMA } = loadCommonJS('src/core/services/database/sites.ts');
+    const folder = options.folder ?? fs.mkdtempSync(path.join(os.tmpdir(), 'ifrn-p04-sqlite-'));
+    const { DesktopSQLitePort } = require('./fixtures/session-persistence-adapter.cjs');
+    const sqlite = new DesktopSQLitePort(path.join(folder, 'session.sqlite'));
+    let closed = false;
+    const close = () => {
+        if (!closed) {
+            sqlite.close();
+            closed = true;
+        }
+    };
+    if (!desktopFixtures.has(folder)) desktopFixtures.set(folder, []);
+    desktopFixtures.get(folder).push(close);
+    for (const table of APP_SCHEMA.tables) {
+        const columns = table.columns.map(column =>
+            column.name + ' ' + column.type + (column.primaryKey ? ' PRIMARY KEY' : ''));
+        sqlite.db.exec('CREATE TABLE IF NOT EXISTS ' + table.name + ' (' + columns.join(', ') + ')');
+    }
+    const getRows = (table, conditions = {}) => {
+        const keys = Object.keys(conditions);
+        const where = keys.length ? ' WHERE ' + keys.map(key => key + ' = ?').join(' AND ') : '';
+        return sqlite.db.prepare('SELECT * FROM ' + table + where).all(...Object.values(conditions));
+    };
+    const state = {
+        logins: 0, navigations: 0, secureWrites: 0, tableWrites: 0, cacheRecords: new Map(),
+        executedSql: [],
+        secureCollections: options.secureCollections ?? new Map(),
+        get attemptRecord() { return getRows('ifrn_session_attempts', { id: 'active' })[0]; },
+        get siteRecords() { return new Map(getRows('sites_2').map(row => [row.id, row])); },
+        get persisted() { return this.siteRecords.size; },
+        get inventory() { return getRows('ifrn_session_credentials'); },
+    };
+    class SyntheticCoreError extends Error {}
+    const sqliteReaderContext = { CoreError: SyntheticCoreError };
+    vm.runInNewContext(ts.transpileModule(
+        `class SQLiteQueryMethods {${extract('src/core/classes/sqlitedb.ts', ['normaliseLimitFromNum', 'getRecordsSql', 'getRecordSql'])}}; this.Type = SQLiteQueryMethods;`,
+        { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+    ).outputText, sqliteReaderContext);
+    const sqlReader = new sqliteReaderContext.Type();
+    sqlReader.execute = async (sql, params = []) => {
+        state.executedSql.push(sql);
+        if (options.overrideQuery) {
+            const overridden = await options.overrideQuery(sql, params);
+            if (overridden !== undefined) {
+                return overridden;
+            }
+        }
+        return sqlite.core.execute(sql, params);
+    };
+    if (options.setupPragmas) {
+        for (const pragmaSql of options.setupPragmas) {
+            sqlite.db.exec(pragmaSql);
+        }
+    }
     const db = {
-        getAllRecords: async table => table === 'ifrn_session_attempts'
-            ? (state.attemptRecord ? [structuredClone(state.attemptRecord)] : [])
-            : [...state.siteRecords.values()].map(record => structuredClone(record)),
-        getRecord: async (table, conditions) => {
-            if (table === 'ifrn_session_attempts' && state.attemptRecord?.id === conditions.id) {
-                return structuredClone(state.attemptRecord);
-            }
-            if (table === 'sites_2' && state.siteRecords.has(conditions.id)) {
-                return structuredClone(state.siteRecords.get(conditions.id));
-            }
-            throw new Error('synthetic record not found');
-        },
+        getAllRecords: async table => getRows(table),
+        getRecords: async (table, conditions) => getRows(table, conditions),
+        getRecordSql: (sql, params) => sqlReader.getRecordSql(sql, params),
+        getRecordsSql: (sql, params, limitFrom, limitNum) => sqlReader.getRecordsSql(sql, params, limitFrom, limitNum),
         executeBatch: async statements => {
-            let attempt = state.attemptRecord && structuredClone(state.attemptRecord);
-            const siteRecords = new Map([...state.siteRecords].map(([id, record]) => [id, structuredClone(record)]));
-            for (const [sql, params] of statements) {
-                if (sql.includes('INSERT OR REPLACE INTO ifrn_session_attempts')) {
-                    const [id, attemptId, generation, status, previousSiteId, owner, epoch] = params;
-                    if (!attempt || attempt.id !== id || attempt.generation <= generation) {
-                        attempt = { id, attemptId, generation, state: status, previousSiteId, owner, epoch };
-                    }
-                } else if (sql.includes('SET state = ?, siteId = NULL, credentialKey = NULL')) {
-                    const [status, id] = params;
-                    if (params.length === 4) {
-                        const [, generation, tombstoneId, maxGeneration] = params;
-                        if (attempt?.id === tombstoneId && attempt.generation < maxGeneration) {
-                            attempt = { ...attempt, state: status, generation, siteId: null, credentialKey: null };
-                        }
-                    } else if (params.length === 9) {
-                        const [, , attemptId, generation, owner, epoch, expectedState, siteId, credentialKey] = params;
-                        if (attempt?.id === id && attempt.state === expectedState && attempt.siteId === siteId
-                            && attempt.credentialKey === credentialKey && matches(attempt, attemptId, generation, owner, epoch)) {
-                            attempt = { ...attempt, state: status, siteId: null, credentialKey: null };
-                        }
-                    } else if (attempt?.id === id) {
-                        attempt = { ...attempt, state: status, siteId: null, credentialKey: null };
-                    }
-                } else if (sql.includes('UPDATE sites_2 SET siteUrl')) {
-                    const [siteUrl, token, info, privateToken, config, loggedOut, oauthId, credentialKey, id, oldKey] = params;
-                    const record = siteRecords.get(id);
-                    if (record?.credentialKey === oldKey) {
-                        siteRecords.set(id, { id, siteUrl, token, info, privateToken, config, loggedOut, oauthId, credentialKey });
-                    }
-                } else if (sql.includes('DELETE FROM sites_2 WHERE id = ? AND credentialKey = ?')) {
-                    const [id, credentialKey] = params;
-                    if (siteRecords.get(id)?.credentialKey === credentialKey) siteRecords.delete(id);
-                } else if (sql.includes('UPDATE ifrn_session_attempts SET state = ?, siteId = ?')) {
-                    const [status, siteId, credentialKey, id, attemptId, generation, owner, epoch, expectedState] = params;
-                    if (attempt?.id === id && attempt.state === expectedState
-                        && matches(attempt, attemptId, generation, owner, epoch)) {
-                        attempt = { ...attempt, state: status, siteId, credentialKey };
-                    }
-                } else if (sql.includes('UPDATE ifrn_session_attempts SET state = ?')) {
-                    const [status, id, attemptId, generation, owner, epoch, expectedState, secondState] = params;
-                    if (attempt?.id === id && [expectedState, secondState].includes(attempt.state)
-                        && matches(attempt, attemptId, generation, owner, epoch)) {
-                        attempt = { ...attempt, state: status };
-                    }
-                } else if (sql.includes('INSERT OR REPLACE INTO sites_2')) {
-                    const [id, siteUrl, token, info, privateToken, config, loggedOut, oauthId, credentialKey,
-                        activeId, attemptId, generation, owner, epoch, expectedState] = params;
-                    if (matches(attempt, attemptId, generation, owner, epoch) && attempt.state === expectedState) {
-                        siteRecords.set(id, { id, siteUrl, token, info, privateToken, config, loggedOut, oauthId, credentialKey });
-                    }
-                } else {
-                    throw new Error('Unexpected SQL in real core fixture.');
-                }
+            const staging = statements.some(([sql]) => sql.includes('SET state = ?, siteId = ?, credentialKey = ?'));
+            const activation = statements.some(([sql]) => sql.includes('SET activated = 1'));
+            const kind = staging ? 'staging' : activation ? 'activation' : 'other';
+            const fault = options.sqliteFault?.(kind);
+            if (fault === 'reject-before-commit') {
+                // A statement failure inside the transaction rolls back even the preceding writes.
+                await sqlite.batch(kind, [...statements, ['INSERT INTO synthetic_missing_table VALUES (1)', []]]);
             }
-            state.attemptRecord = attempt;
-            state.siteRecords = siteRecords;
-            state.persisted = siteRecords.size;
-            if (statements.some(([sql]) => sql.includes('UPDATE ifrn_session_attempts SET state = ?, siteId = ?'))) {
-                await options.afterPublicationCommit?.();
-            }
+            await sqlite.batch(kind, statements);
+            if (staging) await options.afterPublicationCommit?.();
+            if (activation) await options.afterActivationCommit?.();
+            if (fault === 'lost-ack') throw new Error('Synthetic lost SQLite ACK');
         },
     };
     const siteFactory = {
@@ -585,37 +605,56 @@ function realNativeHandler(gateForToken, options = {}) {
             id, url, token, privateToken, info,
             getId() { return id; }, getURL() { return url; }, getToken() { return token; }, getInfo() { return info; },
             isLoggedOut() { return false; }, setOAuthId() {}, setConfig() {}, getStoredConfig() { return {}; },
+            getContentAllowedScriptUrls() { return []; },
         }),
     };
     const secureStorage = {
         storeDurable: async (data, key) => {
             state.secureWrites++;
             await options.durableGateForToken?.(data.token)?.promise;
+            if (options.partialSecureWrite) {
+                state.secureCollections.set(key, { token: data.token });
+                throw new Error('Synthetic incomplete secure write');
+            }
             state.secureCollections.set(key, { ...data });
         },
-        deleteCollection: async key => state.secureCollections.delete(key),
+        get: async (_names, key) => {
+            await options.beforeSecureRead?.();
+
+            return state.secureCollections.get(key) ?? {};
+        },
+        deleteCollection: async key => {
+            await options.beforeDeleteCollection?.(key);
+            state.secureCollections.delete(key);
+        },
     };
-    class SyntheticCoreError extends Error {}
     class SyntheticURLSchemeError extends Error {}
-    const ownerStorage = new Map([['ifrn_painel_owner','synthetic-owner']]);
+    const ownerStorage = new Map([['ifrn_painel_owner', options.owner ?? 'synthetic-owner']]);
+    ownerStorage.set('ifrn_moodle_session_epoch', 'synthetic-epoch');
     const webStorage = {
         getItem: key => ownerStorage.get(key) ?? null,
         setItem: (key, value) => ownerStorage.set(key, String(value)),
         removeItem: key => ownerStorage.delete(key),
     };
     const context = {
-        URL, console, Md5: { hashStr: value => `hash:${value}` }, CoreSitesFactory: siteFactory, CorePromiseUtils: {
+        URL, crypto, console, CoreSitesFactory: siteFactory, CorePromiseUtils: {
             ignoreErrors: promise => Promise.resolve(promise).catch(() => undefined),
+            timeoutPromise: promise => promise,
         },
         CoreAppDB: { getDB: () => db }, CoreNative: { plugin: name => name === 'secureStorage' ? secureStorage : undefined },
-        IFRN_SESSION_ATTEMPTS_TABLE_NAME: 'ifrn_session_attempts', SITES_TABLE_NAME: 'sites_2',
+        IFRN_SESSION_ATTEMPTS_TABLE_NAME: 'ifrn_session_attempts', IFRN_SESSION_CREDENTIALS_TABLE_NAME: 'ifrn_session_credentials',
+        SITES_TABLE_NAME: 'sites_2',
         CORE_SITE_CURRENT_SITE_ID_CONFIG: 'current_site_id', CoreError: SyntheticCoreError,
         CoreConfig: { has: async () => true, get: async () => '', set: async () => {}, delete: async () => {} },
         CoreEvents: { LOGIN: 'login', SITE_ADDED: 'added', SITE_UPDATED: 'updated', trigger: event => {
             if (event === 'login') state.logins++;
         } },
         CoreLoginHelper: { isSiteUrlAllowed: async () => true, getOAuthIdFromParams: () => undefined },
-        CoreUrl: { decodeURIComponent: value => value }, CoreConstants: { CONFIG: { customurlscheme: 'moodlemobile' } },
+        CoreUrl: {
+            decodeURIComponent: value => value,
+            sameDomainAndPath: (left, right) => new URL(left).href.replace(/\/$/, '') === new URL(right).href.replace(/\/$/, ''),
+        },
+        CoreConstants: { CONFIG: { customurlscheme: 'moodlemobile' } },
         ApplicationInit: { donePromise: Promise.resolve() }, CoreLoadings: { show: async () => ({ dismiss: async () => {} }) },
         CoreNavigator: { navigateToSiteHome: () => { state.navigations++; return Promise.resolve(); } },
         CoreSSO: { finishSSOAuthentication() {} }, CoreContentLinksHelper: { confirmLinkToSite: async () => {} },
@@ -626,7 +665,10 @@ function realNativeHandler(gateForToken, options = {}) {
         ${extract('src/core/services/sites.ts', ['beginSessionAttempt', 'cancelSessionAttempt', 'isSessionAttemptCurrent',
             'assertSessionAttemptCurrent', 'isSessionAttemptIdCurrent', 'newSite', 'newSiteWithSessionAttempt', 'login',
             'rollbackUnactivatedSessionAttempt', 'migrateCurrentSiteLegacyTable', 'getStoredCurrentSiteId',
-            'getPersistedSessionOwner', 'removeStoredCurrentSite'])}
+            'getPersistedSessionOwner', 'removeStoredCurrentSite', 'reconcileSessionCredentials',
+            'canUseIfrnSessionProtocol', 'isIfrnSessionQuarantined'])}
+        ${extract('src/core/services/sites.ts', ['readSessionAuthority', 'writeSessionAuthority', 'sessionReceiptMatches', 'isLoggedIn'])}
+        ${extract('src/core/services/sites.ts', ['restoreSession', 'loadSite'])}
     }
     class CoreCustomURLSchemesProvider {
         ${extract('src/core/services/urlschemes.ts', ['handleCustomURL', 'createSiteIfNeeded'])}
@@ -635,14 +677,15 @@ function realNativeHandler(gateForToken, options = {}) {
     vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
     const sites = new context.types.CoreSitesProvider();
     Object.assign(sites, {
-        sessionAttemptsReady: true, sessionAttemptGeneration: 0, activeSessionAttempt: undefined,
+        sessionAttemptsReady: true, sessionAttemptGeneration: state.attemptRecord?.generation ?? 0, activeSessionAttempt: undefined,
         sites: {}, sitesDB: { migrateSiteSchemas: async () => {} }, isValidMoodleVersion: () => 1,
         createSiteID: (url, username) => `synthetic-${url.includes('presencial') ? 'p' : 'a'}-${username}`,
         getSite: async id => {
+            await options.beforeLoadSite?.();
             const record = state.siteRecords.get(id);
             return record ? siteFactory.makeSite(id, record.siteUrl, 'STORED', { info: JSON.parse(record.info) }) : undefined;
         },
-        getSiteConfig: async () => ({}), sitesTable: {
+        getSiteConfig: async () => ({}), getContentAllowedScriptUrlsFromConfig: () => [], sitesTable: {
             getOneByPrimaryKey: async ({ id }) => state.siteRecords.has(id)
                 ? structuredClone(state.siteRecords.get(id)) : undefined,
             insert: async () => { state.tableWrites++; },
@@ -650,6 +693,8 @@ function realNativeHandler(gateForToken, options = {}) {
             syncCacheRecord: record => state.cacheRecords.set(record.id, structuredClone(record)),
         },
         getCurrentSite: () => sites.currentSite, getCurrentSiteId: () => sites.currentSite?.id || '',
+        logger: { debug() {} }, handleAutoLogout: async () => {},
+        getPublicConfigAndCheckApplication: async () => {}, updateSiteInfo: async () => {},
     });
     context.CoreSites = sites;
     const handler = new context.types.CoreCustomURLSchemesProvider();
@@ -670,7 +715,7 @@ function realNativeHandler(gateForToken, options = {}) {
             try { return await handler.handleCustomURL(url, attempt); }
             catch (error) { state.unexpectedError = error.message; throw error; }
         },
-        state, sites,
+        state, sites, db, close, folder,
     };
 }
 
@@ -718,11 +763,17 @@ test('P0 PENDENTE: core handler in flight must not activate A or navigate after 
 
 test('a cancelled attempt cannot publish after its secure credential write returns',async()=>{
     const durableA=deferred();
+    const handlerA=deferred();
     const gateForToken=token=>({promise:Promise.resolve({
         siteurl:'https://academico.ava.ifrn.edu.br',username:token==='SYNTHETIC_A'?'synthetic-A':'synthetic-B',
     })});
     const native=realNativeHandler(gateForToken,{durableGateForToken:token=>token==='SYNTHETIC_A'?durableA:undefined});
-    const {MoodleSiteService,state}=loadService({coreHandler:native.accept,coreSites:native.sites});
+    const coreHandler = (url, attempt) => {
+        const result = native.accept(url, attempt);
+        if (url.endsWith('token=synthetic-a')) result.then(handlerA.resolve, handlerA.resolve);
+        return result;
+    };
+    const {MoodleSiteService,state}=loadService({coreHandler,coreSites:native.sites});
     const service=Object.create(MoodleSiteService.prototype);
     service.courseOAuthBrowserSubscriptions=[];
     state().session.set('ifrn_username','synthetic-A');
@@ -748,6 +799,7 @@ test('a cancelled attempt cannot publish after its secure credential write retur
     assert.equal(await outcomeB,undefined);
 
     durableA.resolve();
+    await handlerA.promise;
     await outcomeA;
     assert.equal(native.state.attemptRecord.owner,'synthetic-b');
     assert.equal(native.state.attemptRecord.state,'committed');
@@ -843,3 +895,465 @@ test('native contract fixture accepts a valid synthetic token and creates one se
         logins:native.state.logins,navigations:native.state.navigations},
         {current:'synthetic-a-synthetic-owner',persisted:1,logins:1,navigations:1});
 });
+
+// P0.4 durable session isolation and activation ACK tests (always active)
+{
+    const syntheticSite = 'https://academico.ava.ifrn.edu.br';
+    const syntheticOwner = 'synthetic-owner';
+    const syntheticInfo = { siteurl: syntheticSite, username: syntheticOwner };
+    const syntheticCallback = 'moodlemobile://token=synthetic-a';
+
+    function startSyntheticAttempt(sites, owner = syntheticOwner, epoch = 'synthetic-epoch') {
+        return sites.beginSessionAttempt(owner, epoch, () => true, username => username === owner, syntheticSite);
+    }
+
+    function syntheticInfoGate() {
+        return { promise: Promise.resolve(syntheticInfo) };
+    }
+
+    test('P0.4 durable activation waits for the final SQLite ACK and a stale rollback leaves the newer session intact', async () => {
+        const ack = deferred();
+        const committing = deferred();
+        let firstCommit = true;
+        const native = realNativeHandler(syntheticInfoGate, {
+            afterActivationCommit: async () => {
+                if (!firstCommit) return;
+                firstCommit = false;
+                committing.resolve();
+                await ack.promise;
+            },
+        });
+        const first = await startSyntheticAttempt(native.sites);
+        const firstResult = assert.rejects(native.accept(syntheticCallback, first), /substituída|cancelada/);
+        await committing.promise;
+        assert.equal(native.state.attemptRecord.activated, 1, 'SQLite has committed while the JS ACK is held');
+        assert.equal(native.state.logins, 0);
+        assert.equal(native.state.navigations, 0);
+        assert.equal(native.sites.getCurrentSite(), undefined);
+
+        await native.sites.cancelSessionAttempt(first);
+        const second = await startSyntheticAttempt(native.sites);
+        await native.accept('moodlemobile://token=synthetic-b', second);
+        ack.resolve();
+        await firstResult;
+        assert.equal(native.state.attemptRecord.attemptId, second.attemptId);
+        assert.deepEqual([...native.state.secureCollections.keys()], [`ifrn-session-${second.attemptId}`]);
+        assert.equal(native.state.logins, 1);
+        assert.equal(native.state.navigations, 1);
+    });
+
+    test('P0.4 partial SecureStorage write is discarded and a new attempt can publish', async () => {
+        const options = { partialSecureWrite: true };
+        const native = realNativeHandler(syntheticInfoGate, options);
+        const first = await startSyntheticAttempt(native.sites);
+        await assert.rejects(native.accept(syntheticCallback, first), /incomplete secure write/);
+        assert.equal(native.state.persisted, 0);
+        assert.equal(native.state.secureCollections.size, 0);
+        assert.equal(native.state.logins, 0);
+        options.partialSecureWrite = false;
+        const retry = await startSyntheticAttempt(native.sites);
+        await native.accept('moodlemobile://token=synthetic-b', retry);
+        assert.equal(native.state.attemptRecord.attemptId, retry.attemptId);
+        assert.equal(native.state.logins, 1);
+    });
+
+    test('P0.4 partial SQLite activation rolls back the sites row and never activates the candidate', async () => {
+        const native = realNativeHandler(syntheticInfoGate, {
+            sqliteFault: kind => kind === 'activation' ? 'reject-before-commit' : undefined,
+        });
+        const attempt = await startSyntheticAttempt(native.sites);
+        await assert.rejects(native.accept(syntheticCallback, attempt), /resultado da publicação Moodle desconhecido/i);
+        assert.equal(native.state.attemptRecord.activated, 0);
+        assert.equal(native.state.persisted, 0);
+        assert.equal(native.state.logins, 0);
+        assert.equal(native.state.navigations, 0);
+        assert.equal(await native.sites.getStoredCurrentSiteId(), '');
+
+        native.close();
+        const reopened = realNativeHandler(syntheticInfoGate, {
+            folder: native.folder, secureCollections: native.state.secureCollections,
+        });
+        assert.equal(await reopened.sites.getStoredCurrentSiteId(), '', 'restart cannot publish the staged candidate');
+    });
+
+    test('P0.4 interrupted recovery reopens SQLite and requires the same owner and complete credentials', async () => {
+        const native = realNativeHandler(syntheticInfoGate, {
+            sqliteFault: kind => kind === 'activation' ? 'lost-ack' : undefined,
+        });
+        const attempt = await startSyntheticAttempt(native.sites);
+        await assert.rejects(native.accept(syntheticCallback, attempt), /resultado da publicação Moodle desconhecido/i);
+        assert.equal(native.state.attemptRecord.activated, 1);
+        assert.equal(await native.sites.getStoredCurrentSiteId(), '', 'a lost ACK is quarantined in the same runtime');
+        assert.equal(native.state.logins, 0);
+        const siteId = native.state.attemptRecord.siteId;
+        const secureCollections = native.state.secureCollections;
+        native.close();
+
+        const secureRead = deferred();
+        const resumeRead = deferred();
+        const interrupted = realNativeHandler(syntheticInfoGate, {
+            folder: native.folder, secureCollections,
+            beforeSecureRead: async () => {
+                secureRead.resolve();
+                await resumeRead.promise;
+            },
+        });
+        const recovery = assert.rejects(interrupted.sites.getStoredCurrentSiteId(), /closed|not open/i);
+        await secureRead.promise;
+        interrupted.close();
+        resumeRead.resolve();
+        await recovery;
+
+        const otherAccount = realNativeHandler(syntheticInfoGate, {
+            folder: native.folder, secureCollections, owner: 'synthetic-other',
+        });
+        assert.equal(await otherAccount.sites.getStoredCurrentSiteId(), '');
+        otherAccount.close();
+
+        const restored = realNativeHandler(syntheticInfoGate, { folder: native.folder, secureCollections });
+        assert.equal(await restored.sites.getStoredCurrentSiteId(), siteId);
+        assert.equal(restored.state.logins, 0, 'recovery must not replay the old callback event');
+        assert.equal(restored.state.navigations, 0);
+        secureCollections.set(`ifrn-session-${attempt.attemptId}`, { token: 'SYNTHETIC_A' });
+        assert.equal(await restored.sites.getStoredCurrentSiteId(), '', 'a partial credential is never restored');
+    });
+
+    test('P0.4 logout survives reopening SQLite and re-entry reserves a newer generation', async () => {
+        const native = realNativeHandler(syntheticInfoGate);
+        const first = await startSyntheticAttempt(native.sites);
+        await native.accept(syntheticCallback, first);
+        await native.sites.removeStoredCurrentSite();
+        const tombstone = native.state.attemptRecord;
+        assert.equal(tombstone.state, 'logged-out');
+        native.close();
+        const reopened = realNativeHandler(syntheticInfoGate, {
+            folder: native.folder, secureCollections: native.state.secureCollections,
+        });
+        assert.equal(await reopened.sites.getStoredCurrentSiteId(), '');
+        const retry = await startSyntheticAttempt(reopened.sites, syntheticOwner, 'next-epoch');
+        assert.ok(retry.generation > tombstone.generation);
+        assert.equal(retry.previousSiteId, undefined);
+        await reopened.accept('moodlemobile://token=synthetic-b', retry);
+        assert.equal(reopened.state.logins, 1);
+    });
+
+    test('P0.4 another attempt invalidates a restored site before it becomes current', async () => {
+        const native = realNativeHandler(syntheticInfoGate);
+        const first = await startSyntheticAttempt(native.sites);
+        await native.accept(syntheticCallback, first);
+        native.close();
+
+        const loadingSite = deferred();
+        const resolveSite = deferred();
+        const reopened = realNativeHandler(syntheticInfoGate, {
+            folder: native.folder,
+            secureCollections: native.state.secureCollections,
+            beforeLoadSite: async () => {
+                loadingSite.resolve();
+                await resolveSite.promise;
+            },
+        });
+        const restoration = reopened.sites.restoreSession();
+        await Promise.race([loadingSite.promise, restoration.then(() => {
+            throw new Error('The recovery ended before reaching the site load.');
+        })]);
+        await startSyntheticAttempt(reopened.sites, 'synthetic-other', 'next-epoch');
+        resolveSite.resolve();
+        await restoration;
+        assert.equal(reopened.sites.getCurrentSite(), undefined);
+        assert.equal(reopened.state.logins, 0);
+    });
+
+    test('P0.4 one attempt has one publication, one LOGIN and one route dispatch', async () => {
+        const native = realNativeHandler(syntheticInfoGate);
+        const attempt = await startSyntheticAttempt(native.sites);
+        await native.accept(syntheticCallback, attempt);
+        await assert.rejects(native.accept(syntheticCallback, attempt), /não aceita outro retorno/);
+        await assert.rejects(native.accept('moodlemobile://token=synthetic-b', attempt), /não aceita outro retorno/);
+        await native.sites.login(native.state.attemptRecord.siteId, attempt);
+        assert.equal(native.state.secureWrites, 1);
+        assert.equal(native.state.persisted, 1);
+        assert.equal(native.state.logins, 1);
+        assert.equal(native.state.navigations, 1);
+    });
+
+
+
+    test('P0.4 recovery and two new attempts allow only the newest generation to publish', async () => {
+        const origin = realNativeHandler(syntheticInfoGate);
+        const first = await startSyntheticAttempt(origin.sites);
+        await origin.accept(syntheticCallback, first);
+        origin.close();
+
+        const entered = deferred();
+        const resume = deferred();
+        const reopened = realNativeHandler(syntheticInfoGate, {
+            folder: origin.folder, secureCollections: origin.state.secureCollections,
+            beforeLoadSite: async () => { entered.resolve(); await resume.promise; },
+        });
+        const restore = reopened.sites.restoreSession();
+        await Promise.race([entered.promise, restore.then(() => { throw Error('Recovery did not reach its read barrier'); })]);
+        const second = await startSyntheticAttempt(reopened.sites);
+        const third = await startSyntheticAttempt(reopened.sites);
+        resume.resolve();
+        await restore;
+        await assert.rejects(reopened.accept(syntheticCallback, second));
+        await reopened.accept('moodlemobile://token=synthetic-b', third);
+        assert.equal(reopened.state.attemptRecord.attemptId, third.attemptId);
+        assert.ok(third.generation > second.generation);
+        assert.equal(reopened.state.logins, 1);
+        assert.equal(reopened.state.navigations, 1);
+    });
+
+    test('P0.4 startup retires only inventoried cancelled versions and retries a failed deletion', async () => {
+        const origin = realNativeHandler(syntheticInfoGate, {
+            sqliteFault: kind => kind === 'activation' ? 'reject-before-commit' : undefined,
+        });
+        const attempt = await startSyntheticAttempt(origin.sites);
+        const key = 'ifrn-session-' + attempt.attemptId;
+        const unknown = 'ifrn-session-00000000-0000-0000-0000-000000000000';
+        await assert.rejects(origin.accept(syntheticCallback, attempt), /desconhecido/i);
+        await assert.rejects(startSyntheticAttempt(origin.sites), /desconhecido/i);
+        origin.state.secureCollections.set(unknown, { token: 'LEGACY_UNINVENTORIED' });
+        assert.ok(origin.state.secureCollections.has(key));
+        assert.equal(origin.state.inventory.length, 1);
+        origin.close();
+
+        const failures = realNativeHandler(syntheticInfoGate, {
+            folder: origin.folder, secureCollections: origin.state.secureCollections,
+            beforeDeleteCollection: async () => { throw Error('synthetic delete failure'); },
+        });
+        await failures.sites.reconcileSessionCredentials();
+        assert.equal(failures.state.inventory.length, 1);
+        assert.ok(failures.state.secureCollections.has(key));
+        assert.equal(failures.state.attemptRecord.activated, 0);
+        failures.close();
+
+        const restarted = realNativeHandler(syntheticInfoGate, {
+            folder: origin.folder, secureCollections: origin.state.secureCollections,
+        });
+        await restarted.sites.reconcileSessionCredentials();
+        assert.equal(restarted.state.inventory.length, 0);
+        assert.ok(!restarted.state.secureCollections.has(key));
+        assert.ok(restarted.state.secureCollections.has(unknown));
+        assert.equal(await restarted.sites.getStoredCurrentSiteId(), '');
+        assert.equal(restarted.state.logins, 0);
+    });
+
+    test('P0.4 startup retries retirement when the process loses the deletion ACK', async () => {
+        const origin = realNativeHandler(syntheticInfoGate, {
+            sqliteFault: kind => kind === 'activation' ? 'reject-before-commit' : undefined,
+        });
+        const attempt = await startSyntheticAttempt(origin.sites);
+        await assert.rejects(origin.accept(syntheticCallback, attempt), /desconhecido/i);
+        origin.close();
+        const interrupted = realNativeHandler(syntheticInfoGate, {
+            folder: origin.folder, secureCollections: origin.state.secureCollections,
+            beforeDeleteCollection: async key => {
+                origin.state.secureCollections.delete(key);
+                throw Error('synthetic deletion applied, ACK lost');
+            },
+        });
+        await interrupted.sites.reconcileSessionCredentials();
+        assert.equal(interrupted.state.secureCollections.size, 0);
+        assert.equal(interrupted.state.inventory.length, 1);
+        interrupted.close();
+        const restarted = realNativeHandler(syntheticInfoGate, {
+            folder: origin.folder, secureCollections: origin.state.secureCollections,
+        });
+        await restarted.sites.reconcileSessionCredentials();
+        assert.equal(restarted.state.inventory.length, 0);
+        assert.equal(restarted.state.secureCollections.size, 0);
+    });
+
+    test('P0.4 logout retains saved account and same-account replacement retires only the old generation', async () => {
+        const origin = realNativeHandler(syntheticInfoGate);
+        const first = await startSyntheticAttempt(origin.sites);
+        await origin.accept(syntheticCallback, first);
+        await origin.sites.removeStoredCurrentSite();
+        const generation = origin.state.attemptRecord.generation;
+        origin.close();
+        const reopened = realNativeHandler(syntheticInfoGate, {
+            folder: origin.folder, secureCollections: origin.state.secureCollections,
+        });
+        await reopened.sites.reconcileSessionCredentials();
+        assert.equal(await reopened.sites.getStoredCurrentSiteId(), '');
+        assert.ok(reopened.state.secureCollections.has('ifrn-session-' + first.attemptId));
+        const next = await startSyntheticAttempt(reopened.sites, syntheticOwner, 'next-epoch');
+        assert.ok(next.generation > generation);
+        await reopened.accept(syntheticCallback, next);
+        reopened.close();
+        const final = realNativeHandler(syntheticInfoGate, {
+            folder: origin.folder, secureCollections: origin.state.secureCollections,
+        });
+        await final.sites.reconcileSessionCredentials();
+        assert.deepEqual([...final.state.secureCollections.keys()], ['ifrn-session-' + next.attemptId]);
+        assert.equal(final.state.attemptRecord.attemptId, next.attemptId);
+    });
+
+    test('P0.4 real SecureStorage bridge requires the native receipt and complete readback', async () => {
+        const pluginPath = 'cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts';
+        const data = { token: 'SYNTHETIC_A', privateToken: '' };
+        let receipt;
+        let stored = {};
+        const calls = [];
+        const { SecureStorage } = loadCommonJS(pluginPath, {
+            cordova: { exec(success, _reject, _service, action) {
+                calls.push(action);
+                success(action === 'storeDurable' ? receipt : stored);
+            } },
+        });
+        const storage = new SecureStorage();
+        await assert.rejects(storage.storeDurable(data, 'synthetic'), /did not acknowledge/);
+        assert.deepEqual(calls, ['storeDurable'], 'a legacy ACK must not be upgraded by in-memory readback');
+        receipt = 'ifrn-secure-commit-v1';
+        stored = { token: data.token };
+        await assert.rejects(storage.storeDurable(data, 'synthetic'), /incomplete credential/);
+        stored = data;
+        await storage.storeDurable(data, 'synthetic');
+        assert.deepEqual(calls, ['storeDurable', 'storeDurable', 'get', 'storeDurable', 'get']);
+    });
+}
+
+// P0.4 V4 visible quarantine and V5.6 SQLite PRAGMA tests (always active)
+{
+    test('P0.4 V4 can complete the first course SSO without an existing WebView epoch', async () => {
+        const native = realNativeHandler(() => ({ promise: Promise.resolve({
+            siteurl: 'https://academico.ava.ifrn.edu.br', username: 'synthetic-owner',
+        }) }));
+        const { MoodleSiteService, state } = loadService({ coreHandler: native.accept, coreSites: native.sites });
+        const service = Object.create(MoodleSiteService.prototype);
+        service.courseOAuthBrowserSubscriptions = [];
+        const session = state().session;
+        session.delete('ifrn_moodle_session_epoch');
+        const flow = service.openCourseOAuthInApp({ siteUrl: 'https://academico.ava.ifrn.edu.br', config: {} });
+        await new Promise(resolve => setImmediate(resolve));
+        state().subscriptions.get('beforeload')({ url: 'moodlemobile://token=synthetic-a' });
+        await flow;
+        const epoch = session.get('ifrn_moodle_session_epoch');
+        assert.match(epoch, /^\d+$/);
+        assert.equal(native.state.attemptRecord.epoch, epoch);
+        assert.equal(native.state.attemptRecord.activated, 1);
+        assert.equal(native.state.logins, 1);
+    });
+
+    test('P0.4 V4 lost COMMIT ACK escapes the actual SSO handler even when CoreConfig never settles', async () => {
+        const native = realNativeHandler(() => ({ promise: Promise.resolve({
+            siteurl: 'https://academico.ava.ifrn.edu.br', username: 'synthetic-owner',
+        }) }), { sqliteFault: kind => kind === 'activation' ? 'lost-ack' : undefined });
+        let cleanupCalls = 0;
+        const { MoodleSiteService, state } = loadService({
+            coreHandler: native.accept, coreSites: native.sites,
+            deleteConfig: () => { cleanupCalls++; return new Promise(() => {}); },
+        });
+        const service = Object.create(MoodleSiteService.prototype);
+        service.courseOAuthBrowserSubscriptions = [];
+        const flow = assert.rejects(service.openCourseOAuthInApp({
+            siteUrl: 'https://academico.ava.ifrn.edu.br', config: {},
+        }), /resultado da publicação Moodle desconhecido/i);
+        await new Promise(resolve => setImmediate(resolve));
+        state().subscriptions.get('beforeload')({ url: 'moodlemobile://token=synthetic-a' });
+        let timeout;
+        try {
+            await Promise.race([flow, new Promise((_, reject) => {
+                timeout = setTimeout(() => reject(Error('SSO remained blocked behind CoreConfig')), 1200);
+            })]);
+        } finally {
+            clearTimeout(timeout);
+        }
+        assert.equal(service.courseSessionQuarantined, true);
+        assert.equal(cleanupCalls, 0);
+        assert.equal(native.state.logins, 0);
+        assert.equal(native.state.navigations, 0);
+        assert.equal(native.state.attemptRecord.activated, 1, 'COMMIT was applied before the synthetic ACK loss');
+        assert.equal(state().browserClosed, true);
+        await assert.rejects(service.startSuapOAuthLogin(), /desconhecido/);
+        assert.equal(await service.resumePendingOAuthCourse(), false);
+    });
+
+    test('P0.4 V4 handles a rejected CoreConfig cleanup and preserves an ordinary SSO failure', async () => {
+        let cleanupCalls = 0;
+        const { MoodleSiteService, state } = loadService({
+            acceptToken: async () => { throw Error('Synthetic rejected token'); },
+            deleteConfig: async () => { cleanupCalls++; throw Error('Synthetic CoreConfig error'); },
+        });
+        const service = Object.create(MoodleSiteService.prototype);
+        service.courseOAuthBrowserSubscriptions = [];
+        const flow = assert.rejects(service.openCourseOAuthInApp({
+            siteUrl: 'https://academico.ava.ifrn.edu.br', config: {},
+        }), /validar a conexão automática deste curso/);
+        await new Promise(resolve => setImmediate(resolve));
+        state().subscriptions.get('beforeload')({ url: 'moodlemobile://token=synthetic-a' });
+        await flow;
+        assert.equal(cleanupCalls, 1);
+        assert.equal(service.courseSessionQuarantined, false);
+        assert.equal(state().browserClosed, true);
+    });
+
+    test('P0.4 V5.6 SQLiteDB test double reproduces getRecordSql LIMIT 0, 1 rejection on PRAGMA', async () => {
+        const native = realNativeHandler(() => ({ promise: Promise.resolve({
+            siteurl: 'https://academico.ava.ifrn.edu.br', username: 'synthetic-owner',
+        }) }));
+        await assert.rejects(
+            () => native.db.getRecordSql('PRAGMA synchronous'),
+            /near "LIMIT": syntax error/i,
+        );
+        assert.ok(native.state.executedSql.includes('PRAGMA synchronous LIMIT 0, 1'));
+
+        await assert.rejects(
+            () => native.db.getRecordSql('PRAGMA journal_mode'),
+            /near "LIMIT": syntax error/i,
+        );
+        assert.ok(native.state.executedSql.includes('PRAGMA journal_mode LIMIT 0, 1'));
+    });
+
+    test('P0.4 V5.6 beginSessionAttempt queries PRAGMA without LIMIT and fails closed on non-durable SQLite settings', async () => {
+        const durable = realNativeHandler(() => ({ promise: Promise.resolve({
+            siteurl: 'https://academico.ava.ifrn.edu.br', username: 'synthetic-owner',
+        }) }));
+        const attempt = await durable.sites.beginSessionAttempt(
+            'synthetic-owner',
+            'synthetic-epoch',
+            () => true,
+            username => username === 'synthetic-owner',
+            'https://academico.ava.ifrn.edu.br',
+        );
+        assert.equal(attempt.state, 'pending');
+        assert.ok(durable.state.executedSql.includes('PRAGMA synchronous'));
+        assert.ok(durable.state.executedSql.includes('PRAGMA journal_mode'));
+        assert.equal(
+            durable.state.executedSql.some(sql => /^PRAGMA\b/i.test(sql) && /\bLIMIT\b/i.test(sql)),
+            false,
+        );
+
+        const nonDurableSync = realNativeHandler(() => ({ promise: Promise.resolve({
+            siteurl: 'https://academico.ava.ifrn.edu.br', username: 'synthetic-owner',
+        }) }), { setupPragmas: ['PRAGMA synchronous=NORMAL;'] });
+        await assert.rejects(
+            () => nonDurableSync.sites.beginSessionAttempt(
+                'synthetic-owner',
+                'synthetic-epoch',
+                () => true,
+                username => username === 'synthetic-owner',
+                'https://academico.ava.ifrn.edu.br',
+            ),
+            /não confirmou uma configuração durável/i,
+        );
+        assert.equal(nonDurableSync.state.attemptRecord, undefined);
+
+        const nonDurableJournal = realNativeHandler(() => ({ promise: Promise.resolve({
+            siteurl: 'https://academico.ava.ifrn.edu.br', username: 'synthetic-owner',
+        }) }), { setupPragmas: ['PRAGMA journal_mode=MEMORY;'] });
+        await assert.rejects(
+            () => nonDurableJournal.sites.beginSessionAttempt(
+                'synthetic-owner',
+                'synthetic-epoch',
+                () => true,
+                username => username === 'synthetic-owner',
+                'https://academico.ava.ifrn.edu.br',
+            ),
+            /não confirmou uma configuração durável/i,
+        );
+        assert.equal(nonDurableJournal.state.attemptRecord, undefined);
+    });
+}

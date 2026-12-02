@@ -8,7 +8,10 @@ O comando npm run patch:ifrn executa src/MoodleIFRN/patch-moodle-ifrn.js. O scri
 
 - moodle-course/patch-course-menu.cjs;
 - moodle-course/patch-loading-animation.cjs;
-- scripts/apply-versioned-core-patch.cjs, usando patches/tabs-outlet-activated-guard.manifest.json e patches/tabs-outlet-activated-guard.patch (aplicado automaticamente na `release/2.0.1`). O patch experimental P0.4 (`patches/p0.4-session-isolation.manifest.json`) permanece arquivado e desativado na `release/2.0.1`.
+- scripts/apply-versioned-core-patch.cjs, usando:
+  - `patches/tabs-outlet-activated-guard.manifest.json` e `patches/tabs-outlet-activated-guard.patch` (guarda de ativação do outlet);
+  - `patches/p0.4-session-quarantine.manifest.json` e `patches/p0.4-session-quarantine.patch` (isolamento de sessão P0.4, quarentena visível e correção SQLite `PRAGMA synchronous`/`journal_mode` via `getRecordsSql`).
+- O manifesto histórico anterior (`patches/p0.4-session-isolation.manifest.json`) permanece arquivado como referência histórica.
 
 ## O que pode ser alterado
 
@@ -22,14 +25,14 @@ A implementação atual integra rotas e guards IFRN no módulo de login e inicia
 - src/core/features/course/pages/contents/contents.ts e contents.html;
 - src/core/components/loading/core-loading.html;
 - src/core/components/tabs-outlet/tabs-outlet.ts (guarda de ativação do outlet para evitar `Outlet is not activated` e callbacks atrasados em `lastActiveComponent`);
-- src/core/services/urlschemes.ts;
+- src/core/services/urlschemes.ts, src/core/services/sites.ts, src/core/services/database/sites.ts, src/core/features/emulator/classes/SecureStorage.ts, cordova-plugin-moodleapp/src/android/SecureStorage.java e cordova-plugin-moodleapp/src/ts/plugins/SecureStorage.ts (isolamento de sessão P0.4, quarentena visível e leitura durável de `PRAGMA` sem `LIMIT`);
 - angular.json, gulpfile.js, package.json e src/index.html.
 
 O script registra assets do painel e folhas de estilo IFRN, a tarefa Gulp mobilemoodle-ts e os comandos npm patch:ifrn/build:mobilemoodle. Os scripts auxiliares integram o menu e o botão Voltar do curso e ajustam a animação do componente de loading.
 
 O patch versionado `tabs-outlet-activated-guard` usa `scripts/apply-versioned-core-patch.cjs` (`schema: ifrn-core-patch/v1`) sobre `src/core/components/tabs-outlet/tabs-outlet.ts`: protege o subscriber de `activateEvents` contra acesso a `outlet.component` quando `!outlet.isActivated` ou `this.isDestroyed` e descarta eventos atrasados cujo componente não corresponde ao componente ativo atual. O manifesto valida `patchSha256`, `baseSha256` e `postSha256`; é idempotente na segunda execução e interrompe sem gravar se uma futura versão do Moodle alterar `tabs-outlet.ts`. Para reaplicar após atualizar o Moodle Mobile, execute `node src/MoodleIFRN/patch-moodle-ifrn.js` (ou `npm run patch:ifrn`).
 
-Além dessas edições, o manifesto histórico P0.4 permanece preservado em `patches/` (desativado no fluxo oficial da `release/2.0.1`). Não edite hashes de manifestos manualmente para forçar a aplicação.
+O patch versionado `p0.4-session-quarantine` (`schema: ifrn-core-patch/v1`) aplica os 6 arquivos de núcleo/plugin do isolamento de sessão P0.4 com quarentena visível e correção V5.6 de `PRAGMA synchronous`/`journal_mode` via `getRecordsSql`. O build nativo (`src/MoodleIFRN/build-native.mjs`) valida esse estado via `assertP04SessionQuarantineCore`. O manifesto histórico anterior (`p0.4-session-isolation`) permanece preservado em `patches/`. Não edite hashes de manifestos manualmente para forçar a aplicação.
 
 ## Fluxo recomendado após atualizar Moodle Mobile
 
@@ -62,7 +65,7 @@ Esse comando compila o painel local TypeScript/SCSS e sincroniza assets. Ele nã
 
 ## Modos restritos
 
-O script também reconhece --course-menus-only, --mobile-auth-callback-only e --tabs-outlet-only. Esses modos mexem em trechos do núcleo e devem ser utilizados apenas em uma atualização em que o mantenedor confirmou que esse patch isolado é desejado.
+O script também reconhece `--course-menus-only`, `--mobile-auth-callback-only`, `--tabs-outlet-only` e `--p04-session-only`. Esses modos mexem em trechos do núcleo e devem ser utilizados apenas em uma atualização em que o mantenedor confirmou que esse patch isolado é desejado.
 
 ## Reversão e manutenção
 
