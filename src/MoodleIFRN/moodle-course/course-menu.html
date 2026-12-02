@@ -73,6 +73,15 @@
                             </span>
                         </button>
 
+                        <button type="button" class="ifrn-ava-nav-btn"
+                            [disabled]="busy" (click)="choose('summary')">
+                            <ion-icon name="fas-circle-info" aria-hidden="true" />
+                            <span>
+                                <strong>Detalhes da disciplina</strong>
+                                <small>Resumo e informações da disciplina</small>
+                            </span>
+                        </button>
+
                         <div class="ifrn-ava-sidebar__divider" aria-hidden="true"></div>
 
                         <button type="button" class="ifrn-ava-nav-btn" [disabled]="busy"
@@ -81,6 +90,15 @@
                             <span>
                                 <strong>Acessibilidade</strong>
                                 <small>Contraste e zoom</small>
+                            </span>
+                        </button>
+
+                        <button type="button" class="ifrn-ava-nav-btn" [disabled]="busy"
+                            (click)="choose('help')">
+                            <ion-icon name="fas-question" aria-hidden="true" />
+                            <span>
+                                <strong>Ajuda</strong>
+                                <small>Central de Ajuda, Ouvidoria e Contatos</small>
                             </span>
                         </button>
                     </nav>

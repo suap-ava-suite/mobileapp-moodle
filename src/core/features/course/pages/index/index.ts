@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { IfrnCourseHeaderComponent } from '@/MoodleIFRN/moodle-course/course-header';
 import { Component, HostBinding, OnDestroy, OnInit, inject, viewChild } from '@angular/core';
 import { ActivatedRoute, Params } from '@angular/router';
 
@@ -45,6 +46,7 @@ import { CorePlatform } from '@services/platform';
     templateUrl: 'index.html',
     styleUrl: 'index.scss',
     imports: [
+        IfrnCourseHeaderComponent,
         CoreSharedModule,
     ],
 })

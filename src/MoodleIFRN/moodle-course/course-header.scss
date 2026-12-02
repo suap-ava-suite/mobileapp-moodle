@@ -1,0 +1,681 @@
+@font-face {
+    font-family: 'IFRN Open Sans';
+    src: url('../../core/features/h5p/assets/fonts/open-sans/open-sans-v40-cyrillic_cyrillic-ext_greek_greek-ext_hebrew_latin_latin-ext_math_symbols_vietnamese-700.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+}
+
+:host {
+    display: block;
+    width: 100%;
+    font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+    --ifrn-header-primary: var(--dsgov-blue-70, #1351b4);
+    --ifrn-header-primary-dark: var(--dsgov-blue-80, #0c326f);
+    --ifrn-header-primary-soft: var(--dsgov-bg-blue-light, #f0f5ff);
+    --ifrn-header-surface: var(--dsgov-bg-white, #ffffff);
+    --ifrn-header-text: var(--dsgov-text-darkest, #000000);
+    --ifrn-header-muted: #59636e;
+}
+
+:host(:not([data-header-ready="true"])) {
+    display: none;
+}
+
+.ifrn-course-header__toolbar {
+    --background: var(--ifrn-header-surface);
+    --color: var(--ifrn-header-text);
+    --border-width: 0;
+    --min-height: 105px;
+    --padding-top: 0;
+    --padding-bottom: 0;
+    --padding-start: 0;
+    --padding-end: 0;
+    border-bottom: 0 !important;
+}
+
+.ifrn-course-header__inner {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    min-height: 105px;
+    max-width: 1200px;
+    margin-inline: auto;
+    padding: 5px 10px;
+}
+
+.ifrn-course-header__brand {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 40px;
+}
+
+.ifrn-course-header__brand-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 4px 0 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &:focus-visible {
+        outline: 3px solid var(--ifrn-header-primary);
+        outline-offset: 2px;
+    }
+}
+
+.ifrn-course-header__logo {
+    display: block;
+    flex: 0 0 35px;
+    width: 35px;
+    height: 40px;
+    object-fit: contain;
+}
+
+.ifrn-course-header__title {
+    overflow: hidden;
+    color: var(--ifrn-header-text);
+    font-family: 'IFRN Open Sans', var(--dsgov-font-family, 'Rawline', sans-serif);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ifrn-course-header__toolbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    min-height: 50px;
+}
+
+.ifrn-course-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ifrn-course-header__action,
+.ifrn-course-header__user {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ifrn-header-primary);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &:hover:not(:disabled),
+    &[aria-expanded='true'] {
+        background: var(--ifrn-header-primary-soft);
+    }
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+
+    &:focus-visible {
+        outline: 3px solid var(--ifrn-header-primary);
+        outline-offset: 2px;
+    }
+
+    ion-icon {
+        flex: 0 0 auto;
+    }
+}
+
+.ifrn-course-header__action {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+
+    ion-icon {
+        font-size: 20px;
+        color: currentColor;
+    }
+}
+
+.ifrn-course-header__icon {
+    display: block;
+    flex: 0 0 auto;
+    background-color: currentColor;
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: contain;
+}
+
+.ifrn-course-header__icon--accessibility {
+    width: 22px;
+    height: 22px;
+    mask-image: url('../mobilemoodle/static/theme/ifrn/img/fa5-solid/universal-access.svg');
+}
+
+.ifrn-course-header__user {
+    gap: 2px;
+    min-width: 76px;
+    min-height: 50px;
+    padding-inline: 0;
+    border-radius: 28px;
+}
+
+.ifrn-course-header__avatar {
+    display: grid;
+    flex: 0 0 50px;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    overflow: hidden;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: var(--ifrn-header-primary-soft);
+    color: var(--ifrn-header-primary);
+    font-size: 14px;
+    font-weight: 700;
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+        object-fit: cover;
+    }
+}
+
+.ifrn-course-header__expand {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    color: var(--ifrn-header-text);
+    font-size: 24px;
+}
+
+/* Gavetas laterais (Perfil, Acessibilidade e Menu fallback) —
+ * tokens definidos diretamente nas gavetas pois ion-modal teleporta o conteúdo fora de :host. */
+.ifrn-course-drawer,
+.ifrn-course-a11y-drawer,
+.ifrn-course-profile-drawer {
+    --ifrn-header-primary: #1351b4;
+    --ifrn-header-primary-dark: #0c326f;
+    --ifrn-header-primary-soft: #f0f5ff;
+    --ifrn-header-muted: #59636e;
+}
+
+.ifrn-course-drawer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: #ffffff;
+    color: #333333;
+    font-family: var(--ion-font-family, 'Rawline', sans-serif);
+}
+
+.ifrn-course-drawer__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    padding: 16px;
+    padding-top: calc(16px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+    border-bottom: 1px solid #e6e6e6;
+    background: #ffffff;
+    color: var(--ifrn-header-primary-dark);
+}
+
+.ifrn-course-drawer__title,
+.ifrn-course-drawer__heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--ifrn-header-primary-dark);
+
+    ion-icon {
+        font-size: 1.2rem;
+        color: var(--ifrn-header-primary-dark);
+    }
+}
+
+.ifrn-course-drawer__close {
+    width: 34px;
+    height: 34px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--ifrn-header-primary-dark);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+
+    ion-icon {
+        font-size: 1rem;
+    }
+}
+
+.ifrn-course-drawer__body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 14px 12px max(20px, env(safe-area-inset-bottom));
+}
+
+.ifrn-course-profile__user {
+    margin: 0 8px 2px;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #1b2430;
+}
+
+.ifrn-course-profile__env {
+    margin: 0 8px 14px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ifrn-header-primary);
+}
+
+.ifrn-course-drawer__nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ifrn-course-drawer__divider {
+    height: 1px;
+    margin: 8px 4px;
+    background: #e6e6e6;
+}
+
+.ifrn-course-drawer__btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ifrn-header-primary);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+
+    ion-icon {
+        flex-shrink: 0;
+        font-size: 1.1rem;
+        color: currentColor;
+    }
+
+    span {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    strong {
+        font-size: 0.94rem;
+        font-weight: 600;
+        line-height: 1.25;
+    }
+
+    small {
+        font-size: 0.75rem;
+        color: var(--ifrn-header-muted);
+    }
+
+    &:hover:not(:disabled),
+    &:focus-visible:not(:disabled) {
+        background: var(--ifrn-header-primary-soft);
+    }
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+}
+
+.ifrn-course-drawer__btn--danger {
+    color: #b42318;
+
+    &:hover:not(:disabled),
+    &:focus-visible:not(:disabled) {
+        background: #fdecec;
+    }
+}
+
+/* Gaveta parcial de Acessibilidade (fiel ao Figma DSGOV, ~70% da tela pela esquerda) */
+.ifrn-course-a11y-drawer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: #ffffff;
+    color: #222222;
+    font-family: var(--ion-font-family, 'Rawline', sans-serif);
+    padding-top: max(12px, var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px));
+    padding-bottom: max(16px, var(--ion-safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px));
+}
+
+.ifrn-course-a11y-drawer__top {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 30px;
+    padding: 12px 20px 18px 24px;
+    border-bottom: 1px solid #d9d9d9;
+    flex-shrink: 0;
+}
+
+.ifrn-course-a11y-drawer__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-inline-start: -8px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #333333;
+    cursor: pointer;
+
+    ion-icon {
+        font-size: 28px;
+        width: 28px;
+        height: 28px;
+        color: inherit;
+    }
+
+    &:hover,
+    &:focus-visible {
+        background: var(--ifrn-header-primary-soft);
+    }
+}
+
+.ifrn-course-a11y-drawer__heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: #222222;
+    font-size: 1.2rem;
+    font-weight: 500;
+    line-height: 1.25;
+
+    ion-icon {
+        font-size: 22px;
+        width: 22px;
+        height: 22px;
+        color: #222222;
+        flex-shrink: 0;
+    }
+}
+
+.ifrn-course-a11y-drawer__body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 16px 16px 20px 16px;
+}
+
+.ifrn-course-a11y-drawer__list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ifrn-course-a11y-drawer__item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ifrn-header-primary);
+    text-align: left;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.35;
+    cursor: pointer;
+
+    ion-icon {
+        flex: 0 0 20px;
+        width: 20px;
+        height: 20px;
+        font-size: 18px;
+        color: currentColor;
+    }
+
+    span {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    &:hover,
+    &:focus-visible {
+        background: var(--ifrn-header-primary-soft);
+    }
+
+    &.is-on {
+        background: #eaeff8;
+        color: var(--ifrn-header-primary-dark);
+        font-weight: 700;
+    }
+}
+
+.ifrn-course-a11y-drawer__value {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #555555;
+}
+
+.ifrn-course-a11y-drawer__section-title {
+    display: block;
+    margin: 14px 8px 4px;
+    color: #555555;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+/* Gaveta parcial de Perfil pela direita (padrão perfil2 do Figma) */
+.ifrn-course-profile-drawer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: #ffffff;
+    color: #222222;
+    font-family: var(--ion-font-family, 'Rawline', sans-serif);
+    padding-top: max(12px, var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px));
+    padding-bottom: max(16px, var(--ion-safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px));
+}
+
+.ifrn-course-profile-drawer__top {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 28px;
+    padding: 12px 20px 20px 24px;
+    flex-shrink: 0;
+}
+
+.ifrn-course-profile-drawer__divider {
+    height: 1px;
+    margin: 0 10px;
+    background: #d4d4d4;
+    flex-shrink: 0;
+}
+
+.ifrn-course-profile-drawer__close {
+    align-self: flex-end;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-inline-end: -6px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #333333;
+    cursor: pointer;
+
+    ion-icon {
+        font-size: 30px;
+        width: 30px;
+        height: 30px;
+        color: inherit;
+    }
+
+    &:hover,
+    &:focus-visible {
+        background: var(--ifrn-header-primary-soft);
+    }
+}
+
+.ifrn-course-profile-drawer__name {
+    margin: 0;
+    color: #000000;
+    font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+    font-size: 1.25rem;
+    font-weight: 400;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.ifrn-course-profile-drawer__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 20px 16px 24px;
+}
+
+.ifrn-course-profile-drawer__section-title {
+    display: block;
+    margin: 0 0 12px;
+    color: #555555;
+    font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+    font-size: 0.875rem;
+    font-weight: 400;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.ifrn-course-profile-drawer__list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-inline-start: 16px;
+}
+
+.ifrn-course-profile-drawer__link {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 42px;
+    padding: 6px 4px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ifrn-header-primary);
+    text-align: left;
+    font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+    font-size: 1.0625rem;
+    font-weight: 400;
+    line-height: 1.35;
+    cursor: pointer;
+
+    span {
+        display: inline-block;
+    }
+
+    &:hover:not(:disabled),
+    &:focus-visible:not(:disabled) {
+        background: var(--ifrn-header-primary-soft);
+    }
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+}
+
+.ifrn-course-profile-drawer__link--underlined span {
+    padding-bottom: 3px;
+    border-bottom: 1.5px solid rgba(19, 81, 180, 0.45);
+}
+
+.ifrn-course-profile-drawer__footer {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    padding: 16px 24px calc(24px + max(12px, var(--ion-safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+}
+
+.ifrn-course-profile-drawer__logout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: min(215px, 100%);
+    height: 44px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ifrn-header-primary);
+    color: #ffffff;
+    text-align: center;
+    font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover:not(:disabled),
+    &:focus-visible:not(:disabled) {
+        background: var(--ifrn-header-primary-dark);
+    }
+}
+
+@media (max-width: 359px) {
+    .ifrn-course-header__inner {
+        padding-inline: 8px;
+    }
+
+    .ifrn-course-header__actions {
+        gap: 6px;
+    }
+}

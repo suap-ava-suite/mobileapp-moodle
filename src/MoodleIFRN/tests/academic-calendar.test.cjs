@@ -716,7 +716,8 @@ test('template Angular delega sanitização ao Moodle e SCSS compila grade de se
     assert.equal((course.match(/choose\('calendar'\)/g) ?? []).length, 1);
     assert.ok(course.includes('<ifrn-academic-progress'));
     const painel = fs.readFileSync(path.join(root, '../painel/painel-native.html'), 'utf8');
-    assert.match(painel, /requestCalendar\(\)[\s\S]*?name="fas-calendar-days"[\s\S]*?Calendário/);
+    assert.match(painel, /requestCalendar\(\)[\s\S]*?Calendário/);
+    assert.doesNotMatch(painel, /requestCalendar\(\)[\s\S]*?fas-calendar-days[\s\S]*?<\/button>/);
 });
 
 test('template renderizado por Angular seleciona dias e sanitiza a descrição recebida do Moodle', async () => {

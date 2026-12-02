@@ -1,4 +1,7 @@
 <ion-header [collapsible]="(tabsComponent()?.selectedIndex === 0 || tabsComponent()?.selectedIndex === undefined)">
+    <!-- BEGIN MoodleIFRN course header -->
+    <ifrn-course-header [courseId]="course?.id ?? 0" [courseTitle]="title" (openSummary)="openCourseSummary()" />
+    <!-- END MoodleIFRN course header -->
     <ion-toolbar>
         
         <ion-title>

@@ -19,7 +19,7 @@ import {
 } from './course-accessibility';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
 
-type CourseMenuAction = 'index' | 'blocks' | 'notifications' | 'messages' | 'calendar' | 'accessibility';
+type CourseMenuAction = 'index' | 'blocks' | 'summary' | 'help' | 'notifications' | 'messages' | 'calendar' | 'accessibility';
 
 interface A11yToggle {
     key: IfrnA11yBoolKey;
@@ -98,8 +98,20 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
     private destroyed = false;
     private pendingAction?: CourseMenuAction;
     private readonly calendar = inject(IfrnCalendarNavigationService);
+    private readonly onHeaderMenuRequest = (event: Event): void => {
+        const detail = (event as CustomEvent<{ courseId?: number }>).detail;
+        if (detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
+            return;
+        }
+        event.preventDefault();
+        void this.openMenu();
+    };
 
-    constructor(readonly a11y: IfrnCourseAccessibilityService) {}
+    constructor(readonly a11y: IfrnCourseAccessibilityService) {
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('ifrn:course-menu-open', this.onHeaderMenuRequest);
+        }
+    }
 
     /** Desliza o próprio modal: mantém foco, backdrop e botão Voltar do Ionic. */
     private drawerAnimation(element: HTMLElement, entering: boolean, side: 'left' | 'right'): Animation {
@@ -263,6 +275,20 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
             }
             if (action === 'index') {
                 await this.format?.openCourseIndex();
+            } else if (action === 'summary') {
+                if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+                    window.dispatchEvent(new CustomEvent('ifrn:course-open-summary', {
+                        detail: { courseId: this.courseId },
+                        cancelable: true,
+                    }));
+                }
+            } else if (action === 'help') {
+                if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+                    window.dispatchEvent(new CustomEvent('ifrn:course-open-help', {
+                        detail: { courseId: this.courseId },
+                        cancelable: true,
+                    }));
+                }
             } else if (action === 'calendar') {
                 const course = this.format?.course;
                 await this.calendar.open(this.courseId, course?.id === this.courseId ? course.fullname : undefined);
@@ -306,6 +332,9 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
 
     ngOnDestroy(): void {
         this.destroyed = true;
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+            window.removeEventListener('ifrn:course-menu-open', this.onHeaderMenuRequest);
+        }
         ++this.generation;
         this.pendingAction = undefined;
         this.menuOpen = false;
@@ -330,6 +359,8 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
             case 'notifications': return this.notificationsEnabled
                 && !!site && !site.isFeatureDisabled(ADDONS_NOTIFICATIONS_MENU_FEATURE_NAME);
             case 'calendar': return this.calendarEnabled;
+            case 'summary': return true;
+            case 'help': return true;
             case 'accessibility': return true;
         }
     }

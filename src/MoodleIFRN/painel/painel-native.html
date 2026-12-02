@@ -251,35 +251,118 @@
 </ion-content>
 </div>
 @if (section() !== 'courses' && section() !== 'filter') {
-    <div class="sidebar-modal" [class.sidebar-modal--left]="section() === 'accessibility' || section() === 'help'">
+    <div class="sidebar-modal" [class.sidebar-modal--left]="section() === 'accessibility' || section() === 'help'"
+        [class.sidebar-modal--a11y-drawer]="section() === 'accessibility' || section() === 'help'"
+        [class.sidebar-modal--profile-drawer]="section() === 'profile'">
         <div class="sidebar-modal__backdrop" (click)="closePanel()" aria-hidden="true"></div>
         <section class="sidebar-modal__panel" role="dialog" aria-modal="true" aria-labelledby="native-sidebar-title">
-            <div class="sidebar-modal__header"><div class="sidebar-modal__header-title"><ion-icon [name]="section() === 'help' ? 'help-circle-outline' : section() === 'profile' ? 'person-circle-outline' : 'accessibility-outline'" aria-hidden="true" /><span id="native-sidebar-title">{{ panelTitle() }}</span></div>
-                <button type="button" class="sidebar-modal__close" aria-label="Fechar"
-                    (click)="closePanel()"><ion-icon name="close-outline" aria-hidden="true" /></button>
-            </div>
-            <div class="sidebar-modal__body">
-                @if (section() === 'profile') {
-                    <div class="ava-modal-body"><p class="ava-modal-body__user">{{ data()?.name }}</p><div class="ava-button-options"><span class="modal-content-body-title">Links</span>
-                        <button type="button" class="modal-button-option modal-button-option--with-icon" [disabled]="busy()" (click)="requestCalendar()">
-                            <ion-icon name="fas-calendar-days" aria-hidden="true" /><span>Calendário</span>
-                        </button>
-                        <button type="button" class="modal-button-option" (click)="openProfile.emit()">Perfil no SUAP</button></div>
-                        <button type="button" class="modal-button-option exit-button" [disabled]="busy()" (click)="requestLogout()">Sair</button>
+            @if (section() === 'accessibility' || section() === 'help') {
+                <div class="a11y-drawer__top">
+                    <button type="button" class="a11y-drawer__close" aria-label="Fechar" (click)="closePanel()">
+                        <ion-icon name="close-outline" aria-hidden="true" />
+                    </button>
+                    <div class="a11y-drawer__heading">
+                        <ion-icon [name]="section() === 'help' ? 'fas-question' : 'fas-universal-access'" aria-hidden="true" />
+                        <span id="native-sidebar-title">{{ panelTitle() }}</span>
                     </div>
-                } @else if (section() === 'help') {
-                    <div class="ava-modal-body">@for (link of helpLinks; track link.id) {
-                        @if (link.id === 'ava-moodle') { <span class="modal-content-body-title">Centrais de Atendimento</span> }
-                        <button type="button" class="modal-content-body-help-link" [disabled]="busy()" (click)="openHelp.emit(link.id)">{{ link.title }}</button>
-                    }</div>
-                } @else {
-                    <div class="ava-modal-body accessiblity-options">
-                        @for (option of accessibilityOptions; track option.key) { <div class="custom-checkbox-access"><input type="checkbox" class="checkbox-access-input" [id]="'native-' + option.key" [checked]="accessibility()[option.key]" (change)="toggleAccessibility(option.key)" /><label class="checkbox-access-label" [for]="'native-' + option.key"><span class="label-container"><ion-icon class="icon-id" [name]="option.icon" aria-hidden="true" />{{ option.label }}</span><ion-icon class="icon-checked" name="checkmark-circle" aria-hidden="true" /></label></div> }
-                        <div class="selector-cycle-access"><span>Zoom:</span><button type="button" class="cycle-btn" (click)="cycleZoom()"><ion-icon name="search-outline" aria-hidden="true" /><span>{{ fontScale() }}%</span></button></div>
-                        <div class="selector-cycle-access"><span>Modo de cor:</span><button type="button" class="cycle-btn" (click)="cycleColor()"><ion-icon name="color-palette-outline" aria-hidden="true" /><span>{{ colorModeLabel() }}</span></button></div>
-                    </div>
-                }
-            </div>
+                </div>
+                <div class="sidebar-modal__body a11y-drawer__body">
+                    @if (section() === 'accessibility') {
+                        <nav class="a11y-drawer__list" aria-label="Opções de acessibilidade">
+                            <button type="button" class="a11y-drawer__item" role="switch"
+                                [attr.aria-checked]="accessibility()['highlight_links'] === true"
+                                [class.is-on]="accessibility()['highlight_links'] === true"
+                                (click)="toggleAccessibility('highlight_links')">
+                                <ion-icon name="fas-fill-drip" aria-hidden="true" />
+                                <span>Destacar links</span>
+                            </button>
+                            <button type="button" class="a11y-drawer__item" role="switch"
+                                [attr.aria-checked]="accessibility()['dyslexia_friendly'] === true"
+                                [class.is-on]="accessibility()['dyslexia_friendly'] === true"
+                                (click)="toggleAccessibility('dyslexia_friendly')">
+                                <ion-icon name="fas-font" aria-hidden="true" />
+                                <span>Fonte amigável a disléxicos</span>
+                            </button>
+                            <button type="button" class="a11y-drawer__item" role="switch"
+                                [attr.aria-checked]="accessibility()['high_line_height'] === true"
+                                [class.is-on]="accessibility()['high_line_height'] === true"
+                                (click)="toggleAccessibility('high_line_height')">
+                                <ion-icon name="fas-equals" aria-hidden="true" />
+                                <span>Linhas mais distantes</span>
+                            </button>
+                            <button type="button" class="a11y-drawer__item"
+                                [class.is-on]="colorMode() !== 'default'"
+                                (click)="cycleColor()">
+                                <ion-icon name="fas-palette" aria-hidden="true" />
+                                <span>
+                                    Modo de cor
+                                    @if (colorMode() !== 'default') {
+                                        <small class="a11y-drawer__value">{{ colorModeLabel() }}</small>
+                                    }
+                                </span>
+                            </button>
+                            <button type="button" class="a11y-drawer__item" role="switch"
+                                [attr.aria-checked]="accessibility()['hidden_illustrative_image'] === true"
+                                [class.is-on]="accessibility()['hidden_illustrative_image'] === true"
+                                (click)="toggleAccessibility('hidden_illustrative_image')">
+                                <ion-icon name="fas-images" aria-hidden="true" />
+                                <span>Ocultar imagens ilustrativas</span>
+                            </button>
+                            <button type="button" class="a11y-drawer__item" role="switch"
+                                [attr.aria-checked]="accessibility()['stop_animations'] === true"
+                                [class.is-on]="accessibility()['stop_animations'] === true"
+                                (click)="toggleAccessibility('stop_animations')">
+                                <ion-icon name="fas-circle-pause" aria-hidden="true" />
+                                <span>Parar animações</span>
+                            </button>
+                            <button type="button" class="a11y-drawer__item"
+                                [class.is-on]="fontScale() > 100"
+                                (click)="cycleZoom()">
+                                <ion-icon name="fas-magnifying-glass-plus" aria-hidden="true" />
+                                <span>
+                                    Zoom
+                                    @if (fontScale() > 100) {
+                                        <small class="a11y-drawer__value">{{ fontScale() }}%</small>
+                                    }
+                                </span>
+                            </button>
+                        </nav>
+                    } @else {
+                        <nav class="a11y-drawer__list" aria-label="Links de ajuda">
+                            @for (link of helpLinks; track link.id) {
+                                @if (link.id === 'ava-moodle') {
+                                    <span class="a11y-drawer__section-title">Centrais de Atendimento</span>
+                                }
+                                <button type="button" class="a11y-drawer__item a11y-drawer__help-link"
+                                    [disabled]="busy()" (click)="openHelp.emit(link.id)">
+                                    <span>{{ link.title }}</span>
+                                </button>
+                            }
+                        </nav>
+                    }
+                </div>
+            } @else {
+                <div class="profile-drawer__top">
+                    <button type="button" class="profile-drawer__close" aria-label="Fechar" (click)="closePanel()">
+                        <ion-icon name="close-outline" aria-hidden="true" />
+                    </button>
+                    <h2 id="native-sidebar-title" class="profile-drawer__name">{{ data()?.name || 'Estudante' }}</h2>
+                </div>
+                <div class="profile-drawer__divider" aria-hidden="true"></div>
+                <div class="sidebar-modal__body profile-drawer__body">
+                    <span class="profile-drawer__section-title">LINKS</span>
+                    <nav class="profile-drawer__list" aria-label="Links do perfil">
+                        <button type="button" class="profile-drawer__link profile-drawer__link--underlined"
+                            (click)="openProfile.emit()"><span>Perfil no SUAP</span></button>
+                        <button type="button" class="profile-drawer__link" [disabled]="busy()"
+                            (click)="requestCalendar()"><span>Calendário</span></button>
+                    </nav>
+                </div>
+                <div class="profile-drawer__footer">
+                    <button type="button" class="profile-drawer__logout"
+                        [disabled]="busy()" (click)="requestLogout()">Sair da conta</button>
+                </div>
+            }
         </section>
     </div>
 }

@@ -1,0 +1,245 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+const ts = require('typescript');
+const {
+    patchCourseHeaderTemplate,
+    patchCourseHeaderComponent,
+} = require('../moodle-course/patch-course-menu.cjs');
+
+const courseDir = path.resolve(__dirname, '../moodle-course');
+
+test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSGOV da camada disciplina-conteudos', () => {
+    const html = fs.readFileSync(path.join(courseDir, 'course-header.html'), 'utf8');
+    const scss = fs.readFileSync(path.join(courseDir, 'course-header.scss'), 'utf8');
+    const headerCss = require('sass').compile(path.join(courseDir, 'course-header.scss')).css;
+    const courseCss = require('sass').compile(path.join(courseDir, 'moodle-course.scss')).css;
+
+    // Linha 1: Logo IFRN + Painel AVA
+    assert.ok(html.includes('mobilemoodle/static/theme/ifrn/img/ifrn-logo.png'), 'logo IFRN presente');
+    assert.ok(html.includes('Painel AVA'), 'título Painel AVA presente');
+
+    // Linha 2: 4 ações azuis DSGOV + foto de perfil circular + seta <
+    assert.ok(html.includes('name="fas-ellipsis-vertical"'), 'botão ⋮ presente');
+    assert.ok(html.includes('ifrn-course-header__icon--accessibility'), 'botão acessibilidade presente');
+    assert.ok(html.includes('name="fas-bell"'), 'botão notificações presente');
+    assert.ok(html.includes('name="fas-comments"'), 'botão mensagens presente');
+    assert.ok(html.includes('ifrn-course-header__avatar'), 'avatar do usuário presente');
+    assert.ok(html.includes('name="chevron-back-outline"'), 'seta < ao lado do avatar presente');
+
+    // Proporções DSGOV idênticas ao Painel AVA
+    assert.match(scss, /--min-height:\s*105px/);
+    assert.match(scss, /width:\s*35px;\s*height:\s*40px/);
+    assert.match(scss, /width:\s*50px;\s*height:\s*50px/);
+    assert.match(scss, /width:\s*24px;\s*height:\s*24px/);
+    assert.match(headerCss, /universal-access\.svg/);
+
+    // Integração em page-core-course-index: substitui toolbar nativa antiga e oculta botão flutuante <>
+    assert.match(courseCss, /page-core-course-index:has\(ifrn-course-header\[data-header-ready=["']?true["']?\]\)/);
+    assert.match(courseCss, /\.ifrn-ava-menu-trigger/);
+    assert.match(courseCss, /ifrn-ava-side-modal--right/);
+    assert.match(courseCss, /ifrn-ava-side-modal--a11y-drawer[\s\S]*?--width:\s*min\((?:calc\()?100vw - 102px\)?,\s*380px\)/);
+
+    // Gaveta parcial de acessibilidade e ajuda no Painel AVA e no Curso (~16px antes do perfil em qualquer celular)
+    const painelHtml = fs.readFileSync(path.resolve(__dirname, '../painel/painel-native.html'), 'utf8');
+    const painelCss = require('sass').compile(path.resolve(__dirname, '../painel/painel-native.scss')).css;
+    assert.match(painelCss, /\.sidebar-modal\.sidebar-modal--a11y-drawer\s+\.sidebar-modal__panel[\s\S]*?width:\s*min\((?:calc\()?100vw - 102px\)?,\s*380px\)/);
+    assert.match(painelCss, /\.sidebar-modal\.sidebar-modal--profile-drawer\s+\.sidebar-modal__panel[\s\S]*?width:\s*min\((?:calc\()?100vw - 110px\)?,\s*360px\)/);
+    assert.match(painelHtml, /\[class\.sidebar-modal--a11y-drawer\]="section\(\) === 'accessibility' \|\| section\(\) === 'help'"/);
+    assert.match(painelHtml, /\[class\.sidebar-modal--profile-drawer\]="section\(\) === 'profile'"/);
+    assert.doesNotMatch(painelCss, /\.a11y-drawer__section-title\s*\{[^}]*border-top:/);
+    // Perfil dentro do curso segue perfil2 (sem Painel AVA/Detalhes/Calendário) e Detalhes/Ajuda ficam no menu ⋮
+    const profileStart = html.indexOf('ifrn-course-profile-drawer');
+    const profileSection = html.slice(profileStart);
+    assert.ok(profileSection.includes('Perfil no SUAP'), 'Perfil no SUAP no perfil do curso');
+    assert.ok(profileSection.includes('Sair da conta'), 'Sair da conta no perfil do curso');
+    assert.ok(!profileSection.includes('Calendário'), 'Calendário removido do perfil dentro do curso');
+    assert.ok(!profileSection.includes('Painel AVA'), 'botão Painel AVA removido do perfil do curso');
+    assert.ok(!profileSection.includes('Detalhes'), 'Detalhes da disciplina removido do perfil do curso');
+    const courseMenuHtml = fs.readFileSync(path.join(courseDir, 'course-menu.html'), 'utf8');
+    assert.ok(courseMenuHtml.includes('Detalhes da disciplina'), 'Detalhes da disciplina realocado no menu ⋮');
+    assert.ok(courseMenuHtml.includes('Ajuda'), 'Ajuda adicionada no menu ⋮');
+    assert.match(headerCss, /\.ifrn-course-profile-drawer[\s\S]*?--ifrn-header-primary:\s*#1351b4/);
+});
+
+test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matrícula e aciona menu/perfil/painel', () => {
+    let currentSite = {
+        getId: () => 'site-1',
+        getURL: () => 'https://presencial.ava.ifrn.edu.br',
+        isLoggedOut: () => false,
+        isFeatureDisabled: () => false,
+        getInfo: () => ({
+            username: '20241014040001',
+            fullname: 'Matheus Luiz Soares',
+            userpictureurl: 'https://presencial.ava.ifrn.edu.br/pluginfile.php/1/user/icon/f1',
+        }),
+    };
+    let oauthSnapshot = {
+        identity: '20241014040001',
+        profile: {
+            identificacao: '20241014040001',
+            nome_exibicao: 'Matheus Luiz Soares',
+            nome_usual: 'Matheu Soare',
+            url_foto_150x200: '/media/alunos/20241014040001.jpg',
+        },
+        expiresAt: Date.now() + 60000,
+    };
+    let panelReturns = 0;
+    const dispatched = [];
+    let preventNextMenuEvent = true;
+
+    const moodleSiteMock = {
+        returnToPainelOnCourseExit: () => {
+            panelReturns++;
+            return true;
+        },
+        redirectToPainelAva: () => {
+            panelReturns++;
+        },
+        logoutActiveAccount: async () => undefined,
+    };
+
+    const mocks = {
+        '@angular/core': {
+            Component: () => (c) => c,
+            Input: () => () => undefined,
+            Output: () => () => undefined,
+            EventEmitter: class {
+                emit(val) { this.last = val; }
+            },
+            inject: (token) => {
+                if (token === 'MoodleSiteService') return moodleSiteMock;
+                if (token === 'IfrnCalendarNavigationService') return { available: true, open: async () => undefined };
+                return { open: async () => undefined };
+            },
+        },
+        '@ionic/core': { createAnimation: () => ({}) },
+        '@/core/shared.module': { CoreSharedModule: class {} },
+        '@services/sites': { CoreSites: { getCurrentSite: () => currentSite } },
+        '@services/navigator': { CoreNavigator: { navigateToSitePath: async () => true } },
+        '@services/overlays/alerts': { CoreAlerts: { showError: async () => undefined } },
+        '@addons/messages/services/messages': { AddonMessages: { isPluginEnabled: async () => true } },
+        '@addons/messages/constants': {
+            ADDON_MESSAGES_PAGE_NAME: 'messages',
+            ADDONS_MESSAGES_MENU_FEATURE_NAME: 'messages',
+        },
+        '@addons/notifications/constants': {
+            ADDONS_NOTIFICATIONS_MAIN_PAGE_NAME: 'notifications',
+            ADDONS_NOTIFICATIONS_MENU_FEATURE_NAME: 'notifications',
+        },
+        '../academic-calendar/calendar-navigation.service': { IfrnCalendarNavigationService: 'IfrnCalendarNavigationService' },
+        '../services_mobile/moodle-site.service': { MoodleSiteService: 'MoodleSiteService' },
+        '../services_mobile/suap-profile-browser.service': {
+            SUAP_PROFILE_PAGE: { title: 'Perfil' },
+            SuapProfileBrowserService: 'SuapProfileBrowserService',
+        },
+        '../services_mobile/painel-help-links': {
+            PAINEL_HELP_LINKS: { 'central-ajuda': { title: 'Central de Ajuda' } },
+            getPainelHelpLink: () => ({ title: 'Central de Ajuda' }),
+        },
+        '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => oauthSnapshot },
+        '../services_mobile/ifrn-error-message': { formatIfrnErrorMessage: (_e, fb) => fb },
+        './course-accessibility': { IfrnCourseAccessibilityService: class {} },
+    };
+
+    const FakeCustomEvent = class {
+        constructor(type, init) {
+            this.type = type;
+            this.detail = init?.detail;
+            this.defaultPrevented = false;
+        }
+        preventDefault() { this.defaultPrevented = true; }
+    };
+
+    const context = {
+        exports: {},
+        require: (id) => mocks[id] || {},
+        URL,
+        CustomEvent: FakeCustomEvent,
+        window: {
+            dispatchEvent: (ev) => {
+                dispatched.push(ev);
+                if (preventNextMenuEvent) {
+                    ev.preventDefault();
+                }
+            },
+        },
+        console,
+    };
+
+    vm.runInNewContext(ts.transpileModule(
+        fs.readFileSync(path.join(courseDir, 'course-header.ts'), 'utf8'),
+        { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+    ).outputText, context);
+
+    const a11yMock = { initCalls: 0, init() { this.initCalls++; }, zoomLevel: 100, colorMode: 'default', colorModeLabel: 'Padrão' };
+    const header = new context.exports.IfrnCourseHeaderComponent(a11yMock);
+    header.courseId = 2836;
+
+    // 1) Visível no AVA IFRN e prioriza nome_exibicao verificado (igual ao Painel) sobre nome_usual truncado.
+    assert.equal(header.visible, true);
+    assert.equal(header.userName, 'Matheus Luiz Soares');
+    assert.equal(header.userPhoto, 'https://suap.ifrn.edu.br/media/alunos/20241014040001.jpg');
+    assert.equal(header.userInitials, 'MS');
+
+    // 2) Isolamento de conta: se o cache SUAP for de outra matrícula, NÃO exibe foto de outra conta.
+    oauthSnapshot = {
+        identity: '99999999999999',
+        profile: {
+            identificacao: '99999999999999',
+            nome_usual: 'Outra Pessoa',
+            url_foto_150x200: '/media/alunos/99999999999999.jpg',
+        },
+        expiresAt: Date.now() + 60000,
+    };
+    header.refreshUserIdentity();
+    assert.equal(header.userName, 'Matheus Luiz Soares');
+    assert.equal(header.userPhoto, 'https://presencial.ava.ifrn.edu.br/pluginfile.php/1/user/icon/f1');
+
+    // 3) Menu ⋮ dispara evento e respeita defaultPrevented do IfrnCourseMenuComponent; sem listener, abre fallback.
+    header.openCourseMenu();
+    assert.equal(dispatched.length, 1);
+    assert.equal(dispatched[0].detail.courseId, 2836);
+    assert.equal(header.fallbackMenuOpen, false);
+
+    preventNextMenuEvent = false;
+    header.openCourseMenu();
+    assert.equal(header.fallbackMenuOpen, true);
+
+    // 4) Acessibilidade, Perfil e Retorno ao Painel AVA.
+    header.openAccessibility();
+    assert.equal(header.a11yOpen, true);
+    assert.equal(a11yMock.initCalls, 1);
+
+    header.openProfile();
+    assert.equal(header.profileOpen, true);
+
+    header.returnToPanel();
+    assert.equal(panelReturns, 1);
+    assert.equal(header.profileOpen, false);
+
+    // 5) Site fora do IFRN mantém cabeçalho IFRN oculto.
+    currentSite = { ...currentSite, getURL: () => 'https://moodle.outrodominio.edu.br' };
+    assert.equal(header.visible, false);
+});
+
+test('patch-course-menu.cjs aplica cabeçalho IFRN em cópia limpa de index.{html,ts} e é idempotente', () => {
+    const cleanHtml = `<ion-header [collapsible]="true">\n    <ion-toolbar>\n        <ion-title><h1>Curso</h1></ion-title>\n    </ion-toolbar>\n</ion-header>\n`;
+    const cleanTs = `import { Component } from '@angular/core';\n@Component({\n    selector: 'page-core-course-index',\n    imports: [\n        CoreSharedModule,\n    ],\n})\nexport default class CoreCourseIndexPage {}\n`;
+
+    const patchedHtml1 = patchCourseHeaderTemplate(cleanHtml);
+    const patchedHtml2 = patchCourseHeaderTemplate(patchedHtml1);
+    assert.equal(patchedHtml1, patchedHtml2, 'template do cabeçalho deve ser idempotente');
+    assert.ok(patchedHtml1.includes('<!-- BEGIN MoodleIFRN course header -->'));
+    assert.ok(patchedHtml1.includes('<ifrn-course-header [courseId]="course?.id ?? 0" [courseTitle]="title" (openSummary)="openCourseSummary()" />'));
+
+    const patchedTs1 = patchCourseHeaderComponent(cleanTs);
+    const patchedTs2 = patchCourseHeaderComponent(patchedTs1);
+    assert.equal(patchedTs1, patchedTs2, 'componente do cabeçalho deve ser idempotente');
+    assert.ok(patchedTs1.includes("import { IfrnCourseHeaderComponent } from '@/MoodleIFRN/moodle-course/course-header';"));
+    assert.ok(patchedTs1.includes('IfrnCourseHeaderComponent,'));
+});
