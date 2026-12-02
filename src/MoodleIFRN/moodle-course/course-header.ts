@@ -5,18 +5,31 @@ import { CoreSharedModule } from '@/core/shared.module';
 import { CoreSites } from '@services/sites';
 import { CoreNavigator } from '@services/navigator';
 import { CoreAlerts } from '@services/overlays/alerts';
+import { CoreModals } from '@services/overlays/modals';
 import { AddonMessages } from '@addons/messages/services/messages';
-import { ADDON_MESSAGES_PAGE_NAME, ADDONS_MESSAGES_MENU_FEATURE_NAME } from '@addons/messages/constants';
+import {
+    ADDON_MESSAGES_PAGE_NAME,
+    ADDON_MESSAGES_SETTINGS_PAGE_NAME,
+    ADDONS_MESSAGES_MENU_FEATURE_NAME,
+} from '@addons/messages/constants';
 import {
     ADDONS_NOTIFICATIONS_MAIN_PAGE_NAME,
     ADDONS_NOTIFICATIONS_MENU_FEATURE_NAME,
+    ADDONS_NOTIFICATIONS_SETTINGS_PAGE_NAME,
 } from '@addons/notifications/constants';
+import { ADDONS_BADGES_USER_MENU_FEATURE_NAME } from '@addons/badges/constants';
 import { IfrnCalendarNavigationService } from '../academic-calendar/calendar-navigation.service';
 import { MoodleSiteService } from '../services_mobile/moodle-site.service';
 import { SuapProfileBrowserService } from '../services_mobile/suap-profile-browser.service';
 import { getPainelHelpLink, PAINEL_HELP_LINKS, type PainelHelpLinkId } from '../services_mobile/painel-help-links';
 import { readOAuthProfile } from '../mobilemoodle/core_mobile/oauth-profile';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
+import {
+    getIfrnCurrentLanguage,
+    IFRN_SUPPORTED_LANGUAGES,
+    type IfrnSupportedLanguage,
+    setIfrnUserLanguage,
+} from '../services_mobile/ifrn-language';
 import { IfrnA11yBoolKey, IfrnCourseAccessibilityService } from './course-accessibility';
 
 export const IFRN_OPEN_COURSE_MENU_EVENT = 'ifrn:course-menu-open';
@@ -51,6 +64,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     @Output() readonly openSummary = new EventEmitter<void>();
 
     profileOpen = false;
+    profileView: 'main' | 'preferences' | 'language' = 'main';
     a11yOpen = false;
     helpOpen = false;
     fallbackMenuOpen = false;
@@ -58,6 +72,9 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     photoFailed = false;
     userName = 'Estudante';
     userPhoto = '';
+    currentLanguage: IfrnSupportedLanguage = 'pt-br';
+
+    readonly supportedLanguages = IFRN_SUPPORTED_LANGUAGES;
 
     readonly helpLinks = Object.entries(PAINEL_HELP_LINKS).map(([id, page]) => ({
         id: id as PainelHelpLinkId,
@@ -89,7 +106,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
             return;
         }
         event.preventDefault();
-        this.triggerCourseSummary();
+        void this.triggerCourseSummary();
     };
 
     private readonly onHelpRequest = (event: Event): void => {
@@ -163,6 +180,16 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
     get calendarEnabled(): boolean {
         return this.calendar.available && Number.isSafeInteger(this.courseId) && this.courseId > 0;
+    }
+
+    get badgesAvailable(): boolean {
+        const site = CoreSites.getCurrentSite();
+
+        return !!site && !site.isFeatureDisabled(ADDONS_BADGES_USER_MENU_FEATURE_NAME);
+    }
+
+    get currentLanguageLabel(): string {
+        return this.supportedLanguages.find((lang) => lang.code === this.currentLanguage)?.label ?? 'Português - Brasil';
     }
 
     get zoomLabel(): string {
@@ -306,11 +333,167 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
             return;
         }
         this.refreshUserIdentity();
+        this.currentLanguage = getIfrnCurrentLanguage();
+        this.profileView = 'main';
         this.profileOpen = true;
     }
 
     closeProfile(): void {
         this.profileOpen = false;
+        this.profileView = 'main';
+    }
+
+    openUserPreferences(): void {
+        if (this.busy) {
+            return;
+        }
+        this.currentLanguage = getIfrnCurrentLanguage();
+        this.profileView = 'preferences';
+    }
+
+    backToProfileMain(): void {
+        this.profileView = 'main';
+    }
+
+    openLanguagePreferences(): void {
+        if (this.busy) {
+            return;
+        }
+        this.currentLanguage = getIfrnCurrentLanguage();
+        this.profileView = 'language';
+    }
+
+    backToPreferences(): void {
+        this.profileView = 'preferences';
+    }
+
+    async selectLanguage(language: IfrnSupportedLanguage): Promise<void> {
+        if (this.busy || this.destroyed) {
+            return;
+        }
+        this.busy = true;
+        try {
+            await setIfrnUserLanguage(language);
+            this.currentLanguage = language;
+            this.profileView = 'preferences';
+        } catch (error) {
+            if (!this.destroyed) {
+                await CoreAlerts.showError(
+                    formatIfrnErrorMessage(error, 'Não foi possível alterar o idioma. Tente novamente.'),
+                );
+            }
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    async openNotificationPreferences(): Promise<void> {
+        if (!this.visible || this.busy) {
+            return;
+        }
+        const site = CoreSites.getCurrentSite();
+        if (!site || site.isFeatureDisabled(ADDONS_NOTIFICATIONS_MENU_FEATURE_NAME)) {
+            await CoreAlerts.showError('As preferências de notificação estão desativadas neste ambiente.');
+
+            return;
+        }
+        this.closeProfile();
+        this.busy = true;
+        try {
+            const navigated = await CoreNavigator.navigateToSitePath(
+                `preferences/${ADDONS_NOTIFICATIONS_SETTINGS_PAGE_NAME}`,
+                {
+                    siteId: site.getId(),
+                    preferCurrentTab: true,
+                },
+            );
+            if (!navigated) {
+                throw new Error('Não foi possível abrir as preferências de notificação. Tente novamente.');
+            }
+        } catch (error) {
+            if (!this.destroyed) {
+                await CoreAlerts.showError(
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir as preferências de notificação. Tente novamente.'),
+                );
+            }
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    async openMessagePreferences(): Promise<void> {
+        if (!this.visible || this.busy) {
+            return;
+        }
+        const site = CoreSites.getCurrentSite();
+        if (!site || site.isFeatureDisabled(ADDONS_MESSAGES_MENU_FEATURE_NAME)) {
+            await CoreAlerts.showError('As preferências de mensagens não estão disponíveis neste ambiente.');
+
+            return;
+        }
+        this.closeProfile();
+        this.busy = true;
+        try {
+            const enabled = await AddonMessages.isPluginEnabled(site.getId());
+            if (!enabled) {
+                await CoreAlerts.showError('As mensagens não estão habilitadas neste ambiente.');
+
+                return;
+            }
+            const navigated = await CoreNavigator.navigateToSitePath(
+                `preferences/${ADDON_MESSAGES_SETTINGS_PAGE_NAME}`,
+                {
+                    siteId: site.getId(),
+                    preferCurrentTab: true,
+                },
+            );
+            if (!navigated) {
+                throw new Error('Não foi possível abrir as preferências de mensagens. Tente novamente.');
+            }
+        } catch (error) {
+            if (!this.destroyed) {
+                await CoreAlerts.showError(
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir as preferências de mensagens. Tente novamente.'),
+                );
+            }
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    async openBadges(): Promise<void> {
+        if (!this.visible || this.busy) {
+            return;
+        }
+        const site = CoreSites.getCurrentSite();
+        if (!site || site.isFeatureDisabled(ADDONS_BADGES_USER_MENU_FEATURE_NAME)) {
+            await CoreAlerts.showError('Os emblemas não estão disponíveis neste ambiente.');
+
+            return;
+        }
+        this.closeProfile();
+        this.busy = true;
+        try {
+            const navigated = await CoreNavigator.navigateToSitePath('/badges', {
+                siteId: site.getId(),
+                preferCurrentTab: true,
+                params: {
+                    courseId: 0,
+                    userId: site.getUserId(),
+                },
+            });
+            if (!navigated) {
+                throw new Error('Não foi possível abrir os emblemas. Tente novamente.');
+            }
+        } catch (error) {
+            if (!this.destroyed) {
+                await CoreAlerts.showError(
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir os emblemas. Tente novamente.'),
+                );
+            }
+        } finally {
+            this.busy = false;
+        }
     }
 
     closeA11y(): void {
@@ -392,10 +575,41 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         }
     }
 
-    triggerCourseSummary(): void {
+    async triggerCourseSummary(): Promise<void> {
         this.fallbackMenuOpen = false;
         this.profileOpen = false;
-        this.openSummary.emit();
+        if (!this.visible || this.busy || this.destroyed) {
+            return;
+        }
+        if (!Number.isSafeInteger(this.courseId) || this.courseId <= 0) {
+            this.openSummary.emit();
+
+            return;
+        }
+        this.busy = true;
+        try {
+            const page = await import('@features/course/pages/course-summary/course-summary');
+            if (this.destroyed || !this.visible) {
+                return;
+            }
+            await CoreModals.openSideModal<void>({
+                component: page.default,
+                componentProps: {
+                    courseId: this.courseId,
+                },
+                cssClass: 'ifrn-ava-side-modal ifrn-ava-side-modal--left ifrn-course-summary-modal',
+                enterAnimation: this.menuEnterAnimation,
+                leaveAnimation: this.menuLeaveAnimation,
+            });
+        } catch (error) {
+            if (!this.destroyed) {
+                await CoreAlerts.showError(
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir os detalhes da disciplina. Tente novamente.'),
+                );
+            }
+        } finally {
+            this.busy = false;
+        }
     }
 
     openSuapProfile(): void {

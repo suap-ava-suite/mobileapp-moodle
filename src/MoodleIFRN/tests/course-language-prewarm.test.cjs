@@ -15,20 +15,30 @@ function loadLanguageService() {
     let resolveChange;
     let changeCalls = 0;
     const translations = [];
+    const storage = new Map();
     const module = { exports: {} };
     const CoreLang = {
         getCurrentLanguageSync: () => currentLanguage,
         changeCurrentLanguage: async language => {
             changeCalls++;
+            if (resolveChange === 'immediate') {
+                currentLanguage = language;
+                return;
+            }
             await new Promise(resolve => { resolveChange = resolve; });
             currentLanguage = language;
         },
     };
     const Translate = { setTranslation: (...args) => translations.push(args) };
+    const localStorage = {
+        getItem: key => storage.has(key) ? storage.get(key) : null,
+        setItem: (key, value) => storage.set(key, String(value)),
+    };
 
     vm.runInNewContext(output, {
         module,
         exports: module.exports,
+        localStorage,
         require: id => {
             if (id === '@services/lang') return { CoreLang };
             if (id === '@singletons') return { Translate };
@@ -41,6 +51,7 @@ function loadLanguageService() {
         get changeCalls() { return changeCalls; },
         get translations() { return translations; },
         finishChange: () => resolveChange(),
+        setImmediateMode: () => { resolveChange = 'immediate'; },
         get currentLanguage() { return currentLanguage; },
     };
 }
@@ -59,4 +70,24 @@ test('Painel prewarm and first course click share one pending language change', 
     assert.equal(harness.translations.length, 2);
     await harness.service.useIfrnBrazilianPortuguese();
     assert.equal(harness.changeCalls, 1);
+});
+
+test('explicit user language preference persists and is respected by useIfrnBrazilianPortuguese', async () => {
+    const harness = loadLanguageService();
+    harness.setImmediateMode();
+
+    await harness.service.useIfrnBrazilianPortuguese();
+    assert.equal(harness.currentLanguage, 'pt-br');
+
+    await harness.service.setIfrnUserLanguage('en');
+    assert.equal(harness.currentLanguage, 'en');
+    assert.equal(harness.service.getIfrnCurrentLanguage(), 'en');
+
+    // Reentrar no Painel ou abrir outro curso não sobrescreve o idioma escolhido pelo usuário.
+    await harness.service.useIfrnBrazilianPortuguese();
+    assert.equal(harness.currentLanguage, 'en');
+
+    await harness.service.setIfrnUserLanguage('pt-br');
+    assert.equal(harness.currentLanguage, 'pt-br');
+    assert.equal(harness.service.getIfrnCurrentLanguage(), 'pt-br');
 });

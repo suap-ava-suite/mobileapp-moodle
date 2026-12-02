@@ -118,16 +118,30 @@ html.ifrn-course-context ion-modal core-course-module-summary ion-card:has(ion-i
     display: none;
 }
 
-/* Modal lateral de detalhes do curso: usa os tokens IFRN sem alterar os dados. */
+/* Modal lateral de detalhes do curso: abre pela esquerda com tokens IFRN e sem progressão. */
+html.ifrn-course-context ion-modal.ifrn-ava-side-modal--left.ifrn-course-summary-modal,
 html.ifrn-course-context ion-modal.core-modal-lateral:has(page-core-course-summary) {
+    --width: min(calc(100vw - 56px), 400px);
+    --max-width: calc(100vw - 56px);
+    --height: 100%;
     --background: var(--ifrn-canvas);
-    --border-radius: 16px 0 0 16px;
-    --box-shadow: -8px 0 24px rgb(7 29 65 / 18%);
+    --border-radius: 0 16px 16px 0;
+    --box-shadow: 8px 0 24px rgb(7 29 65 / 18%);
+    --backdrop-opacity: 0.4;
+    --ion-safe-area-top: inherit;
+    --ion-safe-area-bottom: inherit;
+    --ion-safe-area-left: var(--root-safe-area-left, 0px);
+    --ion-safe-area-right: 0px;
 }
 
+html.ifrn-course-context ion-modal.ifrn-ava-side-modal--left.ifrn-course-summary-modal::part(content),
 html.ifrn-course-context ion-modal.core-modal-lateral:has(page-core-course-summary)::part(content) {
+    left: 0;
+    right: auto;
+    height: 100%;
     background: var(--ifrn-canvas);
-    border-inline-start: 3px solid var(--ifrn-primary);
+    border-radius: 0 16px 16px 0;
+    border-inline-end: 3px solid var(--ifrn-primary);
 }
 
 html.ifrn-course-context page-core-course-summary {
@@ -207,25 +221,39 @@ html.ifrn-course-context page-core-course-summary .core-course-shortname {
     font-weight: 600;
 }
 
-html.ifrn-course-context page-core-course-summary .core-course-progress {
-    margin: 8px 0 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--ifrn-border-inner);
-    border-radius: var(--ifrn-radius-lg);
-    background: var(--ifrn-surface);
+html.ifrn-course-context page-core-course-summary ion-chip.core-course-category {
+    --background: #d4e5ff;
+    --color: #155bcb;
+    --ion-color-tint: #d4e5ff;
+    --ion-color-base: #155bcb;
+    --ion-color-shade: #155bcb;
+    background: #d4e5ff;
+    color: #155bcb;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-family: var(--ifrn-font);
+    font-size: 12px;
+    font-weight: 500;
 }
 
-html.ifrn-course-context page-core-course-summary .core-course-progress core-progress-bar {
-    --progressbar-color: var(--ifrn-primary);
-    --progressbar-background: var(--ifrn-border-blue);
-    --text-color: var(--ifrn-active);
-    --height: 10px;
-    width: 100%;
+html.ifrn-course-context page-core-course-summary ion-chip.core-course-category ion-label,
+html.ifrn-course-context page-core-course-summary ion-chip.core-course-category core-format-text {
+    color: inherit;
 }
 
-html.ifrn-course-context page-core-course-summary .core-course-progress .core-progress-text {
-    color: var(--ifrn-active);
-    font-weight: 700;
+:root.dark html.ifrn-course-context page-core-course-summary ion-chip.core-course-category {
+    --background: var(--ifrn-ava-soft, #162438);
+    --color: var(--ifrn-primary, #82b1ff);
+    --ion-color-tint: var(--ifrn-ava-soft, #162438);
+    --ion-color-base: var(--ifrn-primary, #82b1ff);
+    --ion-color-shade: var(--ifrn-primary, #82b1ff);
+    background: var(--ifrn-ava-soft, #162438);
+    color: var(--ifrn-primary, #82b1ff);
+}
+
+html.ifrn-course-context page-core-course-summary .core-course-progress,
+html.ifrn-course-context page-core-course-summary ion-item:has(> ion-label > .core-course-progress):not(:has(.core-course-dates)) {
+    display: none;
 }
 
 html.ifrn-course-context page-core-course-summary .core-course-dates {
@@ -975,7 +1003,10 @@ body.color_mode_high_contrast page-addon-messages-discussion,
 body.color_mode_high_contrast page-addon-messages-settings,
 body.color_mode_high_contrast page-addon-notifications-list,
 body.color_mode_high_contrast page-addon-notifications-notification,
-body.color_mode_high_contrast page-addon-notifications-settings {
+body.color_mode_high_contrast page-addon-notifications-settings,
+body.color_mode_high_contrast page-addon-badges-user-badges,
+body.color_mode_high_contrast page-addon-badges-issued-badge,
+body.color_mode_high_contrast page-addon-badges-badge-class {
     --ifrn-surface: #111;
     --ifrn-canvas: #000;
     --ifrn-text: #fff;
@@ -1264,7 +1295,10 @@ page-addon-messages-discussion,
 page-addon-messages-settings,
 page-addon-notifications-list,
 page-addon-notifications-notification,
-page-addon-notifications-settings {
+page-addon-notifications-settings,
+page-addon-badges-user-badges,
+page-addon-badges-issued-badge,
+page-addon-badges-badge-class {
     --ifrn-web-menu: var(--ifrn-primary, #1351b4);
     --ifrn-web-menu-dark: var(--ifrn-active, #0c326f);
     --ifrn-web-menu-soft: var(--ifrn-selected, #eaeff8);
@@ -1303,7 +1337,10 @@ page-addon-messages-discussion,
 page-addon-messages-settings,
 page-addon-notifications-list,
 page-addon-notifications-notification,
-page-addon-notifications-settings {
+page-addon-notifications-settings,
+page-addon-badges-user-badges,
+page-addon-badges-issued-badge,
+page-addon-badges-badge-class {
     background: var(--ifrn-canvas);
 
     > ion-header ion-toolbar {

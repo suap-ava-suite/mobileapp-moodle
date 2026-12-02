@@ -52,14 +52,21 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.match(painelHtml, /\[class\.sidebar-modal--a11y-drawer\]="section\(\) === 'accessibility' \|\| section\(\) === 'help'"/);
     assert.match(painelHtml, /\[class\.sidebar-modal--profile-drawer\]="section\(\) === 'profile'"/);
     assert.doesNotMatch(painelCss, /\.a11y-drawer__section-title\s*\{[^}]*border-top:/);
-    // Perfil dentro do curso segue perfil2 (sem Painel AVA/Detalhes/Calendário)
+    // Perfil dentro do curso segue perfil2 (sem Painel AVA/Detalhes/Calendário direto, com Preferências do usuário)
     const profileStart = html.indexOf('ifrn-course-profile-drawer');
     const profileSection = html.slice(profileStart);
     assert.ok(profileSection.includes('Perfil no SUAP'), 'Perfil no SUAP no perfil do curso');
+    assert.ok(profileSection.includes('Preferências do usuário'), 'Preferências do usuário no perfil do curso');
+    assert.ok(profileSection.includes('Preferências de notificação'), 'Preferências de notificação presente');
+    assert.ok(profileSection.includes('Preferências de mensagens'), 'Preferências de mensagens presente');
+    assert.ok(!profileSection.includes('Preferências do calendário'), 'Preferências do calendário removido');
+    assert.ok(profileSection.includes('Gerenciar emblemas'), 'Gerenciar emblemas presente');
+    assert.ok(profileSection.includes('Preferência de idioma'), 'Preferência de idioma presente');
     assert.ok(profileSection.includes('Sair da conta'), 'Sair da conta no perfil do curso');
-    assert.ok(!profileSection.includes('Calendário'), 'Calendário removido do perfil dentro do curso');
+    assert.ok(!profileSection.includes('Calendário'), 'Calendário direto removido do perfil dentro do curso');
     assert.ok(!profileSection.includes('Painel AVA'), 'botão Painel AVA removido do perfil do curso');
     assert.ok(!profileSection.includes('Detalhes'), 'Detalhes da disciplina removido do perfil do curso');
+    assert.match(courseCss, /page-addon-badges-user-badges/);
 
     // Menu ⋮ ("Outros" — camada ellipses do Figma): gaveta parcial esquerda com exatamente 4 itens
     const courseMenuHtml = fs.readFileSync(path.join(courseDir, 'course-menu.html'), 'utf8');
@@ -75,9 +82,10 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.match(headerCss, /\.ifrn-course-profile-drawer[\s\S]*?--ifrn-header-primary:\s*#1351b4/);
 });
 
-test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matrícula e aciona menu/perfil/painel', () => {
+test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matrícula e aciona menu/perfil/painel', async () => {
     let currentSite = {
         getId: () => 'site-1',
+        getUserId: () => 42,
         getURL: () => 'https://presencial.ava.ifrn.edu.br',
         isLoggedOut: () => false,
         isFeatureDisabled: () => false,
@@ -112,6 +120,10 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
         logoutActiveAccount: async () => undefined,
     };
 
+    const openedModals = [];
+    const navigatedPaths = [];
+    let currentLang = 'pt-br';
+    const FakeSummaryPage = class {};
     const mocks = {
         '@angular/core': {
             Component: () => (c) => c,
@@ -129,16 +141,40 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
         '@ionic/core': { createAnimation: () => ({}) },
         '@/core/shared.module': { CoreSharedModule: class {} },
         '@services/sites': { CoreSites: { getCurrentSite: () => currentSite } },
-        '@services/navigator': { CoreNavigator: { navigateToSitePath: async () => true } },
+        '@services/navigator': {
+            CoreNavigator: {
+                navigateToSitePath: async (targetPath, options) => {
+                    navigatedPaths.push({ targetPath, options });
+                    return true;
+                },
+            },
+        },
         '@services/overlays/alerts': { CoreAlerts: { showError: async () => undefined } },
+        '@services/overlays/modals': {
+            CoreModals: {
+                openSideModal: async (opts) => {
+                    openedModals.push(opts);
+                },
+            },
+        },
+        '@features/course/pages/course-summary/course-summary': { default: FakeSummaryPage },
         '@addons/messages/services/messages': { AddonMessages: { isPluginEnabled: async () => true } },
         '@addons/messages/constants': {
             ADDON_MESSAGES_PAGE_NAME: 'messages',
+            ADDON_MESSAGES_SETTINGS_PAGE_NAME: 'messages',
             ADDONS_MESSAGES_MENU_FEATURE_NAME: 'messages',
         },
         '@addons/notifications/constants': {
             ADDONS_NOTIFICATIONS_MAIN_PAGE_NAME: 'notifications',
             ADDONS_NOTIFICATIONS_MENU_FEATURE_NAME: 'notifications',
+            ADDONS_NOTIFICATIONS_SETTINGS_PAGE_NAME: 'notifications',
+        },
+        '@addons/calendar/constants': {
+            ADDON_CALENDAR_PAGE_NAME: 'calendar',
+            ADDONS_CALENDAR_MENU_FEATURE_NAME: 'calendar',
+        },
+        '@addons/badges/constants': {
+            ADDONS_BADGES_USER_MENU_FEATURE_NAME: 'badges',
         },
         '../academic-calendar/calendar-navigation.service': { IfrnCalendarNavigationService: 'IfrnCalendarNavigationService' },
         '../services_mobile/moodle-site.service': { MoodleSiteService: 'MoodleSiteService' },
@@ -152,6 +188,16 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
         },
         '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => oauthSnapshot },
         '../services_mobile/ifrn-error-message': { formatIfrnErrorMessage: (_e, fb) => fb },
+        '../services_mobile/ifrn-language': {
+            IFRN_SUPPORTED_LANGUAGES: [
+                { code: 'pt-br', label: 'Português - Brasil' },
+                { code: 'en', label: 'English' },
+            ],
+            getIfrnCurrentLanguage: () => currentLang,
+            setIfrnUserLanguage: async (lang) => {
+                currentLang = lang;
+            },
+        },
         './course-accessibility': { IfrnCourseAccessibilityService: class {} },
     };
 
@@ -219,13 +265,45 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
     header.openCourseMenu();
     assert.equal(header.fallbackMenuOpen, true);
 
-    // 4) Acessibilidade, Perfil e Retorno ao Painel AVA.
+    // 4) Acessibilidade, Perfil, Detalhes pela esquerda e Retorno ao Painel AVA.
     header.openAccessibility();
     assert.equal(header.a11yOpen, true);
     assert.equal(a11yMock.initCalls, 1);
 
     header.openProfile();
     assert.equal(header.profileOpen, true);
+    assert.equal(header.profileView, 'main');
+
+    // 4b) Submenu Preferências do usuário: 4 opções (notificações, mensagens, emblemas, idioma).
+    header.openUserPreferences();
+    assert.equal(header.profileView, 'preferences');
+    header.openLanguagePreferences();
+    assert.equal(header.profileView, 'language');
+    await header.selectLanguage('en');
+    assert.equal(header.currentLanguage, 'en');
+    assert.equal(header.currentLanguageLabel, 'English');
+    assert.equal(header.profileView, 'preferences');
+
+    await header.openNotificationPreferences();
+    await header.openMessagePreferences();
+    await header.openBadges();
+    assert.deepEqual(
+        navigatedPaths.map((entry) => entry.targetPath),
+        ['preferences/notifications', 'preferences/messages', '/badges'],
+    );
+    assert.equal(navigatedPaths[2].options.params.courseId, 0);
+    assert.equal(navigatedPaths[2].options.params.userId, 42);
+    assert.equal(header.profileOpen, false);
+    assert.equal(header.profileView, 'main');
+
+    await header.triggerCourseSummary();
+    assert.equal(header.profileOpen, false);
+    assert.equal(openedModals.length, 1);
+    assert.equal(openedModals[0].component, FakeSummaryPage);
+    assert.equal(openedModals[0].componentProps.courseId, 2836);
+    assert.equal(openedModals[0].cssClass, 'ifrn-ava-side-modal ifrn-ava-side-modal--left ifrn-course-summary-modal');
+    assert.equal(openedModals[0].enterAnimation, header.menuEnterAnimation);
+    assert.equal(openedModals[0].leaveAnimation, header.menuLeaveAnimation);
 
     header.returnToPanel();
     assert.equal(panelReturns, 1);
