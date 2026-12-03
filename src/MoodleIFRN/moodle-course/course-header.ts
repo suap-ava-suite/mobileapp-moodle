@@ -31,6 +31,7 @@ import {
     setIfrnUserLanguage,
 } from '../services_mobile/ifrn-language';
 import { IfrnA11yBoolKey, IfrnCourseAccessibilityService } from './course-accessibility';
+import { IfrnCourseBreadcrumbComponent } from './course-breadcrumb';
 
 export const IFRN_OPEN_COURSE_MENU_EVENT = 'ifrn:course-menu-open';
 export const IFRN_OPEN_COURSE_SUMMARY_EVENT = 'ifrn:course-open-summary';
@@ -49,7 +50,7 @@ interface A11yToggle {
 @Component({
     selector: 'ifrn-course-header',
     standalone: true,
-    imports: [CoreSharedModule],
+    imports: [CoreSharedModule, IfrnCourseBreadcrumbComponent],
     providers: [IfrnCalendarNavigationService],
     templateUrl: './course-header.html',
     styleUrls: ['./course-header.scss'],
@@ -561,6 +562,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
             return;
         }
         this.fallbackMenuOpen = false;
+        this.closeProfile();
         this.busy = true;
         try {
             await this.calendar.open(this.courseId, this.courseTitle || undefined);

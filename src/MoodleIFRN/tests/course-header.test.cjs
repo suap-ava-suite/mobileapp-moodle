@@ -52,22 +52,24 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.match(painelHtml, /\[class\.sidebar-modal--a11y-drawer\]="section\(\) === 'accessibility' \|\| section\(\) === 'help'"/);
     assert.match(painelHtml, /\[class\.sidebar-modal--profile-drawer\]="section\(\) === 'profile'"/);
     assert.doesNotMatch(painelCss, /\.a11y-drawer__section-title\s*\{[^}]*border-top:/);
-    // Perfil dentro do curso segue perfil2 (sem Painel AVA/Detalhes/Calendário direto, com Preferências do usuário)
+    // Perfil dentro do curso segue a nova camada perfil2 (avatar 50x50 + nome, Calendário e Preferências com ícones, LINKS -> Perfil no SUAP com ícone, Sair da conta)
     const profileStart = html.indexOf('ifrn-course-profile-drawer');
     const profileSection = html.slice(profileStart);
-    assert.ok(profileSection.includes('Perfil no SUAP'), 'Perfil no SUAP no perfil do curso');
+    assert.ok(profileSection.includes('ifrn-course-profile-drawer__avatar'), 'avatar 50x50 no topo do perfil do curso');
+    assert.match(profileSection, /name="fas-calendar-days"[\s\S]*?Calendário[\s\S]*?name="fas-user-gear"[\s\S]*?Preferências do usuário[\s\S]*?name="chevron-forward-outline"[\s\S]*?LINKS[\s\S]*?name="fas-user"[\s\S]*?Perfil no SUAP/);
     assert.ok(!profileSection.includes('ifrn-course-profile-drawer__link--underlined'), 'Perfil no SUAP sem sublinhado no curso');
     assert.ok(!painelHtml.includes('profile-drawer__link--underlined'), 'Perfil no SUAP sem sublinhado no painel');
-    assert.ok(profileSection.includes('Preferências do usuário'), 'Preferências do usuário no perfil do curso');
     assert.ok(profileSection.includes('Preferências de notificação'), 'Preferências de notificação presente');
     assert.ok(profileSection.includes('Preferências de mensagens'), 'Preferências de mensagens presente');
     assert.ok(!profileSection.includes('Preferências do calendário'), 'Preferências do calendário removido');
     assert.ok(profileSection.includes('Gerenciar emblemas'), 'Gerenciar emblemas presente');
     assert.ok(profileSection.includes('Preferência de idioma'), 'Preferência de idioma presente');
     assert.ok(profileSection.includes('Sair da conta'), 'Sair da conta no perfil do curso');
-    assert.ok(!profileSection.includes('Calendário'), 'Calendário direto removido do perfil dentro do curso');
     assert.ok(!profileSection.includes('Painel AVA'), 'botão Painel AVA removido do perfil do curso');
     assert.ok(!profileSection.includes('Detalhes'), 'Detalhes da disciplina removido do perfil do curso');
+    assert.match(headerCss, /\.ifrn-course-profile-drawer__avatar[\s\S]*?width:\s*50px;\s*height:\s*50px/);
+    assert.match(headerCss, /\.ifrn-course-profile-drawer__name[\s\S]*?font-size:\s*21px;\s*font-weight:\s*400;\s*line-height:\s*29px/);
+    assert.match(headerCss, /\.ifrn-course-profile-drawer__topic[\s\S]*?font-size:\s*18px;[\s\S]*?line-height:\s*25px/);
     assert.match(courseCss, /page-addon-badges-user-badges/);
 
     // Menu ⋮ ("Outros" — camada ellipses do Figma): gaveta parcial esquerda com exatamente 4 itens
@@ -208,6 +210,7 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
             },
         },
         './course-accessibility': { IfrnCourseAccessibilityService: class {} },
+        './course-breadcrumb': { IfrnCourseBreadcrumbComponent: class {} },
     };
 
     const FakeCustomEvent = class {

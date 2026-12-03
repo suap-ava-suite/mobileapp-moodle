@@ -326,8 +326,8 @@ page-core-course-index ion-toolbar ion-button {
  * e oculta o botão flutuante antigo (<>) para não duplicar o menu do curso. */
 page-core-course-index:has(ifrn-course-header[data-header-ready="true"]) {
     > ion-header {
-        background: var(--ifrn-surface, #fff);
-        box-shadow: 0 4px 4px rgb(0 0 0 / 25%);
+        background: var(--ion-background-color, var(--ifrn-surface, #fff));
+        box-shadow: none;
         z-index: 4;
     }
 
@@ -342,7 +342,10 @@ page-core-course-index:has(ifrn-course-header[data-header-ready="true"]) {
 
 body.color_mode_high_contrast page-core-course-index:has(ifrn-course-header[data-header-ready="true"]) > ion-header {
     background: #111;
-    box-shadow: 0 2px 0 #fff;
+
+    .ifrn-course-header__toolbar {
+        box-shadow: 0 2px 0 #fff;
+    }
 }
 
 /* Índice lateral da disciplina, aproximado ao drawer do AVA web. */

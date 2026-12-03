@@ -49,6 +49,8 @@
         </div>
     </ion-toolbar>
 
+    <ifrn-course-breadcrumb [courseId]="courseId" [courseTitle]="courseTitle" mode="course" />
+
     <!-- Fallback do menu "Outros" (camada ellipses) quando outra aba do curso está ativa -->
     <ion-modal [isOpen]="fallbackMenuOpen" (didDismiss)="closeFallbackMenu()"
         [enterAnimation]="menuEnterAnimation" [leaveAnimation]="menuLeaveAnimation"
@@ -213,18 +215,47 @@
                             aria-label="Fechar perfil">
                             <ion-icon name="close-outline" aria-hidden="true" />
                         </button>
-                        <h2 class="ifrn-course-profile-drawer__name">{{ userName }}</h2>
+                        <div class="ifrn-course-profile-drawer__identity">
+                            <div class="ifrn-course-profile-drawer__avatar" aria-hidden="true">
+                                @if (userPhoto && !photoFailed) {
+                                    <img [src]="userPhoto" alt="" (error)="onPhotoError()" />
+                                } @else {
+                                    {{ userInitials }}
+                                }
+                            </div>
+                            <h2 class="ifrn-course-profile-drawer__name">{{ userName }}</h2>
+                        </div>
                     </div>
                     <div class="ifrn-course-profile-drawer__divider" aria-hidden="true"></div>
                     <div class="ifrn-course-profile-drawer__body">
-                        <span class="ifrn-course-profile-drawer__section-title">LINKS</span>
-                        <nav class="ifrn-course-profile-drawer__list" aria-label="Links do perfil">
-                            <button type="button" class="ifrn-course-profile-drawer__link"
-                                [disabled]="busy" (click)="openSuapProfile()"><span>Perfil no SUAP</span></button>
-                            <button type="button" class="ifrn-course-profile-drawer__link ifrn-course-profile-drawer__link--submenu"
+                        <nav class="ifrn-course-profile-drawer__topics" aria-label="Opções do perfil">
+                            <button type="button" class="ifrn-course-profile-drawer__topic"
+                                [disabled]="busy || !calendarEnabled" (click)="openCourseCalendar()">
+                                <span class="ifrn-course-profile-drawer__topic-icon" aria-hidden="true">
+                                    <ion-icon name="fas-calendar-days" />
+                                </span>
+                                <span class="ifrn-course-profile-drawer__topic-label">Calendário</span>
+                            </button>
+                            <button type="button" class="ifrn-course-profile-drawer__topic"
                                 [disabled]="busy" (click)="openUserPreferences()">
-                                <span>Preferências do usuário</span>
-                                <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+                                <span class="ifrn-course-profile-drawer__topic-icon" aria-hidden="true">
+                                    <ion-icon name="fas-user-gear" />
+                                </span>
+                                <span class="ifrn-course-profile-drawer__topic-label">Preferências do usuário</span>
+                                <ion-icon class="ifrn-course-profile-drawer__topic-trailing"
+                                    name="chevron-forward-outline" aria-hidden="true" />
+                            </button>
+                        </nav>
+
+                        <span class="ifrn-course-profile-drawer__section-title">LINKS</span>
+
+                        <nav class="ifrn-course-profile-drawer__topics" aria-label="Links do perfil">
+                            <button type="button" class="ifrn-course-profile-drawer__topic ifrn-course-profile-drawer__topic--link"
+                                [disabled]="busy" (click)="openSuapProfile()">
+                                <span class="ifrn-course-profile-drawer__topic-icon ifrn-course-profile-drawer__topic-icon--sm" aria-hidden="true">
+                                    <ion-icon name="fas-user" />
+                                </span>
+                                <span class="ifrn-course-profile-drawer__topic-label">Perfil no SUAP</span>
                             </button>
                         </nav>
                     </div>
