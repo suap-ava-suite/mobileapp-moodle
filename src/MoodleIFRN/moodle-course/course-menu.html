@@ -10,6 +10,94 @@
 
     <ifrn-academic-progress [courseId]="courseId" [siteUrl]="courseSiteUrl" />
 
+    @if (controlsVisible) {
+        <section class="ifrn-course-controls" aria-label="Filtros e exibição das seções da disciplina">
+            <div class="ifrn-course-controls__top">
+                <button type="button" class="ifrn-course-controls__filter-btn"
+                    [attr.aria-expanded]="filtersOpen"
+                    aria-controls="ifrn-course-filters-panel"
+                    [disabled]="busy"
+                    (click)="toggleFilters($event)">
+                    <ion-icon name="fas-filter" aria-hidden="true" />
+                    <span>Filtros</span>
+                    <ion-icon [name]="filtersOpen ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true" />
+                </button>
+
+                @if (activeFilterLabel) {
+                    <button type="button" class="ifrn-course-controls__filter-chip"
+                        aria-label="Filtro de seção ativo"
+                        (click)="toggleFilters($event)">
+                        <span>{{ activeFilterLabel }}</span>
+                        <ion-icon name="chevron-down-outline" aria-hidden="true" />
+                    </button>
+                }
+            </div>
+
+            @if (filtersOpen) {
+                <div id="ifrn-course-filters-panel" class="ifrn-course-filters-panel" role="region" aria-label="Filtrar seções da disciplina">
+                    <div class="ifrn-course-filters-panel__header">
+                        <div class="ifrn-course-filters-panel__title">
+                            <ion-icon name="fas-filter" aria-hidden="true" />
+                            <span>Filtros</span>
+                        </div>
+                        <button type="button" class="ifrn-course-filters-panel__close"
+                            aria-label="Fechar filtros" (click)="closeFilters()">
+                            <ion-icon name="close-outline" aria-hidden="true" />
+                        </button>
+                    </div>
+
+                    <div class="ifrn-course-filters-panel__body">
+                        <label class="ifrn-course-filters-panel__search">
+                            <ion-icon name="search-outline" aria-hidden="true" />
+                            <input #courseFilterSearch type="search" placeholder="Pesquisar seção..."
+                                aria-label="Pesquisar seção da disciplina" autocomplete="off"
+                                [value]="filterSearch" (input)="onFilterSearch(courseFilterSearch.value)" />
+                        </label>
+
+                        <div class="ifrn-course-filters-panel__options" role="radiogroup" aria-label="Seções da disciplina">
+                            <label class="ifrn-course-filters-panel__option">
+                                <input type="radio" name="ifrn-course-filter-section"
+                                    [checked]="draftSectionId === allSectionsId"
+                                    (change)="chooseFilterSection(allSectionsId)" />
+                                <span>Todas as seções</span>
+                            </label>
+
+                            @for (sectionOption of filteredSections; track sectionOption.id) {
+                                <label class="ifrn-course-filters-panel__option">
+                                    <input type="radio" name="ifrn-course-filter-section"
+                                        [checked]="draftSectionId === sectionOption.id"
+                                        (change)="chooseFilterSection(sectionOption.id)" />
+                                    <span>{{ sectionOption.name }}</span>
+                                </label>
+                            } @empty {
+                                <p class="ifrn-course-filters-panel__empty">Nenhuma seção encontrada.</p>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="ifrn-course-filters-panel__footer">
+                        <button type="button" class="ifrn-course-filters-panel__apply" (click)="applyFilters()">
+                            Aplicar filtros
+                        </button>
+                        <button type="button" class="ifrn-course-filters-panel__clear" (click)="clearFilters()">
+                            <ion-icon name="trash-outline" aria-hidden="true" />
+                            <span>Limpar filtros</span>
+                        </button>
+                    </div>
+                </div>
+            }
+
+            <div class="ifrn-course-controls__actions">
+                <button type="button" class="ifrn-course-controls__expand-btn"
+                    [attr.aria-pressed]="allSectionsExpanded"
+                    [disabled]="busy || !canToggleExpandAll"
+                    (click)="toggleExpandAllSections($event)">
+                    {{ allSectionsExpanded ? 'Recolher tudo' : 'Expandir tudo' }}
+                </button>
+            </div>
+        </section>
+    }
+
     <ion-modal id="ifrn-course-drawer" [isOpen]="menuOpen" (didDismiss)="menuDismissed()"
         [enterAnimation]="menuEnterAnimation" [leaveAnimation]="menuLeaveAnimation"
         aria-labelledby="ifrn-course-drawer-title"

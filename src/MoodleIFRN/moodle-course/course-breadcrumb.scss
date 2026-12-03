@@ -15,7 +15,8 @@
 }
 
 :host([data-breadcrumb-mode="course"]) {
-    padding: 10px 8px 4px;
+    padding: 10px 8px 10px;
+    border-bottom: 1px solid var(--ifrn-breadcrumb-border, #cccccc);
     background: var(--ion-background-color, #ffffff);
 }
 

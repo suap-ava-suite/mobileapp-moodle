@@ -536,6 +536,236 @@ html.ifrn-course-context page-core-course-index:has(
 }
 
 /* =========================================================
+ * Banner da disciplina (camada Figma disciplina-participantes)
+ * Abaixo do breadcrumb: miniatura 72x72, título por extenso em
+ * negrito e barra fina de progresso (amarela <100%, verde =100%).
+ * Usa html.ifrn-course-context (O(1), sem :has() em cascata)
+ * para evitar recálculo global de estilo a cada toque no curso.
+ * ========================================================= */
+html.ifrn-course-context page-core-course-index > .core-course-header {
+    background: var(--dsgov-bg-white, #ffffff);
+    border-bottom: 1px solid #cccccc;
+    padding: 14px 0;
+    box-shadow: none;
+
+    ion-item.core-format-progress-list {
+        --background: transparent;
+        --padding-start: 16px;
+        --padding-end: 16px;
+        --inner-padding-end: 0;
+        align-items: center;
+    }
+
+    core-course-image {
+        --core-image-size: 72px;
+        --core-image-radius: 6px;
+        width: 72px;
+        min-width: 72px;
+        height: 72px;
+        margin: 0 14px 0 0;
+        border: 0;
+        border-radius: 6px;
+        box-shadow: none;
+
+        &:not(:has(ion-avatar)) {
+            background: #d9d9d9;
+            --course-color: #d9d9d9;
+            --course-color-tint: #8a8a8a;
+        }
+    }
+
+    ion-label {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    ion-label h1,
+    h1 {
+        margin: 0;
+        color: var(--dsgov-text-darkest, #000000);
+        font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
+        font-size: 1.1875rem;
+        font-weight: 700;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+    }
+
+    .core-course-progress {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .core-course-progress core-progress-bar {
+        --height: 6px;
+        --line-height: 18px;
+        --bar-margin: 0;
+        --progressbar-background: #e6e6e6;
+        --progressbar-color: #ffcd07;
+        --text-color: #333333;
+        --text-size: 0.875rem;
+        --text-width: auto;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+
+        progress {
+            height: 6px;
+            border-radius: 999px;
+            overflow: hidden;
+
+            &::-webkit-progress-bar {
+                background-color: #e6e6e6;
+                border-radius: 999px;
+            }
+
+            /* Disciplina não concluída (< 100%): gradiente amarelo documentado */
+            &::-webkit-progress-value {
+                background: linear-gradient(to right, #fef0c8, #ffcd07);
+                border-radius: 999px;
+            }
+
+            &::-moz-progress-bar {
+                background: linear-gradient(to right, #fef0c8, #ffcd07);
+                border-radius: 999px;
+            }
+
+            /* Disciplina concluída (100%): gradiente verde documentado */
+            &[aria-valuenow="100"]::-webkit-progress-value,
+            &[value="100"]::-webkit-progress-value {
+                background: linear-gradient(to right, #dfeacd, #168821);
+            }
+
+            &[aria-valuenow="100"]::-moz-progress-bar,
+            &[value="100"]::-moz-progress-bar {
+                background: linear-gradient(to right, #dfeacd, #168821);
+            }
+        }
+
+        .core-progress-text {
+            font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
+            font-size: 0.875rem;
+            font-weight: 400;
+            line-height: 1.2;
+            color: #333333;
+            width: auto;
+            min-width: 36px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+    }
+}
+
+/* Quando o cabeçalho DSGOV exibe a barra de progresso logo abaixo do título,
+ * oculta o cartão duplicado de progresso abaixo das abas; se a barra nativa
+ * não estiver presente (progresso ausente no cabeçalho), o componente IFRN
+ * segue visível como fallback com a mesma paleta amarela/verde.
+ * Usa seletor raso (> .core-course-header) para não reavaliar em cliques nas seções. */
+html.ifrn-course-context page-core-course-index:has(> .core-course-header .core-course-progress) {
+    > .core-course-header .core-course-progress {
+        display: block;
+    }
+
+    page-core-course-contents ifrn-course-menu ifrn-academic-progress {
+        display: none;
+    }
+}
+
+/* Suspende somente as animações simultâneas de altura dos acordeões durante
+ * Expandir tudo / Recolher tudo em lote, evitando travadas na WebView Android. */
+html.ifrn-course-bulk-toggling page-core-course-contents ion-accordion,
+html.ifrn-course-bulk-toggling page-core-course-contents ion-accordion::part(content),
+html.ifrn-course-bulk-toggling page-core-course-contents ion-accordion::part(header) {
+    --transition: none;
+    transition: none !important;
+    animation: none !important;
+}
+
+/* Modo escuro para o banner da disciplina DSGOV */
+html.dark.ifrn-course-context page-core-course-index > .core-course-header,
+html.ifrn-course-context body.dark page-core-course-index > .core-course-header,
+html.ifrn-course-context .ion-palette-dark page-core-course-index > .core-course-header {
+    background: #181a1f;
+    border-bottom-color: #333a44;
+
+    core-course-image:not(:has(ion-avatar)) {
+        background: #2b313b;
+        --course-color: #2b313b;
+        --course-color-tint: #98a2b3;
+    }
+
+    ion-label h1,
+    h1 {
+        color: #f5f5f5;
+    }
+
+    .core-course-progress core-progress-bar {
+        --progressbar-background: #3a414c;
+        --text-color: #e0e4ea;
+
+        progress::-webkit-progress-bar {
+            background-color: #3a414c;
+        }
+
+        .core-progress-text {
+            color: #e0e4ea;
+        }
+    }
+}
+
+/* Alto contraste para o banner da disciplina DSGOV */
+html.ifrn-course-context body.color_mode_high_contrast page-core-course-index > .core-course-header {
+    background: #111111;
+    border-bottom: 2px solid #ffffff;
+
+    core-course-image:not(:has(ion-avatar)) {
+        background: #222222;
+        border: 1px solid #ffffff;
+        --course-color: #222222;
+        --course-color-tint: #ffffff;
+    }
+
+    ion-label h1,
+    h1 {
+        color: #ffffff;
+    }
+
+    .core-course-progress core-progress-bar {
+        --progressbar-background: #444444;
+        --text-color: #ffffff;
+
+        progress::-webkit-progress-bar {
+            background-color: #444444;
+        }
+
+        progress::-webkit-progress-value,
+        progress::-moz-progress-bar {
+            background: #ffdd00;
+        }
+
+        progress[aria-valuenow="100"]::-webkit-progress-value,
+        progress[value="100"]::-webkit-progress-value,
+        progress[aria-valuenow="100"]::-moz-progress-bar,
+        progress[value="100"]::-moz-progress-bar {
+            background: #00e676;
+        }
+
+        .core-progress-text {
+            color: #ffffff;
+            font-weight: 700;
+        }
+    }
+}
+
+/* =========================================================
  * Abas nativas: Conteúdo / Participantes / Notas / Competências
  * (DOM real: core-tabs-outlet > ion-tab-bar.core-tabs-bar > swiper-slide)
  * ========================================================= */
