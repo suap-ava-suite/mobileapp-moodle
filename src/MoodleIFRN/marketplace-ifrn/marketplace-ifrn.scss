@@ -436,7 +436,7 @@
     padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
 }
 .marketplace-transition__brand {
-    width: min(132px, 34vw);
+    width: min(164px, 44vw);
     aspect-ratio: 1;
     display: grid;
     place-items: center;
@@ -453,8 +453,8 @@
 }
 .marketplace-transition__logo {
     position: relative;
-    width: 68%;
-    height: 68%;
+    width: 70%;
+    height: 70%;
     aspect-ratio: 1;
     border-radius: 50%;
     object-fit: cover;
@@ -462,7 +462,7 @@
     box-shadow: 0 2px 10px rgba(7, 29, 65, 0.12);
     z-index: 1;
 }
-.marketplace-transition__caption { font-size: 1rem; font-weight: 600; margin: 0; padding-inline: 12px; }
+.marketplace-transition__caption { font-size: 1.0625rem; font-weight: 600; margin: 0; padding-inline: 12px; }
 .marketplace-transition__hint {
     color: var(--ifrn-muted, #666666);
     font-size: 0.875rem;
@@ -491,14 +491,14 @@
     box-shadow: var(--ifrn-focus);
 }
 @media (max-width: 767.98px) {
-    :host .marketplace-transition { gap: 0.85rem; }
-    .marketplace-transition__brand { width: min(120px, 36vw); }
-    .marketplace-transition__caption { font-size: 0.9375rem; padding-inline: 8px; }
+    :host .marketplace-transition { gap: 1rem; }
+    .marketplace-transition__brand { width: min(152px, 44vw); }
+    .marketplace-transition__caption { font-size: 1rem; padding-inline: 8px; }
 }
 @media (max-width: 900px) and (orientation: landscape) {
     :host .marketplace-transition { flex-direction: row; flex-wrap: wrap; align-content: center; }
-    .marketplace-transition__brand { width: 108px; }
-    .marketplace-transition__logo { width: 68%; height: 68%; }
+    .marketplace-transition__brand { width: 132px; }
+    .marketplace-transition__logo { width: 70%; height: 70%; }
 }
 
 /* Modo escuro derivado (:host-context(.dark)) */

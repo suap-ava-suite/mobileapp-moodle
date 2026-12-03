@@ -1088,7 +1088,7 @@ ion-content#page-content {
   margin: 0 auto;
   place-items: center;
   position: relative;
-  width: min(132px, 34vw);
+  width: min(164px, 44vw);
   flex: 0 0 auto;
   isolation: isolate;
 }
@@ -1914,7 +1914,7 @@ ion-content#page-content {
     gap: 0.85rem;
   }
   .ava-splash__brand {
-    width: min(120px, 36vw);
+    width: min(152px, 44vw);
   }
   .ava-splash__logo {
     height: 86%;
@@ -1927,7 +1927,7 @@ ion-content#page-content {
     stroke-width: 4.5;
   }
   .ava-splash__text {
-    font-size: 0.9375rem;
+    font-size: 1rem;
     padding-inline: 8px;
   }
 }
@@ -1968,7 +1968,7 @@ ion-content#page-content {
     align-content: center;
   }
   .ava-splash__brand {
-    width: 108px;
+    width: 132px;
   }
   .ava-splash__logo {
     height: 84%;

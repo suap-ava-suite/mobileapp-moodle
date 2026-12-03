@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="parado" width="360" height="640"
+     viewBox="0 0 360 640" role="img" lang="pt-BR" aria-labelledby="titulo descricao">
+  <title id="titulo">Farol — Carregando o painel</title>
+  <desc id="descricao">Em fundo azul-marinho, uma esfera clara varre um mostrador circular. Um setor azul e um arco apontam para a mesma esfera.</desc>
+  <defs>
+    <symbol id="ifrn" viewBox="0 0 76 100">
+      <circle cx="14" cy="14" r="11" fill="#b93120"/>
+    <g fill="#539839">
+        <rect x="4" y="28" width="20" height="20" rx="2"/>
+        <rect x="4" y="52" width="20" height="20" rx="2"/>
+        <rect x="4" y="76" width="20" height="20" rx="2"/>
+        <rect x="28" y="4" width="20" height="20" rx="2"/>
+        <rect x="28" y="28" width="20" height="20" rx="2"/>
+        <rect x="28" y="52" width="20" height="20" rx="2"/>
+        <rect x="28" y="76" width="20" height="20" rx="2"/>
+        <rect x="52" y="4" width="20" height="20" rx="2"/>
+        <rect x="52" y="52" width="20" height="20" rx="2"/>
+    </g>
+    </symbol>
+    <radialGradient id="halo"><stop stop-color="#133967"/><stop offset="1" stop-color="#071d41"/></radialGradient>
+    <linearGradient id="feixe"><stop stop-color="#155bcb" stop-opacity=".06"/><stop offset="1" stop-color="#82b1ff" stop-opacity=".35"/></linearGradient>
+    <linearGradient id="facho"><stop stop-color="#2d69b9"/><stop offset="1" stop-color="#bfdcff"/></linearGradient>
+  </defs>
+  <style>
+    text { font-family: Rawline, "Open Sans", "Segoe UI", Arial, sans-serif; }
+    .mensagem { fill: #fff; font-size: 21px; font-weight: 600; }
+    .movimento { animation: girar 3.8s linear infinite; }
+    @keyframes girar { to { transform: rotate(360deg); } }
+    svg:target * { animation-play-state: paused !important; }
+    @media (prefers-reduced-motion: reduce) { .movimento { animation: none; } }
+  </style>
+  <rect width="360" height="640" fill="#071d41"/>
+  <!-- Assinatura do painel; a marca institucional mantém as cores originais. -->
+  <rect x="18" y="19" width="30" height="34" rx="6" fill="#fff"/><use href="#ifrn" x="23" y="23" width="20" height="26"/>
+  <text x="54" y="42" fill="#fff" font-size="15" font-weight="700">Painel AVA</text>
+  <path d="M24 66 H336" stroke="#304769"/>
+  <g transform="translate(180 286)">
+    <circle r="103" fill="url(#halo)"/>
+    <g fill="none">
+      <circle r="80" stroke="#274571"/>
+      <circle r="67" stroke="#395782" stroke-width="2"/>
+      <circle r="43" stroke="#355176" stroke-dasharray="1 6"/>
+      <path d="M0 -85v9 M85 0h-9 M0 85v-9 M-85 0h9" stroke="#82b1ff" stroke-width="2"/>
+    </g>
+    <g class="movimento">
+      <path d="M0 0 L-64.72 -17.34 A67 67 0 0 1 0 -67Z" fill="url(#feixe)"/>
+      <path d="M-64.72 -17.34 A67 67 0 0 1 0 -67" fill="none" stroke="url(#facho)" stroke-width="5" stroke-linecap="round"/>
+      <circle cy="-67" r="9" fill="#82b1ff" fill-opacity=".28"/>
+      <circle cy="-67" r="5" fill="#edf5ff"/>
+    </g>
+    <circle r="5" fill="#82b1ff"/><circle r="2" fill="#fff"/>
+  </g>
+  <text class="mensagem" x="180" y="410" text-anchor="middle">Carregando o painel</text>
+  <text x="180" y="594" text-anchor="middle" fill="#b5cae7" font-size="13" font-weight="500">Moodle IFRN Mobile</text>
+</svg>
