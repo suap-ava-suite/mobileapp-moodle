@@ -1,6 +1,6 @@
 @if (visible) {
     <nav class="ifrn-breadcrumb" aria-label="Trilha de navegação">
-        <button type="button" class="ifrn-breadcrumb__home" (click)="goHome()" [disabled]="busy"
+        <button type="button" class="ifrn-breadcrumb__home" (click)="goHome($event)" [disabled]="busy"
             aria-label="Voltar ao Painel AVA">
             <ion-icon name="fas-house-chimney" aria-hidden="true" />
         </button>
@@ -12,10 +12,10 @@
                     [class.ifrn-breadcrumb__item--current]="item.current">
                     <span class="ifrn-breadcrumb__sep" aria-hidden="true">/</span>
                     @if (item.current) {
-                        <span class="ifrn-breadcrumb__current" aria-current="page">{{ item.label }}</span>
+                        <span class="ifrn-breadcrumb__current" aria-current="page" [attr.title]="item.label">{{ item.label }}</span>
                     } @else {
                         <button type="button" class="ifrn-breadcrumb__link" [disabled]="busy"
-                            (click)="onItemClick(item)" [attr.title]="item.label">
+                            (click)="onItemClick(item, $event)" [attr.title]="item.label">
                             {{ item.label }}
                         </button>
                     }

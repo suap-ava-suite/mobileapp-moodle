@@ -35,6 +35,11 @@ test('breadcrumb DSGOV replica a camada Figma breadcamps (17318:2597) e integra 
     assert.match(scss, /font-size:\s*20px;/);
     assert.match(scss, /font-size:\s*14px;/);
     assert.match(css, /\.ifrn-breadcrumb\s*\{/);
+    assert.match(css, /\.ifrn-breadcrumb__current\[aria-current=?"?page"?\][\s\S]*?border-inline-start:\s*0\s*!important/);
+    assert.match(css, /\.ifrn-breadcrumb__current\[aria-current=?"?page"?\][\s\S]*?color:\s*var\(--ifrn-breadcrumb-current\)/);
+    assert.match(css, /\.ifrn-breadcrumb__link\s*\{[\s\S]*?color:\s*var\(--ifrn-breadcrumb-primary\)[\s\S]*?text-decoration:\s*none/);
+    assert.match(css, /\.ifrn-breadcrumb__link,\s*\.ifrn-breadcrumb__current\s*\{[\s\S]*?text-overflow:\s*ellipsis[\s\S]*?white-space:\s*nowrap/);
+    assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
     assert.match(css, /\.ion-palette-dark/);
     assert.match(css, /color_mode_high_contrast/);
 

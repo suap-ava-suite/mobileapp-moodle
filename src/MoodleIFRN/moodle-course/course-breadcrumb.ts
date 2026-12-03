@@ -225,7 +225,8 @@ export class IfrnCourseBreadcrumbComponent implements OnInit, OnChanges, OnDestr
         this.logoutObserver?.off();
     }
 
-    async goHome(): Promise<void> {
+    async goHome(event?: Event): Promise<void> {
+        (event?.currentTarget as HTMLElement | null)?.blur?.();
         if (!this.visible || this.busy) {
             return;
         }
@@ -239,7 +240,8 @@ export class IfrnCourseBreadcrumbComponent implements OnInit, OnChanges, OnDestr
         }
     }
 
-    async onItemClick(item: IfrnBreadcrumbItem): Promise<void> {
+    async onItemClick(item: IfrnBreadcrumbItem, event?: Event): Promise<void> {
+        (event?.currentTarget as HTMLElement | null)?.blur?.();
         if (!this.visible || this.busy || item.current) {
             return;
         }
