@@ -357,6 +357,8 @@ const testsConfig = {
     ],
 };
 
+const ifrnNodeTests = 'src/MoodleIFRN/tests/**/*.{cjs,mjs}';
+
 export default defineConfig([
     Object.assign({
         files: ['src/**/*.ts'],
@@ -375,10 +377,20 @@ export default defineConfig([
             'src/testing/**',
             'src/**/tests/**',
         ],
-        ignores: ['**/*.html'],
+        ignores: ['**/*.html', ifrnNodeTests],
     }, testsConfig),
     {
+        files: [ifrnNodeTests],
+        extends: [eslint.configs.recommended],
+        languageOptions: { globals: globals.nodeBuiltin },
+    },
+    {
+        files: ['src/MoodleIFRN/tests/**/*.cjs'],
+        languageOptions: { globals: globals.node },
+    },
+    {
         files: ['src/**/*.html'],
+        ignores: ['src/MoodleIFRN/docs/**/*.html'],
         extends: [...angular.configs.templateRecommended,],
         rules: {
             '@angular-eslint/template/alt-text': 'error',
