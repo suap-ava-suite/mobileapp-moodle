@@ -70,6 +70,10 @@ import { CorePromiseUtils } from '@static/promise-utils';
 import { CoreOpener } from '@static/opener';
 import { CoreAlerts } from './overlays/alerts';
 import { CoreErrorLogs } from '@static/error-logs';
+import { CoreSessionSiteTable, IfrnSiteDBEntry } from '@/MoodleIFRN/services_mobile/ifrn-session-schema';
+import { CoreSitesSessionAttempt, IfrnSessionIsolationController } from '@/MoodleIFRN/services_mobile/ifrn-session-isolation';
+
+export type { CoreSitesSessionAttempt };
 
 export const CORE_SITE_SCHEMAS = new InjectionToken<CoreSiteSchema[]>('CORE_SITE_SCHEMAS');
 export const CORE_SITE_CURRENT_SITE_ID_CONFIG = 'current_site_id';
@@ -352,8 +356,9 @@ export class CoreSitesProvider {
     protected logoutPromise?: CorePromisedValue<void>;
     protected deleteTokensListeners: CoreSitesDeleteTokensListener[] = [];
 
-    protected sitesTable = asyncInstance<CoreDatabaseTable<SiteDBEntry>>();
+    protected sitesTable = asyncInstance<CoreSessionSiteTable>();
     protected sitesDB: CoreSitesDB; // To handle sites DB.
+    protected readonly ifrnSession = new IfrnSessionIsolationController();
 
     // Variables to run code after login navigation.
     protected isLoginNavigationFinished = false;
@@ -392,14 +397,23 @@ export class CoreSitesProvider {
         });
 
         CoreEvents.on(CoreEvents.LOGIN, async (data) => {
+            const attemptId = CoreSites.ifrnSession.activeSessionAttempt?.attemptId;
+            const expectedSite = CoreSites.getCurrentSite();
             if (data.siteId) {
                 const site = await CoreSites.getSite(data.siteId);
+                if (CoreSites.getCurrentSite() !== expectedSite || site !== expectedSite
+                        || !CoreSites.ifrnSession.isSessionAttemptIdCurrent(attemptId)) {
+                    return;
+                }
                 const info = site.getInfo();
                 if (info) {
                     CoreHTMLClasses.addSiteClasses(info);
                 }
             }
 
+            if (!CoreSites.ifrnSession.isSessionAttemptIdCurrent(attemptId)) {
+                return;
+            }
             CoreLang.loadCustomStringsFromSite();
         });
 
@@ -443,17 +457,37 @@ export class CoreSitesProvider {
      * Initialize database.
      */
     async initializeDatabase(): Promise<void> {
-        await CoreAppDB.createTablesFromSchema(APP_SCHEMA);
+        await this.ifrnSession.initializeDatabase(this.sitesTable);
+    }
 
-        const sitesTable = new CoreDatabaseTableProxy<SiteDBEntry>(
-            { cachingStrategy: CoreDatabaseCachingStrategy.Eager },
-            CoreAppDB.getDB(),
-            SITES_TABLE_NAME,
-        );
+    isIfrnSessionQuarantined(): boolean {
+        return this.ifrnSession.isIfrnSessionQuarantined();
+    }
 
-        await sitesTable.initialize();
+    canUseIfrnSessionProtocol(): boolean {
+        return this.ifrnSession.canUseIfrnSessionProtocol();
+    }
 
-        this.sitesTable.setInstance(sitesTable);
+    beginSessionAttempt(
+        owner: string,
+        epoch: string,
+        isOwnerCurrent: () => boolean,
+        validateIdentity: (username: string) => boolean,
+        expectedSiteUrl?: string,
+    ): Promise<CoreSitesSessionAttempt> {
+        return this.ifrnSession.beginSessionAttempt(this.currentSite, owner, epoch, isOwnerCurrent, validateIdentity, expectedSiteUrl);
+    }
+
+    cancelSessionAttempt(attempt: CoreSitesSessionAttempt): Promise<void> {
+        return this.ifrnSession.cancelSessionAttempt(attempt);
+    }
+
+    isSessionAttemptCurrent(attempt: CoreSitesSessionAttempt): boolean {
+        return this.ifrnSession.isSessionAttemptCurrent(attempt);
+    }
+
+    assertSessionAttemptCurrent(attempt: CoreSitesSessionAttempt): void {
+        this.ifrnSession.assertSessionAttemptCurrent(attempt);
     }
 
     /**
@@ -823,7 +857,26 @@ export class CoreSitesProvider {
         privateToken = '',
         login = true,
         oauthId?: number,
+        sessionAttempt?: CoreSitesSessionAttempt,
     ): Promise<string> {
+        this.ifrnSession.assertNotQuarantined();
+        if (sessionAttempt) {
+            return this.ifrnSession.newSiteWithSessionAttempt({
+                getCurrentSite: () => this.currentSite,
+                setCurrentSite: site => { this.currentSite = site; },
+                getCurrentSiteId: () => this.getCurrentSiteId(),
+                setCachedSite: (id, site) => { this.sites[id] = site; },
+                syncSiteCacheRecord: record => this.sitesTable.syncCacheRecord(record),
+                isValidMoodleVersion: info => this.isValidMoodleVersion(info),
+                isValidVersionCode: code => code === CoreSitesProvider.VALID_VERSION,
+                treatInvalidAppVersion: code => this.treatInvalidAppVersion(code),
+                createSiteID: (url, username) => this.createSiteID(url, username),
+                migrateSiteSchemas: site => this.sitesDB.migrateSiteSchemas(site),
+                getSiteConfig: site => this.getSiteConfig(site),
+                getContentAllowedScriptUrlsFromConfig: config => this.getContentAllowedScriptUrlsFromConfig(config),
+                login: (id, attempt) => this.login(id, attempt),
+            }, siteUrl, token, privateToken, login, oauthId, sessionAttempt);
+        }
         if (typeof login !== 'boolean') {
             login = true;
         }
@@ -1249,7 +1302,8 @@ export class CoreSitesProvider {
      * @param redirectData Data of the path/url to open once authenticated if logged out. If not defined, site initial page.
      * @returns Promise resolved with true if site is loaded, resolved with false if cannot login.
      */
-    async loadSite(siteId: string, redirectData?: CoreRedirectPayload): Promise<boolean> {
+    async loadSite(siteId: string, redirectData?: CoreRedirectPayload, isRecoveryCurrent?: () => boolean): Promise<boolean> {
+        this.ifrnSession.assertNotQuarantined();
         this.logger.debug(`Load site ${siteId}`);
 
         const site = await this.getSite(siteId);
@@ -1257,6 +1311,9 @@ export class CoreSitesProvider {
         const siteUrlAllowed = await CoreLoginHelper.isSiteUrlAllowed(site.getURL(), false);
         if (!siteUrlAllowed) {
             throw new CoreErrorWithOptions(Translate.instant('core.login.sitenotallowed'));
+        }
+        if (isRecoveryCurrent?.() === false) {
+            return false;
         }
 
         this.currentSite = site;
@@ -1272,6 +1329,9 @@ export class CoreSitesProvider {
             await this.deleteTokensFromOtherSites();
         }
 
+        if (isRecoveryCurrent?.() === false) {
+            return false;
+        }
         this.login(siteId);
         // Get some data in background, don't block the UI.
         this.getPublicConfigAndCheckApplication(site);
@@ -1369,6 +1429,7 @@ export class CoreSitesProvider {
         }
 
         const site = await this.getSite(siteId);
+        const storedSite = await CorePromiseUtils.ignoreErrors(this.sitesTable.getOneByPrimaryKey({ id: siteId }));
 
         await site.deleteDB();
 
@@ -1381,7 +1442,7 @@ export class CoreSitesProvider {
         // Site deleted from sites list, now delete the folder.
         await site.deleteFolder();
 
-        await CorePromiseUtils.ignoreErrors(CoreNative.plugin('secureStorage')?.deleteCollection(siteId));
+        await this.ifrnSession.deleteSiteCredentials(siteId, storedSite?.credentialKey);
 
         CoreEvents.trigger(CoreEvents.SITE_DELETED, site, siteId);
     }
@@ -1421,7 +1482,7 @@ export class CoreSitesProvider {
         }
 
         // Retrieve and create the site.
-        let record: SiteDBEntry;
+        let record: IfrnSiteDBEntry;
         try {
             record = await this.sitesTable.getOneByPrimaryKey({ id: siteId });
         } catch (error) {
@@ -1432,6 +1493,9 @@ export class CoreSitesProvider {
         try {
             record = await this.loadSiteTokens(record);
         } catch (error) {
+            if (record.credentialKey) {
+                throw new CoreError('A credencial durável da sessão Moodle não pôde ser recuperada.');
+            }
             // Error loading site tokens from secure storage. User will be asked to enter the password again.
             CoreErrorLogs.addErrorLog({
                 message: `Error loading tokens for site: ${siteId}. Error: ` + CoreErrorHelper.getErrorMessageFromError(error)
@@ -1705,10 +1769,8 @@ export class CoreSitesProvider {
      *
      * @param siteId ID of the site the user is accessing.
      */
-    async login(siteId: string): Promise<void> {
-        await CoreConfig.set(CORE_SITE_CURRENT_SITE_ID_CONFIG, siteId);
-
-        CoreEvents.trigger(CoreEvents.LOGIN, { siteId }, siteId);
+    async login(siteId: string, attempt?: CoreSitesSessionAttempt): Promise<void> {
+        await this.ifrnSession.handleLogin(() => this.getCurrentSiteId(), siteId, attempt);
     }
 
     /**
@@ -1717,6 +1779,7 @@ export class CoreSitesProvider {
      * @param options Options.
      */
     async logout(options: CoreSitesLogoutOptions = {}): Promise<void> {
+        this.ifrnSession.assertNotQuarantined();
         this.logoutPromise = this.logoutPromise ?? new CorePromisedValue<void>();
 
         await CoreNavigator.navigate('/logout', {
@@ -1738,7 +1801,12 @@ export class CoreSitesProvider {
      * @param options Logout options.
      */
     async internalLogout(options: InternalLogoutOptions = {}): Promise<void> {
+        this.ifrnSession.assertNotQuarantined();
         if (!this.currentSite) {
+            if (this.ifrnSession.canUseIfrnSessionProtocol()) {
+                await this.removeStoredCurrentSite();
+            }
+
             return;
         }
 
@@ -1754,7 +1822,7 @@ export class CoreSitesProvider {
             promises.push(this.setSiteLoggedOut(siteId));
         }
 
-        promises.push(this.removeStoredCurrentSite());
+        await this.removeStoredCurrentSite();
 
         await CorePromiseUtils.ignoreErrors(Promise.all(promises));
 
@@ -1800,6 +1868,9 @@ export class CoreSitesProvider {
      * Restores the session to the previous one so the user doesn't has to login everytime the app is started.
      */
     async restoreSession(): Promise<void> {
+        if (this.ifrnSession.isIfrnSessionQuarantined()) {
+            return;
+        }
         await this.handleAutoLogout();
 
         if (this.sessionRestored) {
@@ -1809,10 +1880,13 @@ export class CoreSitesProvider {
         this.sessionRestored = true;
 
         try {
+            const isRecoveryCurrent = this.ifrnSession.createRestoreGuard();
             const siteId = await this.getStoredCurrentSiteId();
             this.logger.debug(`Restore session in site ${siteId}`);
 
-            await this.loadSite(siteId);
+            if (siteId) {
+                await this.loadSite(siteId, undefined, isRecoveryCurrent);
+            }
         } catch {
             // No current session.
         }
@@ -1881,20 +1955,29 @@ export class CoreSitesProvider {
      */
     async updateSiteTokenBySiteId(siteId: string, token: string, privateToken = ''): Promise<void> {
         const site = await this.getSite(siteId);
+        const stored = await this.sitesTable.getOneByPrimaryKey({ id: siteId });
+        if (stored.credentialKey) {
+            await this.ifrnSession.renewDurableSiteToken(siteId, stored.credentialKey, token, privateToken);
+        }
 
         site.token = token;
         site.privateToken = privateToken;
         site.setLoggedOut(false); // Token updated means the user authenticated again, not logged out anymore.
 
         const promises: Promise<unknown>[] = [];
-        const newData: Partial<SiteDBEntry> = {
+        const newData: Partial<IfrnSiteDBEntry> = {
             token: '',
             privateToken: '',
             loggedOut: 0,
+            credentialKey: null,
         };
 
-        promises.push(this.sitesTable.update(newData, { id: siteId }));
-        promises.push(this.storeTokensInSecureStorage(siteId, token, privateToken));
+        if (stored.credentialKey) {
+            promises.push(this.sitesTable.update(newData, { id: siteId, credentialKey: stored.credentialKey }));
+        } else {
+            promises.push(this.sitesTable.update(newData, { id: siteId }));
+            promises.push(this.storeTokensInSecureStorage(siteId, token, privateToken));
+        }
 
         await Promise.all(promises);
     }
@@ -1954,7 +2037,7 @@ export class CoreSitesProvider {
                     loadedSite.privateToken = '';
                 }
 
-                await CoreNative.plugin('secureStorage')?.deleteCollection(site.id);
+                await this.ifrnSession.deleteSiteCredentials(site.id, site.credentialKey);
             })),
             ...this.deleteTokensListeners.map(listener => Promise.resolve(listener())),
         ]);
@@ -2110,16 +2193,14 @@ export class CoreSitesProvider {
      * @returns Promise resolved with the site ID.
      */
     async getStoredCurrentSiteId(): Promise<string> {
-        await this.migrateCurrentSiteLegacyTable();
-
-        return CoreConfig.get(CORE_SITE_CURRENT_SITE_ID_CONFIG);
+        return this.ifrnSession.handleGetStoredCurrentSiteId(() => this.migrateCurrentSiteLegacyTable());
     }
 
     /**
      * Remove current site stored in DB.
      */
     async removeStoredCurrentSite(): Promise<void> {
-        await CoreConfig.delete(CORE_SITE_CURRENT_SITE_ID_CONFIG);
+        await this.ifrnSession.handleRemoveStoredCurrentSite();
     }
 
     /**
@@ -2366,8 +2447,11 @@ export class CoreSitesProvider {
      * @param siteId Site ID.
      * @returns Stored tokens.
      */
-    protected async getTokensFromSecureStorage(siteId: string): Promise<{ token: string; privateToken?: string }> {
-        const result = await CoreNative.plugin('secureStorage')?.get(['token', 'privateToken'], siteId);
+    protected async getTokensFromSecureStorage(
+        siteId: string,
+        credentialKey = siteId,
+    ): Promise<{ token: string; privateToken?: string }> {
+        const result = await CoreNative.plugin('secureStorage')?.get(['token', 'privateToken'], credentialKey);
 
         return {
             token: result?.token ?? '',
@@ -2399,12 +2483,15 @@ export class CoreSitesProvider {
      * @param site Site data.
      * @returns Site with tokens loaded.
      */
-    protected async loadSiteTokens(site: SiteDBEntry): Promise<SiteDBEntry> {
+    protected async loadSiteTokens(site: IfrnSiteDBEntry): Promise<IfrnSiteDBEntry> {
         if (site.token) {
             return site;
         }
 
-        const tokens = await this.getTokensFromSecureStorage(site.id);
+        const tokens = await this.getTokensFromSecureStorage(site.id, site.credentialKey ?? site.id);
+        if (site.credentialKey && (!tokens.token || typeof tokens.privateToken !== 'string')) {
+            throw new CoreError('A credencial durável da sessão Moodle está incompleta.');
+        }
 
         return {
             ...site,

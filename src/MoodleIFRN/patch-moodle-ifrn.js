@@ -632,13 +632,25 @@ function patchTabsOutletActivation(projectRoot = PROJECT_ROOT) {
     return !!result.applied;
 }
 
+/** Aplica o isolamento de sessão, quarentena visível e verificação durável SQLite (P0.4 + V5.6). */
+function patchP04SessionQuarantine(projectRoot = PROJECT_ROOT) {
+    const manifestPath = path.join(
+        projectRoot,
+        'src/MoodleIFRN/patches/p0.4-session-quarantine.manifest.json',
+    );
+    const result = applyVersionedPatch(manifestPath, projectRoot);
+    if (result.applied) {
+        console.log('✔ P0.4 — isolamento de sessão, quarentena visível e guarda SQLite PRAGMA aplicados');
+    } else {
+        console.log('• P0.4 — isolamento de sessão e quarentena visível já estavam aplicados');
+    }
+
+    return !!result.applied;
+}
+
 function main() {
     console.log('MoodleIFRN — reaplicando integrações...\n');
     console.log(`Projeto: ${PROJECT_ROOT}\n`);
-
-    // P0.4 retirada de produção a pedido do usuário. Mantém o patch e os testes
-    // como evidência histórica; os builds usam as APIs padrão de persistência/SSO do Moodle.
-    console.log('• P0.4 experimental desativado; persistência oficial do Moodle preservada');
 
     patchLoginModule();
     patchMobileAuthCallback();
@@ -654,6 +666,7 @@ function main() {
     patchLoadingAnimation(PROJECT_ROOT);
     console.log(menuChanged ? '✔ Menu IFRN registrado no curso nativo' : '• Menu IFRN do curso já estava atualizado');
     patchTabsOutletActivation(PROJECT_ROOT);
+    patchP04SessionQuarantine(PROJECT_ROOT);
 
     console.log('\n✔ Patch concluído.');
     console.log('  Rotas: /login → marketplace-ifrn, /login/ifrn-login, /login/moodle-open-course');
@@ -678,6 +691,12 @@ function patchTabsOutletOnly() {
     patchTabsOutletActivation(PROJECT_ROOT);
 }
 
+function patchP04SessionOnly() {
+    console.log('MoodleIFRN — aplicando somente o patch P0.4 de isolamento e quarentena de sessão...\n');
+    patchMobileAuthCallback();
+    patchP04SessionQuarantine(PROJECT_ROOT);
+}
+
 try {
     if (process.argv.includes('--mobile-auth-callback-only')) {
         patchMobileAuthCallbackOnly();
@@ -685,6 +704,8 @@ try {
         patchCourseMenusOnly();
     } else if (process.argv.includes('--tabs-outlet-only')) {
         patchTabsOutletOnly();
+    } else if (process.argv.includes('--p04-session-only')) {
+        patchP04SessionOnly();
     } else {
         main();
     }

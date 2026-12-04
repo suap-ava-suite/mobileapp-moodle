@@ -2799,12 +2799,68 @@ const IFRN_PT_BR: Record<string, string> = {
     "ifrn.login.usernameplaceholder": "Enter your IFRN ID"
 };
 
+const IFRN_PREFERRED_LANGUAGE_KEY = 'ifrn_user_preferred_language';
+
+export type IfrnSupportedLanguage = 'pt-br' | 'en';
+
+export const IFRN_SUPPORTED_LANGUAGES: ReadonlyArray<{ code: IfrnSupportedLanguage; label: string }> = [
+    { code: 'pt-br', label: 'Português - Brasil' },
+    { code: 'en', label: 'English' },
+];
+
 let languageInitialized = false;
 let languageInitialization: Promise<void> | null = null;
 
+/** Lê preferência explícita de idioma salva pelo usuário, quando existir. */
+export function readIfrnPreferredLanguage(): IfrnSupportedLanguage | null {
+    try {
+        const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(IFRN_PREFERRED_LANGUAGE_KEY) : null;
+        if (stored === 'pt-br' || stored === 'en') {
+            return stored;
+        }
+    } catch {
+        // Storage indisponível.
+    }
+
+    return null;
+}
+
+/** Retorna o idioma ativo no app IFRN (padrão pt-br). */
+export function getIfrnCurrentLanguage(): IfrnSupportedLanguage {
+    const preferred = readIfrnPreferredLanguage();
+    if (preferred) {
+        return preferred;
+    }
+
+    return CoreLang.getCurrentLanguageSync() === 'en' ? 'en' : 'pt-br';
+}
+
+/** Aplica e persiste a preferência de idioma escolhida pelo usuário. */
+export async function setIfrnUserLanguage(language: IfrnSupportedLanguage): Promise<void> {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(IFRN_PREFERRED_LANGUAGE_KEY, language);
+        }
+    } catch {
+        // Mantém troca em memória caso storage falhe.
+    }
+
+    if (language === 'pt-br') {
+        Translate.setTranslation('pt-br', IFRN_PT_BR, true);
+        await CoreLang.changeCurrentLanguage('pt-br');
+        Translate.setTranslation('pt-br', IFRN_PT_BR, true);
+    } else {
+        await CoreLang.changeCurrentLanguage(language);
+    }
+    languageInitialized = true;
+}
+
 /** Pré-carrega a tabela, evitando depender de assets/lang/pt-br.json. */
 export async function useIfrnBrazilianPortuguese(force = false): Promise<void> {
-    if (languageInitialized && !force && CoreLang.getCurrentLanguageSync() === 'pt-br') {
+    const preferred = !force ? readIfrnPreferredLanguage() : null;
+    const target: IfrnSupportedLanguage = preferred ?? 'pt-br';
+
+    if (languageInitialized && !force && CoreLang.getCurrentLanguageSync() === target) {
         return;
     }
     if (languageInitialization) {
@@ -2812,10 +2868,14 @@ export async function useIfrnBrazilianPortuguese(force = false): Promise<void> {
     }
 
     const initialization = (async (): Promise<void> => {
-        Translate.setTranslation('pt-br', IFRN_PT_BR, true);
-        await CoreLang.changeCurrentLanguage('pt-br');
-        // Mantém as traduções IFRN após os eventos da mudança de idioma.
-        Translate.setTranslation('pt-br', IFRN_PT_BR, true);
+        if (target === 'pt-br') {
+            Translate.setTranslation('pt-br', IFRN_PT_BR, true);
+            await CoreLang.changeCurrentLanguage('pt-br');
+            // Mantém as traduções IFRN após os eventos da mudança de idioma.
+            Translate.setTranslation('pt-br', IFRN_PT_BR, true);
+        } else {
+            await CoreLang.changeCurrentLanguage(target);
+        }
         languageInitialized = true;
     })();
     languageInitialization = initialization;

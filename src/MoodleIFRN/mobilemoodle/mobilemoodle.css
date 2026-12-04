@@ -1114,7 +1114,7 @@ body.color_mode_high_contrast .modal-button-option, body.color_mode_high_contras
   margin: 0 auto;
   place-items: center;
   position: relative;
-  width: min(132px, 34vw);
+  width: min(164px, 44vw);
   flex: 0 0 auto;
   isolation: isolate;
 }
@@ -1940,7 +1940,7 @@ body.stop_animations .ava-splash__gauge {
     gap: 0.85rem;
   }
   .ava-splash__brand {
-    width: min(120px, 36vw);
+    width: min(152px, 44vw);
   }
   .ava-splash__logo {
     height: 86%;
@@ -1953,7 +1953,7 @@ body.stop_animations .ava-splash__gauge {
     stroke-width: 4.5;
   }
   .ava-splash__text {
-    font-size: 0.9375rem;
+    font-size: 1rem;
     padding-inline: 8px;
   }
 }
@@ -1994,7 +1994,7 @@ body.stop_animations .ava-splash__gauge {
     align-content: center;
   }
   .ava-splash__brand {
-    width: 108px;
+    width: 132px;
   }
   .ava-splash__logo {
     height: 84%;

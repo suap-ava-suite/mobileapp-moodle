@@ -193,8 +193,8 @@ export function showLogoutTransition(
         brand.setAttribute('aria-hidden', 'true');
         brand.style.cssText = [
             'position:relative',
-            'width:min(120px,36vw)',
-            'height:min(120px,36vw)',
+            'width:min(152px,44vw)',
+            'height:min(152px,44vw)',
             'aspect-ratio:1',
             'display:grid',
             'place-items:center',
@@ -244,7 +244,7 @@ export function showLogoutTransition(
         const caption = document.createElement('p');
         caption.setAttribute('data-ifrn-logout-caption', 'true');
         caption.textContent = message;
-        caption.style.cssText = 'margin:0;padding-inline:8px;font-size:0.9375rem;font-weight:600;color:#333333';
+        caption.style.cssText = 'margin:0;padding-inline:8px;font-size:1rem;font-weight:600;color:#333333';
 
         overlay.appendChild(brand);
         overlay.appendChild(caption);

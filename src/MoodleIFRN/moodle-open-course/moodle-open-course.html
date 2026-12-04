@@ -3,25 +3,7 @@
     [class.moodle-open-course--busy]="phase === 'loading' || phase === 'waiting-browser'">
 
     @if (phase === 'loading' || phase === 'waiting-browser') {
-        <div class="moodle-open-course__silent" role="status" aria-live="polite" aria-busy="true">
-            <div class="moodle-open-course__brand" aria-hidden="true">
-                <ion-spinner name="crescent" class="moodle-open-course__spinner"></ion-spinner>
-                <img class="moodle-open-course__logo" src="mobilemoodle/static/theme/ifrn/img/splash-logo.png" alt="Painel AVA">
-            </div>
-            <p class="moodle-open-course__text">
-                {{ phase === 'waiting-browser'
-                    ? 'Conectando ao curso...'
-                    : 'Carregando curso...' }}
-            </p>
-            @if (phase === 'waiting-browser') {
-                <p class="moodle-open-course__silent-hint">
-                    Reutilizando sua sessão SUAP, sem sair do aplicativo.
-                </p>
-            }
-            <ion-button fill="clear" class="moodle-open-course__silent-back" (click)="cancelOpening()">
-                Voltar ao Painel
-            </ion-button>
-        </div>
+        <!-- O overlay compartilhado de handoff cobre esta rota enquanto a tentativa está ativa. -->
     } @else {
         <header class="moodle-open-course__header">
             <ion-button
@@ -37,6 +19,13 @@
 
         <main class="moodle-open-course__content" aria-labelledby="moodle-open-course-title">
             <section class="moodle-open-course__card">
+                @if (phase === 'quarantine') {
+                    <div role="alert" aria-atomic="true">
+                        <h2>Não foi possível concluir a confirmação da sua sessão.</h2>
+                        <p>Por segurança, a abertura da disciplina foi interrompida. Feche completamente o
+                            aplicativo e abra novamente para recuperar sua sessão.</p>
+                    </div>
+                } @else {
                 <h2>{{ courseName || ('Curso ' + courseId) }}</h2>
 
                 @if (phase === 'need-connect') {
@@ -130,6 +119,7 @@
                         Voltar ao Painel AVA
                     </ion-button>
                 </div>
+                }
             </section>
         </main>
     }

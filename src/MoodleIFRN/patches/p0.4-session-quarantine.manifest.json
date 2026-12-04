@@ -1,0 +1,19 @@
+{
+  "schema": "ifrn-core-patch/v1",
+  "id": "ifrn-p0.4-session-quarantine.v1",
+  "baseCommit": "58640b625",
+  "patchPath": "src/MoodleIFRN/patches/p0.4-session-quarantine.patch",
+  "patchSha256": "899ef49963b0882bfe40325653439c8c27de3756ed2433107027542cdedd7f6c",
+  "targets": [
+    {
+      "path": "cordova-plugin-moodleapp/src/android/SecureStorage.java",
+      "baseSha256": "c84b2c946e083f039cb9ec7b953141cae14bb7d731fce96246db7d3b6c875dd2",
+      "postSha256": "d0dfff2cbf4c9269cb2280875b51b47b3b60718356ed2c4962bb823ddf6256f4"
+    },
+    {
+      "path": "src/core/services/sites.ts",
+      "baseSha256": "8a2d0d27df80ca48817348bce2113fa7a54b959231e598d5097692f2b53ab13d",
+      "postSha256": "154d24483f992e741f4bbb9ea606d5dd29291cdfb2de6268559f7cdc7d010350"
+    }
+  ]
+}

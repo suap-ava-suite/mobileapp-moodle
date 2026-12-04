@@ -497,12 +497,16 @@ test('Teste G — patch-moodle-ifrn.js aplica cobertura de logout em src/index.h
         'src/core/components/loading/core-loading.html',
         'src/core/components/tabs-outlet/tabs-outlet.ts',
         'src/core/services/urlschemes.ts',
+        'cordova-plugin-moodleapp/src/android/SecureStorage.java',
+        'src/core/services/sites.ts',
         'src/MoodleIFRN/patch-moodle-ifrn.js',
         'src/MoodleIFRN/moodle-course/patch-course-menu.cjs',
         'src/MoodleIFRN/moodle-course/patch-loading-animation.cjs',
         'src/MoodleIFRN/scripts/apply-versioned-core-patch.cjs',
         'src/MoodleIFRN/patches/tabs-outlet-activated-guard.manifest.json',
         'src/MoodleIFRN/patches/tabs-outlet-activated-guard.patch',
+        'src/MoodleIFRN/patches/p0.4-session-quarantine.manifest.json',
+        'src/MoodleIFRN/patches/p0.4-session-quarantine.patch',
     ];
     for (const rel of filesToCopy) {
         const dst = path.join(tempRoot, rel);

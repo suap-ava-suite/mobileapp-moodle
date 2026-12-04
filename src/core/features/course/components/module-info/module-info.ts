@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { IfrnCourseBreadcrumbComponent } from '@/MoodleIFRN/moodle-course/course-breadcrumb';
 import { toBoolean } from '@/core/transforms/boolean';
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { CoreCourseModuleHelper } from '@features/course/services/course-module-helper';
@@ -37,6 +38,7 @@ import { CoreRemindersDateComponent } from '../../../reminders/components/date/d
     templateUrl: 'core-course-module-info.html',
     styleUrl: 'course-module-info.scss',
     imports: [
+        IfrnCourseBreadcrumbComponent,
         CoreSharedModule,
         CoreCourseModuleCompletionComponent,
         CoreRemindersDateComponent,

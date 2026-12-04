@@ -144,27 +144,48 @@ test('course handoff failure does not block navigation or leave an overlay behin
     assert.equal(stats.mountWarnings, 1);
 });
 
-test('Angular course handoff uses the same skeleton card visual as the native course loader', () => {
+test('Marketplace and course handoff share the Panel AVA splash component and gauge animation', () => {
     const { componentFilename } = loadHandoffModule();
     const template = fs.readFileSync(path.join(path.dirname(componentFilename), 'ifrn-course-loading.component.html'), 'utf8');
     const styles = fs.readFileSync(path.join(path.dirname(componentFilename), 'ifrn-course-loading.component.scss'), 'utf8');
     const component = fs.readFileSync(componentFilename, 'utf8');
+    const marketplaceTemplate = fs.readFileSync(path.join(__dirname, '..', 'marketplace-ifrn', 'marketplace-ifrn.html'), 'utf8');
+    const marketplaceStyles = fs.readFileSync(path.join(__dirname, '..', 'marketplace-ifrn', 'marketplace-ifrn.scss'), 'utf8');
+    const bridgeTemplate = fs.readFileSync(path.join(__dirname, '..', 'moodle-open-course', 'moodle-open-course.html'), 'utf8');
 
-    assert.match(template, /course-loading__skeleton/);
-    assert.equal((template.match(/course-loading__skeleton-card/g) || []).length, 3);
+    assert.match(template, /ava-splash__gauge-svg/);
+    assert.match(template, /ava-splash__gauge-arc/);
+    assert.match(template, /ava-splash__logo/);
     assert.match(template, /\{\{ message \}\}/);
     assert.match(template, /\(click\)="requestCancel\(\)"/);
+    assert.match(template, /@if \(showCancel\)/);
     assert.match(template, /@if \(courseName\)/);
-    assert.doesNotMatch(template, /course-loading__spinner|course-loading__brand|course-loading__section|PREPARANDO SEU ACESSO/);
-    assert.match(styles, /--ifrn-canvas/);
-    assert.match(styles, /course-loading__skeleton/);
-    assert.match(styles, /core-tabs-height/);
-    assert.doesNotMatch(styles, /course-loading__spinner|ifrn-course-turn|animation:/);
-    assert.doesNotMatch(template, /%/);
+    assert.match(styles, /animation: ava-spin 1\.1s linear infinite/);
+    assert.match(styles, /stroke-dasharray: 68 271/);
+    assert.match(styles, /env\(safe-area-inset-top/);
+    assert.match(styles, /ava-splash__cancel/);
+    assert.match(fs.readFileSync(path.join(__dirname, '..', 'navigation', 'handoff-loading.ts'), 'utf8'),
+        /setInput\('showCancel', false\)/,
+        'the course handoff does not offer a return-to-panel action while loading');
     assert.match(component, /ChangeDetectionStrategy\.OnPush/);
     assert.match(component, /@Input\(\) message = 'Preparando disciplina/);
     assert.match(component, /signal\(false\)/);
     assert.match(component, /course-loader-first-frame/);
+    assert.match(marketplaceTemplate, /<ifrn-course-loading/);
+    assert.doesNotMatch(marketplaceTemplate, /ava-splash__gauge-svg/);
+    assert.doesNotMatch(marketplaceStyles, /\.ava-splash/);
+    assert.match(fs.readFileSync(path.join(__dirname, '..', 'mobilemoodle', 'core_mobile', 'app-status.ts'), 'utf8'),
+        /ava-splash__gauge-svg[\s\S]*?ava-splash__gauge-arc/,
+        'the shared Angular cover follows the existing AVA splash markup');
+    assert.match(fs.readFileSync(path.join(__dirname, '..', 'mobilemoodle', 'static', 'theme', 'ifrn', 'scss', '_splash.scss'), 'utf8'),
+        /animation: ava-spin 1\.1s linear infinite/,
+        'the same gauge rotation used by the AVA splash is preserved');
+    assert.doesNotMatch(bridgeTemplate, /moodle-open-course__silent|moodle-open-course__spinner/);
+    assert.match(bridgeTemplate, /<ion-spinner name="crescent" aria-hidden="true"><\/ion-spinner>/,
+        'small inline button feedback remains intact');
+    assert.match(fs.readFileSync(path.join(__dirname, '..', 'moodle-course', 'moodle-course.scss'), 'utf8'),
+        /core-loading\[aria-busy="true"\]/,
+        'native in-content Moodle loading indicators remain available');
 });
 
 test('Angular course loader invokes cancellation at most once', () => {
@@ -215,6 +236,33 @@ test('course handoff cancellation is guarded and returns to the IFRN panel', () 
     assert.match(handler, /redirectToPainelAva\(\)/);
 });
 
+test('course return keeps the shared splash visible until the Panel route is active', () => {
+    const service = fs.readFileSync(path.join(__dirname, '..', 'services_mobile', 'moodle-site.service.ts'), 'utf8');
+    const panel = fs.readFileSync(path.join(__dirname, '..', 'painel', 'painel.ts'), 'utf8');
+    const returnStart = service.indexOf('returnToPainelOnCourseExit(shouldNavigate = true): boolean');
+    const returnEnd = service.indexOf('\n    }', returnStart);
+    const redirectStart = service.indexOf('redirectToPainelAva(): void');
+    const redirectEnd = service.indexOf('\n    }', redirectStart);
+    const panelEnter = panel.indexOf('ionViewDidEnter(): void');
+    const panelEnterEnd = panel.indexOf('\n    }', panelEnter);
+
+    assert.match(service.slice(returnStart, returnEnd), /showNativeCourseHandoff\(undefined, 'Voltando ao Painel AVA…'\)/);
+    assert.match(service.slice(redirectStart, redirectEnd), /showNativeCourseHandoff\(undefined, 'Voltando ao Painel AVA…'\)/);
+    assert.match(panel.slice(panelEnter, panelEnterEnd), /hideNativeCourseHandoff\(\)/,
+        'the shared cover is released by the destination Panel lifecycle');
+});
+
+test('Marketplace keeps the shared splash mounted while navigating into the Panel', () => {
+    const marketplace = fs.readFileSync(path.join(__dirname, '..', 'marketplace-ifrn', 'marketplace-ifrn.ts'), 'utf8');
+    const openPanelStart = marketplace.indexOf('private openPainel(): void');
+    const openPanelEnd = marketplace.indexOf('\n    }', openPanelStart);
+    const openPanel = marketplace.slice(openPanelStart, openPanelEnd);
+
+    assert.match(openPanel, /showNativeCourseHandoff\(undefined, 'Carregando Painel AVA…'\)/);
+    assert.ok(openPanel.indexOf('showNativeCourseHandoff') < openPanel.indexOf('CoreNavigator.navigate'),
+        'the shared splash must mount before the Marketplace route is replaced');
+});
+
 test('course navigation keeps one IFRN cover through native content readiness', () => {
     const filename = path.join(__dirname, '..', 'services_mobile', 'moodle-site.service.ts');
     const source = fs.readFileSync(filename, 'utf8');
@@ -261,11 +309,17 @@ test('course bridge uses the same cover while bootstrapping and connecting the M
     const oauthStart = source.indexOf('private async startOAuthFlow(', enter);
     const oauthHandoff = source.indexOf('this.moodleSite.showNativeCourseHandoff(this.courseName, \'Conectando ao curso…\')', oauthStart);
     const waitingBrowser = source.indexOf("this.phase = 'waiting-browser'", oauthHandoff);
+    const openAttempt = source.indexOf('async tryOpenOrPromptConnect', enter);
+    const connectBranch = source.indexOf('if (connectIfNeeded)', openAttempt);
+    const oauthTransition = source.indexOf('await this.startOAuthFlow();', connectBranch);
 
     assert.ok(enter >= 0 && handoff > enter && platformReady > handoff,
         'the shared cover must begin before bridge initialization waits');
     assert.ok(oauthHandoff > oauthStart && waitingBrowser > oauthHandoff,
         'the same cover must describe the explicit Moodle connection step');
+    assert.ok(openAttempt > enter && connectBranch > openAttempt && oauthTransition > connectBranch);
+    assert.doesNotMatch(source.slice(connectBranch, oauthTransition), /hideNativeCourseHandoff/,
+        'the connection phase must not tear down the cover between session check and OAuth');
 });
 
 test('course SCSS keeps Moodle readiness and shows a static content skeleton without a spinning indicator', () => {
@@ -276,7 +330,6 @@ test('course SCSS keeps Moodle readiness and shows a static content skeleton wit
     assert.match(styles, /core-course-section\.ifrn-course-progressive-ready/);
     assert.match(styles, /prefers-reduced-motion: reduce/);
     assert.match(styles, /core-loading\[aria-busy="true"\]/);
-    assert.match(styles, /ifrn-course-loading \.course-loading__skeleton-card/);
     assert.match(styles, /\.placeholder\.column > ion-skeleton-text\.placeholder-element/);
     assert.match(styles, /\.placeholder\.listwithicon > ion-item/);
     assert.match(styles, /nth-of-type\(n \+ 4\)/);

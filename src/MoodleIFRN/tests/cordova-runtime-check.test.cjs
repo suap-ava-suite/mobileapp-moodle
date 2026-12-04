@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { assertCordovaRuntime, assertStandardSessionCore } = require('../scripts/cordova-runtime-check.cjs');
+const { assertCordovaRuntime, assertStandardSessionCore, assertP04SessionQuarantineCore } = require('../scripts/cordova-runtime-check.cjs');
 
 test('native build refuses missing/empty Cordova bridge and accepts a complete platform bridge', t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ifrn-runtime-test-'));
@@ -37,4 +37,42 @@ test('retired session patch is rejected without overwriting local code', t => {
     assert.throws(() => assertStandardSessionCore(root, targets), /worktree isolado/);
     assert.equal(fs.readFileSync(file, 'utf8'), 'synthetic experimental mutation');
     assert.throws(() => assertStandardSessionCore(root, [{ ...targets[0], path: '../outside.ts' }]), /baseline de sessão/);
+});
+
+test('P0.4 session quarantine guard verifies the 2 applied external core/plugin targets without overwriting', t => {
+    const repoRoot = path.resolve(__dirname, '../../..');
+    assert.equal(assertP04SessionQuarantineCore(repoRoot), 2);
+
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ifrn-p04-guard-test-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const crypto = require('node:crypto');
+    const sha = value => crypto.createHash('sha256').update(value.replace(/\r\n/g, '\n')).digest('hex');
+    const baseText = 'export class CoreSitesProvider { old = 1; }\n';
+    const postText = 'export class CoreSitesProvider { new = 2; }\n';
+    const patchText = 'diff --git a/src/core/services/sites.ts b/src/core/services/sites.ts\n';
+
+    const targetRel = 'src/core/services/sites.ts';
+    const patchRel = 'src/MoodleIFRN/patches/test-p04.patch';
+    const manifestRel = 'src/MoodleIFRN/patches/test-p04.manifest.json';
+
+    fs.mkdirSync(path.join(root, path.dirname(targetRel)), { recursive: true });
+    fs.mkdirSync(path.join(root, path.dirname(patchRel)), { recursive: true });
+    fs.writeFileSync(path.join(root, patchRel), patchText);
+    fs.writeFileSync(path.join(root, manifestRel), JSON.stringify({
+        schema: 'ifrn-core-patch/v1',
+        id: 'ifrn-test-p04-guard.v1',
+        baseCommit: 'synthetic',
+        patchPath: patchRel,
+        patchSha256: sha(patchText),
+        targets: [{ path: targetRel, baseSha256: sha(baseText), postSha256: sha(postText) }],
+    }));
+
+    // Unapplied baseline must fail closed.
+    fs.writeFileSync(path.join(root, targetRel), baseText);
+    assert.throws(() => assertP04SessionQuarantineCore(root, manifestRel), /não contém o patch P0\.4/);
+    assert.equal(fs.readFileSync(path.join(root, targetRel), 'utf8'), baseText);
+
+    // Applied target passes.
+    fs.writeFileSync(path.join(root, targetRel), postText);
+    assert.equal(assertP04SessionQuarantineCore(root, manifestRel), 1);
 });

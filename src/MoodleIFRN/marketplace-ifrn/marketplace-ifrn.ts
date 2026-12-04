@@ -29,18 +29,21 @@ import { CoreEvents } from '@static/events';
 import { GOVBR_MOBILE_UNAVAILABLE_MESSAGE } from '../services_mobile/painel-ava.config';
 import { GovBrBrowserService } from '../services_mobile/govbr-browser.service';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
+import { MoodleSiteService } from '../services_mobile/moodle-site.service';
+import { IfrnCourseLoadingComponent } from '../moodle-course/ifrn-course-loading.component';
 
 @Component({
     selector: 'page-marketplace-ifrn',
     templateUrl: './marketplace-ifrn.html',
     styleUrls: ['../moodle-open-course/moodle-open-course.scss', './marketplace-ifrn.scss'],
-    imports: [CoreSharedModule],
+    imports: [CoreSharedModule, IfrnCourseLoadingComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketplaceIfrnPage implements OnInit, OnDestroy {
 
     private readonly authService = inject(AuthService);
     private readonly painelAvaService = inject(PainelAvaService);
+    private readonly moodleSite = inject(MoodleSiteService);
     private readonly suapEntry = inject(SuapEntryService);
     private readonly govBrBrowser = inject(GovBrBrowserService);
     private readonly route = inject(ActivatedRoute);
@@ -111,6 +114,8 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
 
     readonly currentYear = new Date().getFullYear();
     readonly welcomeImageSrc = 'mobilemoodle/static/theme/ifrn/img/alunos-ifrn-biblioteca-enhanced.webp';
+    readonly transitionLogoSrc = 'mobilemoodle/static/theme/ifrn/img/splash-logo.png';
+    readonly cancelTransition = (): void => this.cancelConnection();
 
     private readonly canContinueState = signal(false);
     get canContinue(): boolean { return this.canContinueState(); }
@@ -423,6 +428,8 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
      * A fonte de autenticação agora é a sessão web criada pelo OAuth oficial.
      */
     private openPainel(): void {
+        // Mantem o splash compartilhado montado quando o Marketplace sai da pilha Ionic.
+        this.moodleSite.showNativeCourseHandoff(undefined, 'Carregando Painel AVA…');
         this.openingPainel = false;
         void CoreNavigator.navigate('/login/painel');
     }
