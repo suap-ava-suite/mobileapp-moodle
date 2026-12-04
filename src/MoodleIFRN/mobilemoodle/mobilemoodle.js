@@ -2229,6 +2229,13 @@
     App.dashboardCache = await window.MobileMoodleApi.getDashboard(force);
     return App.dashboardCache;
   }
+  function safeRouteErrorSummary(error) {
+    const safeNames = /* @__PURE__ */ new Set(["ApiError", "Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "AbortError"]);
+    const name = error instanceof Error && safeNames.has(error.name) ? error.name : "UnknownError";
+    const statusValue = error && typeof error === "object" ? error.status : void 0;
+    const status = typeof statusValue === "number" && Number.isInteger(statusValue) && statusValue >= 0 && statusValue <= 599 ? statusValue : void 0;
+    return status === void 0 ? { name } : { name, status };
+  }
   async function loadRoute(force) {
     const routeStartedAt = performance.now();
     const seq = ++routeSeq;
@@ -2293,10 +2300,7 @@
       if (seq !== routeSeq) {
         return;
       }
-      console.error(
-        "[IFRN-ROUTER] Erro ao carregar rota.",
-        error
-      );
+      console.error("[IFRN-ROUTER] Erro ao carregar rota.", safeRouteErrorSummary(error));
       App.showStatusError?.(error);
     }
   }

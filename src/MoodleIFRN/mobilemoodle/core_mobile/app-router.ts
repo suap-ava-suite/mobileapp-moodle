@@ -100,6 +100,26 @@ async function loadDashboard(force: boolean): Promise<DashboardData> {
 }
 
 /**
+ * Retorna apenas metadados conhecidos; mensagens de APIs podem conter dados sensíveis.
+ *
+ * @param error Erro de rota, possivelmente originado em uma resposta remota.
+ * @returns Nome conhecido e status HTTP validado, sem mensagem ou corpo remoto.
+ */
+function safeRouteErrorSummary(error: unknown): { name: string; status?: number } {
+    const safeNames = new Set(['ApiError', 'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'AbortError']);
+    const name = error instanceof Error && safeNames.has(error.name) ? error.name : 'UnknownError';
+    const statusValue = error && typeof error === 'object'
+        ? (error as { status?: unknown }).status
+        : undefined;
+    const status = typeof statusValue === 'number' && Number.isInteger(statusValue)
+        && statusValue >= 0 && statusValue <= 599
+        ? statusValue
+        : undefined;
+
+    return status === undefined ? { name } : { name, status };
+}
+
+/**
  * @param force Se true, invalida o cache e busca novamente os dados (atualização ou nova tentativa).
  */
 async function loadRoute(force: boolean): Promise<void> {
@@ -200,10 +220,7 @@ async function loadRoute(force: boolean): Promise<void> {
             return;
         }
 
-        console.error(
-            '[IFRN-ROUTER] Erro ao carregar rota.',
-            error,
-        );
+        console.error('[IFRN-ROUTER] Erro ao carregar rota.', safeRouteErrorSummary(error));
 
         App.showStatusError?.(error);
     }
