@@ -85,6 +85,7 @@ public final class IfrnCustomTabs extends CordovaPlugin {
             try {
                 CustomTabsIntent customTabs = new CustomTabsIntent.Builder()
                         .setShowTitle(true)
+                        .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
                         .setToolbarColor(Color.rgb(19, 81, 180))
                         .build();
                 customTabs.intent.setPackage(browserPackage);

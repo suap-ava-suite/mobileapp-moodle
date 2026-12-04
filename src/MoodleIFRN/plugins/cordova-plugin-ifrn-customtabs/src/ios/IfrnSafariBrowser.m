@@ -1,10 +1,10 @@
 #import <Cordova/CDVPlugin.h>
-#import <SafariServices/SafariServices.h>
+#import <AuthenticationServices/AuthenticationServices.h>
 #import <UIKit/UIKit.h>
 
-@interface IfrnSafariBrowser : CDVPlugin <SFSafariViewControllerDelegate>
+@interface IfrnSafariBrowser : CDVPlugin <ASWebAuthenticationPresentationContextProviding>
 
-@property(nonatomic, strong) SFSafariViewController *browser;
+@property(nonatomic, strong) ASWebAuthenticationSession *browser;
 @property(nonatomic, copy) NSString *openCallbackId;
 
 @end
@@ -31,18 +31,49 @@
             return;
         }
 
-        SFSafariViewController *browser = [[SFSafariViewController alloc] initWithURL:url];
-        browser.delegate = self;
-        self.browser = browser;
+        NSString *sessionCallbackId = [command.callbackId copy];
+        __weak typeof(self) weakSelf = self;
+        ASWebAuthenticationSession *session = [[ASWebAuthenticationSession alloc]
+            initWithURL:url
+            callbackURLScheme:nil
+            completionHandler:^(__unused NSURL *callbackURL, __unused NSError *error) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    __strong typeof(weakSelf) strongSelf = weakSelf;
+                    if (strongSelf == nil || ![strongSelf.openCallbackId isEqualToString:sessionCallbackId]) {
+                        return;
+                    }
+
+                    NSString *callbackId = strongSelf.openCallbackId;
+                    strongSelf.openCallbackId = nil;
+                    strongSelf.browser = nil;
+                    if (callbackId != nil) {
+                        CDVPluginResult *result = [CDVPluginResult resultWithStatus:CDVCommandStatus_OK
+                            messageAsString:@"browser-returned"];
+                        [strongSelf.commandDelegate sendPluginResult:result callbackId:callbackId];
+                    }
+                });
+            }];
+        session.presentationContextProvider = self;
+        session.prefersEphemeralWebBrowserSession = NO;
+        self.browser = session;
         self.openCallbackId = command.callbackId;
 
-        [self.viewController presentViewController:browser animated:YES completion:^{
-            CDVPluginResult *result = [CDVPluginResult resultWithStatus:CDVCommandStatus_OK
-                                                        messageAsString:@"safari-view-controller"];
-            [result setKeepCallbackAsBool:YES];
-            [self.commandDelegate sendPluginResult:result callbackId:command.callbackId];
-        }];
+        if (![session start]) {
+            self.browser = nil;
+            self.openCallbackId = nil;
+            [self sendError:@"Não foi possível abrir a autenticação segura." callbackId:command.callbackId];
+            return;
+        }
+
+        CDVPluginResult *result = [CDVPluginResult resultWithStatus:CDVCommandStatus_OK
+            messageAsString:@"safari-view-controller"];
+        [result setKeepCallbackAsBool:YES];
+        [self.commandDelegate sendPluginResult:result callbackId:command.callbackId];
     });
+}
+
+- (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(__unused ASWebAuthenticationSession *)session {
+    return self.viewController.view.window;
 }
 
 - (NSURL *)validatedURL:(NSString *)rawURL {
@@ -67,16 +98,10 @@
     return [NSURL URLWithString:rawURL];
 }
 
-- (void)safariViewControllerDidFinish:(SFSafariViewController *)controller {
-    NSString *callbackId = self.openCallbackId;
+- (void)onReset {
     self.openCallbackId = nil;
+    [self.browser cancel];
     self.browser = nil;
-
-    if (callbackId != nil) {
-        CDVPluginResult *result = [CDVPluginResult resultWithStatus:CDVCommandStatus_OK
-                                                    messageAsString:@"browser-returned"];
-        [self.commandDelegate sendPluginResult:result callbackId:callbackId];
-    }
 }
 
 - (void)sendError:(NSString *)message callbackId:(NSString *)callbackId {

@@ -1,13 +1,13 @@
 # Inventário da documentação MoodleIFRN
 
-**Revisado em:** 11/11/2026
+**Revisado em:** 04/12/2026
 **Escopo:** src/MoodleIFRN/docs/, referências em readme_ifrn.md e material local em .analise/.
 
 A classificação registra o estado deste checkout e distingue guias ativos de material histórico. Conteúdo histórico pode documentar decisões úteis sem descrever o comportamento atual.
 
 ## Resumo
 
-- `src/MoodleIFRN/docs/` mantém `index.html` como entrada do portal, os recursos comuns em `assets/`, as páginas convertidas em `html/` e as fontes Markdown em `markdown/`. São 26 arquivos Markdown, 16 páginas HTML convertidas e o `index.html` principal. Os 15 utilitários CJS ficam em `src/MoodleIFRN/diagnosticos/` (fora de `docs/` e sem pasta chamada `test`). Os 11 `course-*.js`, a sonda `probe-painel-integration.js` e os 7 snapshots da auditoria datada foram removidos.
+- `src/MoodleIFRN/docs/` mantém `index.html` como entrada do portal, os recursos comuns em `assets/`, as páginas convertidas em `html/` e as fontes Markdown em `markdown/`. São 28 arquivos Markdown após a inclusão do relatório Gov.br/Painel AVA, 16 páginas HTML convertidas e o `index.html` principal. Os 15 utilitários CJS ficam em `src/MoodleIFRN/diagnosticos/` (fora de `docs/` e sem pasta chamada `test`). Os 11 `course-*.js`, a sonda `probe-painel-integration.js` e os 7 snapshots da auditoria datada foram removidos.
 - Não havia arquivos ignorados adicionais na pasta `auditoria-fluxo-2026-10-19/` quando ela foi removida.
 - .analise/: 319 arquivos locais no momento da contagem. Há relatórios, evidências, capturas, APKs e logs; esse diretório não é a documentação pública do projeto e não deve ser adicionado em massa ao Git.
 - Não foram encontrados documentos Markdown idênticos byte a byte pelo hash SHA-256. Há sobreposição de índice entre readme_ifrn.md e docs/README.md, mas cada um atende a um nível diferente.
@@ -32,6 +32,7 @@ São os primeiros documentos a conferir contra o código antes de alterar o flux
 - TROCAR-IMAGEM-ABERTURA-ANDROID.md — procedimento de splash/ícone Android.
 - PATCH-AO-ATUALIZAR.md — script de integração após atualizar o Moodle Mobile; revisar os destinos antes de executar.
 - SSO-CURSOS-LOGIN-UNICO-2026-10-26.md — decisão/estado documentado do SSO e abertura de cursos; validar se ainda corresponde ao código atual.
+- RELATORIO-INTEGRACAO-GOVBR-AVA.md — diagnóstico atual da integração pretendida, lista de solicitações ao IFRN, limitações do paliativo e fontes normativas; não representa homologação concluída.
 
 ### Registros históricos ou ligados a uma execução específica
 

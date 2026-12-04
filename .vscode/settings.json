@@ -1,30 +1,114 @@
 {
 
     /**
-     * Formatting.
+     * Formatting & Editor.
      */
-    "editor.defaultFormatter": "dbaeumer.vscode-eslint",
     "editor.formatOnSave": true,
+    "files.eol": "\n",
+    "files.trimFinalNewlines": true,
+    "files.insertFinalNewline": true,
+    "files.trimTrailingWhitespace": true,
+    "html.format.wrapLineLength": 140,
+
+    "[typescript]": {
+        "editor.defaultFormatter": "dbaeumer.vscode-eslint",
+        "editor.codeActionsOnSave": {
+            "source.fixAll.eslint": "explicit"
+        }
+    },
+    "[html]": {
+        "editor.defaultFormatter": "vscode.html-language-features",
+        "editor.codeActionsOnSave": {
+            "source.fixAll.eslint": "explicit"
+        }
+    },
+    "[json]": {
+        "editor.defaultFormatter": "vscode.json-language-features"
+    },
+    "[jsonc]": {
+        "editor.defaultFormatter": "vscode.json-language-features"
+    },
+    "[scss]": {
+        "editor.defaultFormatter": "vscode.css-language-features"
+    },
+    "[css]": {
+        "editor.defaultFormatter": "vscode.css-language-features"
+    },
+    "[markdown]": {
+        "files.trimTrailingWhitespace": false
+    },
+
+    /**
+     * ESLint (Flat Config - eslint.config.mjs).
+     */
+    "eslint.useFlatConfig": true,
     "eslint.format.enable": true,
+    "eslint.validate": [
+        "typescript",
+        "html"
+    ],
+    "eslint.workingDirectories": [
+        {
+            "directory": ".",
+            "changeProcessCWD": true
+        }
+    ],
     "eslint.rules.customizations": [
         {
             "rule": "header/header",
             "severity": "off"
         }
     ],
-    "html.format.wrapLineLength": 140,
-    "files.eol": "\n",
-    "files.trimFinalNewlines": true,
-    "files.insertFinalNewline": true,
-    "files.trimTrailingWhitespace": true,
+
+    /**
+     * TypeScript & Angular.
+     */
     "typescript.tsdk": "./node_modules/typescript/lib",
+    "typescript.enablePromptUseWorkspaceTsdk": true,
+    "typescript.preferences.quoteStyle": "single",
+    "javascript.preferences.quoteStyle": "single",
+    "typescript.preferences.importModuleSpecifier": "shortest",
+
+    /**
+     * Jest (unit tests *.test.ts).
+     */
+    "jest.jestCommandLine": "npx jest",
+    "jest.runMode": "on-demand",
+    "jest.nodeEnv": {
+        "NODE_ENV": "testing"
+    },
+
+    /**
+     * Performance / Exclude generated artifacts.
+     */
+    "files.watcherExclude": {
+        "**/.git/objects/**": true,
+        "**/.git/subtree-cache/**": true,
+        "**/.angular/**": true,
+        "**/node_modules/**": true,
+        "**/platforms/**": true,
+        "**/plugins/**": true,
+        "**/www/**": true,
+        "**/out-tsc/**": true,
+        "**/coverage/**": true
+    },
+    "search.exclude": {
+        "**/.angular": true,
+        "**/node_modules": true,
+        "**/platforms": true,
+        "**/plugins": true,
+        "**/www": true,
+        "**/out-tsc": true,
+        "**/coverage": true,
+        "package-lock.json": true
+    },
 
     /**
      * Config files.
      */
     "files.associations": {
         "moodle.config.json": "jsonc",
-        "moodle.config.*.json": "jsonc",
-    },
+        "moodle.config.*.json": "jsonc"
+    }
 
 }

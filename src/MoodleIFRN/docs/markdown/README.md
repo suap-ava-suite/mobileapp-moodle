@@ -27,6 +27,7 @@ Para passos de instalação e compilação, use o [manual HTML offline](../index
 |-----------|----------|
 | [Login IFRN](../html/LOGIN-IFRN.html) | Tela de login IFRN |
 | [Autenticação e biometria](../html/SERVICOS-AUTH-BIOMETRIA.html) | `AuthService` + biometria |
+| [Relatório Gov.br ↔ Painel AVA](RELATORIO-INTEGRACAO-GOVBR-AVA.md) | Autorização, credenciais, opções de interface, paliativos, integração backend e regras legais/técnicas |
 | [Contrato da API](../html/CONTRATO-API.html) | Endpoints e payloads esperados |
 | [Segurança](../html/SEGURANCA.html) | Medidas de segurança no cliente |
 
