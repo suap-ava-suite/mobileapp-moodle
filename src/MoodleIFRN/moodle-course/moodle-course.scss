@@ -897,7 +897,6 @@ page-core-course-index core-course-format > core-loading[aria-busy="true"] .plac
     display: none;
 }
 
-ifrn-course-loading .course-loading__skeleton-card,
 page-core-course-index page-core-course-contents ion-content > core-loading[aria-busy="true"] .placeholder.column > ion-skeleton-text.placeholder-element,
 page-core-course-contents ion-content > core-loading[aria-busy="true"] .placeholder.column > ion-skeleton-text.placeholder-element {
     display: block;

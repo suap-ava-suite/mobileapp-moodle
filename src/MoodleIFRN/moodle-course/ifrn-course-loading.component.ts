@@ -26,6 +26,8 @@ export class IfrnCourseLoadingComponent implements AfterViewInit, OnDestroy {
 
     @Input() courseName = '';
     @Input() message = 'Preparando disciplina…';
+    @Input() hint = '';
+    @Input() cancelLabel = 'Voltar ao Painel';
     @Input() logoUrl = '';
     @Input() onCancel?: () => void;
     @Input() timingStartedAt = 0;

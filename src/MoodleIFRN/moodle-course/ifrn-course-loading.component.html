@@ -1,23 +1,29 @@
-<div class="course-loading" role="status" aria-live="polite" aria-busy="true" [attr.aria-label]="message">
-    <button
-        type="button"
-        class="course-loading__back"
-        aria-label="Voltar ao Painel AVA"
-        [disabled]="cancellationStarted()"
-        (click)="requestCancel()">
-        <span aria-hidden="true">&#8592;</span>
-        <span>Painel</span>
-    </button>
-
-    <main class="course-loading__content">
-        <p class="course-loading__message">{{ message }}</p>
-        @if (courseName) {
-            <p class="course-loading__course-name">{{ courseName }}</p>
-        }
-        <div class="course-loading__skeleton" aria-hidden="true">
-            <span class="course-loading__skeleton-card"></span>
-            <span class="course-loading__skeleton-card"></span>
-            <span class="course-loading__skeleton-card"></span>
+<div class="ava-splash ava-splash--fullscreen" role="status" aria-live="polite" aria-busy="true" [attr.aria-label]="message">
+    <div class="ava-splash__brand" aria-hidden="true">
+        <div class="ava-splash__gauge" aria-hidden="true">
+            <svg class="ava-splash__gauge-svg" viewBox="0 0 120 120" aria-hidden="true">
+                <defs>
+                    <linearGradient id="ava-splash-gauge-grad" gradientUnits="userSpaceOnUse" x1="60" y1="6" x2="60" y2="114">
+                        <stop offset="0%" stop-color="#61c924"></stop>
+                        <stop offset="55%" stop-color="#098e95"></stop>
+                        <stop offset="100%" stop-color="#0b6064"></stop>
+                    </linearGradient>
+                </defs>
+                <circle class="ava-splash__gauge-track" cx="60" cy="60" r="54"></circle>
+                <circle class="ava-splash__gauge-arc" cx="60" cy="60" r="54"></circle>
+            </svg>
         </div>
-    </main>
+        @if (logoUrl) {
+            <img class="ava-splash__logo" [src]="logoUrl" alt="" />
+        }
+    </div>
+    <p class="ava-splash__text">{{ message }}</p>
+    @if (courseName) {
+        <p class="ava-splash__hint">{{ courseName }}</p>
+    }
+    @if (hint) {
+        <p class="ava-splash__hint">{{ hint }}</p>
+    }
+    <button type="button" class="ava-splash__cancel"
+        [disabled]="cancellationStarted()" (click)="requestCancel()">{{ cancelLabel }}</button>
 </div>

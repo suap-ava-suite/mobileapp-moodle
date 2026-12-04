@@ -356,11 +356,12 @@ export class MoodleOpenCoursePage implements OnDestroy {
                 return;
             }
 
-            this.moodleSite.hideNativeCourseHandoff();
             this.loading = false;
             if (connectIfNeeded) {
+                // Mantém a mesma cobertura contínua ao passar da validação de sessão para o SSO.
                 await this.startOAuthFlow();
             } else {
+                this.moodleSite.hideNativeCourseHandoff();
                 this.phase = 'need-connect';
             }
         } catch (error) {

@@ -295,6 +295,8 @@ export class PainelPage implements OnInit, OnDestroy {
     }
 
     ionViewDidEnter(): void {
+        // Libera a cobertura de retorno somente quando o Painel ja e o destino ativo.
+        this.moodleSite.hideNativeCourseHandoff();
         if (!this.logoutInProgress && typeof this.authService?.isAuthenticated === 'function'
             && !this.authService.isAuthenticated()) {
             this.painelVisible = false;

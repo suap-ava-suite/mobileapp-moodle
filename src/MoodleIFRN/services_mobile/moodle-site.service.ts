@@ -1554,10 +1554,12 @@ export class MoodleSiteService {
         }
 
         this.redirectingToPainel = true;
-        this.hideNativeCourseHandoff();
         this.clearCourseOriginFlags();
         if (shouldNavigate) {
             this.redirectToPainelAva();
+        } else {
+            // Os guards devolvem uma UrlTree; monta a mesma cobertura antes de trocar a rota.
+            this.showNativeCourseHandoff(undefined, 'Voltando ao Painel AVA…');
         }
 
         return true;
@@ -1567,6 +1569,7 @@ export class MoodleSiteService {
     redirectToPainelAva(): void {
         this.ensurePainelRouteRegistered();
         this.redirectingToPainel = false;
+        this.showNativeCourseHandoff(undefined, 'Voltando ao Painel AVA…');
         void CoreNavigator.navigate('/login/painel', { reset: true, animated: false });
     }
 
