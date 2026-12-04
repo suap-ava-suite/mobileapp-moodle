@@ -375,6 +375,7 @@ export default defineConfig([
             'src/testing/**',
             'src/**/tests/**',
         ],
+        ignores: ['**/*.html'],
     }, testsConfig),
     {
         files: ['src/**/*.html'],
