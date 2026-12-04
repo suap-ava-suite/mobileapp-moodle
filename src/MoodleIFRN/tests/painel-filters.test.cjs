@@ -183,7 +183,7 @@ async function mountPanel(t) {
         input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
         fixture.detectChanges();
     };
-    const key = (key, target = document.activeElement) => {
+    const key = (key, target = globalThis.document.activeElement) => {
         const allowed = target.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
         fixture.detectChanges();
 
@@ -202,7 +202,7 @@ test('filtros ocupam uma seção antes dos cards, conservam o rascunho até apli
     const list = element.querySelector('.card-container');
     assert.equal(panel.closest('ion-content'), list.closest('ion-content'));
     assert.equal(panel.previousElementSibling, trigger.parentElement);
-    assert.equal(Boolean(panel.compareDocumentPosition(list) & window.Node.DOCUMENT_POSITION_FOLLOWING), true);
+    assert.equal(Boolean(panel.compareDocumentPosition(list) & globalThis.window.Node.DOCUMENT_POSITION_FOLLOWING), true);
     assert.equal(panel.hasAttribute('inert'), true);
     assert.equal(trigger.getAttribute('aria-expanded'), 'false');
     assert.deepEqual(cards(), names(courses));
@@ -214,14 +214,14 @@ test('filtros ocupam uma seção antes dos cards, conservam o rascunho até apli
     assert.equal(panel.hasAttribute('inert'), false);
     assert.equal(element.querySelector('[role="dialog"]'), null);
     assert.equal(list.closest('[inert]'), null);
-    assert.equal(document.activeElement, trigger);
+    assert.equal(globalThis.document.activeElement, trigger);
     assert.deepEqual(Array.from(panel.querySelectorAll('.native-filter-category-trigger > span'), span => span.textContent.trim()), [
         'Diários em andamento', 'Semestres...', 'Períodos...', 'Módulos...', 'Disciplinas...', 'Cursos...', 'Ambientes...',
     ]);
     const clear = panel.querySelector('.modal-content-body-filter-clear');
     clear.focus();
     assert.equal(key('Tab', clear), true);
-    assert.equal(document.activeElement, clear);
+    assert.equal(globalThis.document.activeElement, clear);
     expand('module');
     assert.match(element.querySelector('#native-filter-options-module').textContent, /Nenhum módulo/);
     expand('module');
@@ -233,7 +233,7 @@ test('filtros ocupam uma seção antes dos cards, conservam o rascunho até apli
     key('Escape');
     assert.equal(panel.hasAttribute('inert'), true);
     assert.equal(panel.getAttribute('aria-hidden'), 'true');
-    assert.equal(document.activeElement, trigger);
+    assert.equal(globalThis.document.activeElement, trigger);
 
     open();
     assert.equal(element.querySelector('.native-filter-search input').value, '');
@@ -260,7 +260,7 @@ test('filtros ocupam uma seção antes dos cards, conservam o rascunho até apli
     assert.deepEqual(cards(), names(courses));
     assert.match(element.querySelector('.painel-filter-chip').textContent, /Diários em andamento/);
     await fixture.whenStable();
-    assert.equal(document.activeElement, element.querySelector('.painel-filter-button'));
+    assert.equal(globalThis.document.activeElement, element.querySelector('.painel-filter-button'));
 });
 
 test('edição rápida, revalidação da mesma conta, troca de aba e troca de conta reconciliam estado sem dados cruzados', async t => {
@@ -359,7 +359,7 @@ test('Voltar e Fechar descartam rascunhos repetidamente e a destruição desliga
     const { fixture, element, click, open, search, cards } = await mountPanel(t);
     const backHandler = () => {
         let registered;
-        document.dispatchEvent(new window.CustomEvent('ionBackButton', { detail: {
+        globalThis.document.dispatchEvent(new globalThis.window.CustomEvent('ionBackButton', { detail: {
             register: (priority, handler) => {
                 assert.equal(priority, 101);
                 registered = handler;
@@ -405,7 +405,7 @@ test('alternar os dois gatilhos mantém o foco correto e deixa os cards disponí
         assert.equal(panel.querySelector('#native-filter-options-semester').hidden, true, 'reabre sem a expansão anterior');
         close.focus();
         click('[aria-label="Fechar filtros"]');
-        assert.equal(document.activeElement, chip);
+        assert.equal(globalThis.document.activeElement, chip);
     }
 
     open();
@@ -424,7 +424,7 @@ test('alternar os dois gatilhos mantém o foco correto e deixa os cards disponí
     click('.course-open');
     assert.deepEqual(opened.map(value => value.moodle_course_id), [17]);
     assert.equal(panel.hasAttribute('inert'), true);
-    assert.equal(document.activeElement, course);
+    assert.equal(globalThis.document.activeElement, course);
 });
 
 test('SCSS do filtro recolhe a altura no fluxo e respeita movimento reduzido', () => {

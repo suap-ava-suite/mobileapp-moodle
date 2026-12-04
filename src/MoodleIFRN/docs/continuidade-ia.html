@@ -445,6 +445,11 @@ Commit(s):</code></pre><p>Acrescente um registro cronológico conciso nesta pág
         <p class="eyebrow">TRANSFERÊNCIA · LOADER · 04/12/2026</p>
         <p>O arco do <code>IfrnCourseLoadingComponent</code> foi alterado para azul <code>#1351b4</code>, conforme a captura enviada. Marketplace e abertura/retomada de cursos usam esse componente compartilhado. A suíte visual de handoff passou; build/APK e conferência no Android ainda não ocorreram.</p>
       </section>
+      <section class="doc-section searchable" id="eslint-node-html-scope-20261204">
+        <p class="eyebrow">TRANSFERÊNCIA · LINT E ANDROID · 04/12/2026</p>
+        <p>Config ESLint isolada commitada em <code>4fb1a342d4ac56da39a054921c4094fd033f0def</code>, sem push. A comparação CI antes/depois examinou 2.366/2.336 arquivos e removeu 103 erros de análise. Fora da pasta IFRN, cobertura e diagnósticos ficaram iguais (2.124 arquivos e nove erros). O ESLint ainda termina com código 1 nos dois lados. Dez <code>no-undef</code> dos globals de DOM do harness foram eliminados usando referências explícitas a <code>globalThis</code>; 87 testes Node reanalisados, zero <code>no-undef</code>. <code>painel-filters.test.cjs</code> passou; resta um diagnóstico não relacionado de <code>styleUrls</code> não utilizado. A correção e estes registros compõem o segundo lote local.</p>
+        <p>Na primeira consulta ADB, o dispositivo estava <code>unauthorized</code>; depois de o usuário autorizar a depuração, <code>adb devices -l</code> confirmou <code>ZF523NR2XV device</code>. Ainda não havia APK nova nesta etapa. O build-only isolado e seu SHA-256 serão registrados sem instalar no telefone. Roteiro: no mesmo estudante com acesso aos dois AVAs, faça primeira abertura e reabertura no Presencial e no Acadêmico. Depois use Voltar durante carregamento e abra outro curso. Verifique uma única cobertura, animação encerrando quando o conteúdo ficar pronto, erro visível na falha ativa e tentativa antiga sem fechar o loader novo. Não limpe dados nem faça logout.</p>
+      </section>
       <footer class="footer">Moodle IFRN Mobile · Continuidade entre IAs · 04/12/2026</footer>
     </main>
   </div>
