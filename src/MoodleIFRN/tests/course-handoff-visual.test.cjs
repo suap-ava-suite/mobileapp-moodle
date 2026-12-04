@@ -158,11 +158,15 @@ test('Marketplace and course handoff share the Panel AVA splash component and ga
     assert.match(template, /ava-splash__logo/);
     assert.match(template, /\{\{ message \}\}/);
     assert.match(template, /\(click\)="requestCancel\(\)"/);
+    assert.match(template, /@if \(showCancel\)/);
     assert.match(template, /@if \(courseName\)/);
     assert.match(styles, /animation: ava-spin 1\.1s linear infinite/);
     assert.match(styles, /stroke-dasharray: 68 271/);
     assert.match(styles, /env\(safe-area-inset-top/);
     assert.match(styles, /ava-splash__cancel/);
+    assert.match(fs.readFileSync(path.join(__dirname, '..', 'navigation', 'handoff-loading.ts'), 'utf8'),
+        /setInput\('showCancel', false\)/,
+        'the course handoff does not offer a return-to-panel action while loading');
     assert.match(component, /ChangeDetectionStrategy\.OnPush/);
     assert.match(component, /@Input\(\) message = 'Preparando disciplina/);
     assert.match(component, /signal\(false\)/);

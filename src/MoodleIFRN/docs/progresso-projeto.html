@@ -498,6 +498,11 @@
         <p>131/131 testes focados de handoff, abertura, navegacao, retorno, OAuth/SUAP, sessoes e contratos P0.4 passaram. <code>ngc --noEmit -p tsconfig.app.json</code> e <code>git diff --check</code> passaram. Nenhuma APK foi gerada ou instalada e nao houve validacao visual Android. Ainda falta observar primeira abertura/reabertura nos AVAs Academico e Presencial, com e sem sessao, rede lenta, clique duplicado, erro e Voltar.</p>
         <p>Arquivos de codigo: Marketplace HTML/SCSS/TS; componente de carregamento HTML/SCSS/TS; <code>moodle-course.scss</code>; ponte de abertura HTML/SCSS/TS; <code>moodle-site.service.ts</code>; <code>painel.ts</code>; <code>tests/course-handoff-visual.test.cjs</code>. Todas as mudancas estao em <code>src/MoodleIFRN/</code>.</p>
       </section>
+      <section class="doc-section searchable" id="loader-azul-splash-20261204">
+        <p class="eyebrow">AJUSTE VISUAL · 04/12/2026</p><h2>Arco azul nos carregamentos IFRN</h2>
+        <p>O usuário confirmou a captura como padrão visual. O componente compartilhado <code>IfrnCourseLoadingComponent</code>, usado no Marketplace e na cobertura de abertura/retomada do curso, agora usa o arco azul institucional <code>#1351b4</code> em vez do gradiente verde/azulado. O restante do fluxo e seus controles de cancelamento foram mantidos.</p>
+        <p><code>node --test src/MoodleIFRN/tests/course-handoff-visual.test.cjs</code> e <code>git diff --check</code> passaram. Não houve build nem validação visual no Android; instalar dependências e testar em AVD permanece pendente.</p>
+      </section>
       <footer class="footer">Moodle IFRN Mobile · Progresso · 04/12/2026</footer>
     </main>
   </div>

@@ -4,9 +4,9 @@
             <svg class="ava-splash__gauge-svg" viewBox="0 0 120 120" aria-hidden="true">
                 <defs>
                     <linearGradient id="ava-splash-gauge-grad" gradientUnits="userSpaceOnUse" x1="60" y1="6" x2="60" y2="114">
-                        <stop offset="0%" stop-color="#61c924"></stop>
-                        <stop offset="55%" stop-color="#098e95"></stop>
-                        <stop offset="100%" stop-color="#0b6064"></stop>
+                        <stop offset="0%" stop-color="#1351b4"></stop>
+                        <stop offset="55%" stop-color="#1351b4"></stop>
+                        <stop offset="100%" stop-color="#1351b4"></stop>
                     </linearGradient>
                 </defs>
                 <circle class="ava-splash__gauge-track" cx="60" cy="60" r="54"></circle>
@@ -24,6 +24,8 @@
     @if (hint) {
         <p class="ava-splash__hint">{{ hint }}</p>
     }
-    <button type="button" class="ava-splash__cancel"
-        [disabled]="cancellationStarted()" (click)="requestCancel()">{{ cancelLabel }}</button>
+    @if (showCancel) {
+        <button type="button" class="ava-splash__cancel"
+            [disabled]="cancellationStarted()" (click)="requestCancel()">{{ cancelLabel }}</button>
+    }
 </div>

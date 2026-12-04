@@ -441,6 +441,10 @@ Commit(s):</code></pre><p>Acrescente um registro cronológico conciso nesta pág
         <p>A tela duplicada vinha da ponte <code>/login/moodle-open-course</code>, que mostrava um spinner full-screen enquanto o servico ja montava o handoff Angular. A tela de curso tambem tinha um visual de skeleton distinto. A referencia correta do Painel e o <code>ava-splash</code> com arco SVG animado (<code>ava-spin</code>). <code>IfrnCourseLoadingComponent</code> agora usa esse markup/animacao e e a unica cobertura Angular IFRN full-screen; a mesma instancia permanece durante verificacao de sessao e conexao Moodle.</p>
         <p>Testes focados executados: 131 aprovados, incluindo transicao sem hide/show entre verificacao e OAuth, reutilizacao de uma cobertura, entrada/retorno ao Painel, navegacao ate o conteudo, cancelamento, erros, SUAP e contratos P0.4. <code>ngc --noEmit -p tsconfig.app.json</code> passou. Sem build ou validacao visual Android; nao foi gerada/instalada APK. Confirmar no Android as duas modalidades (Academico e Presencial), primeira abertura e reabertura, com e sem sessao, rede lenta, clique duplicado, erro e Voltar.</p>
       </section>
+      <section class="doc-section searchable" id="loader-azul-splash-20261204">
+        <p class="eyebrow">TRANSFERÊNCIA · LOADER · 04/12/2026</p>
+        <p>O arco do <code>IfrnCourseLoadingComponent</code> foi alterado para azul <code>#1351b4</code>, conforme a captura enviada. Marketplace e abertura/retomada de cursos usam esse componente compartilhado. A suíte visual de handoff passou; build/APK e conferência no Android ainda não ocorreram.</p>
+      </section>
       <footer class="footer">Moodle IFRN Mobile · Continuidade entre IAs · 04/12/2026</footer>
     </main>
   </div>

@@ -47,6 +47,7 @@ export function showHandoffLoading(
             handoffComponent.setInput('message', options.message);
         }
         handoffComponent.setInput('logoUrl', getHandoffLogoUrl());
+        handoffComponent.setInput('showCancel', false);
         handoffComponent.setInput('onCancel', options.onCancel);
         handoffComponent.changeDetectorRef.detectChanges();
 
@@ -67,6 +68,7 @@ export function showHandoffLoading(
             component.setInput('message', options.message);
         }
         component.setInput('logoUrl', getHandoffLogoUrl());
+        component.setInput('showCancel', false);
         component.setInput('onCancel', options.onCancel);
         component.setInput('timingStartedAt', performance.now());
         applicationRef.attachView(component.hostView);
