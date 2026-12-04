@@ -1,4 +1,8 @@
-# Baixar o projeto
+# Como rodar o Moodle IFRN Mobile
+
+[Guia completo Android e iOS](GUIA-MOODLE-IFRN-ANDROID-IOS.md) · [índice](../README.md).
+
+## Baixar o projeto
 
 ```bash
 # Pule o clone se já tiver o repositório.
@@ -7,7 +11,7 @@ cd mobileapp-moodle
 git status -sb
 ```
 
-# Android no Windows
+## Android no Windows
 
 ```powershell
 # PowerShell. Pré-requisitos: NVM, Git Bash, JDK 17, Gradle 8.14.2 e Android SDK 36 com Build Tools 36.0.0 e Platform Tools.
@@ -37,7 +41,7 @@ npm.cmd run prod:android -- --device
 npm.cmd run prod:android -- --emulator
 ```
 
-## Gerar apenas o APK
+### Gerar apenas o APK
 
 ```powershell
 # Build web e nativo, sem instalar.
@@ -48,7 +52,7 @@ npx.cmd --no-install cross-env NODE_ENV=production ionic cordova build android -
 adb -d install -r "platforms/android/app/build/outputs/apk/debug/app-debug.apk"
 ```
 
-## Preparação web seguida de Cordova e Gradle
+### Preparação web seguida de Cordova e Gradle
 
 ```powershell
 # Alternativa para quem já preparou a plataforma Android.
@@ -60,9 +64,9 @@ Push-Location platforms/android
 Pop-Location
 ```
 
-# Android no Linux
+## Android no Linux
 
-## Preparar o ambiente no Ubuntu
+### Preparar o ambiente no Ubuntu
 
 ```bash
 # Na raiz do repositório. Se já estiver na release/2.0.1, não troque de branch.
@@ -87,7 +91,7 @@ gradle --version
 adb version
 ```
 
-## Instalar dependências e preparar o Cordova
+### Instalar dependências e preparar o Cordova
 
 ```bash
 # Primeira execução ou quando o lockfile mudar.
@@ -99,7 +103,7 @@ npx --no-install cordova platform ls
 npx --no-install cordova platform add android@15.1.0 --nosave
 ```
 
-## Compilar, instalar e abrir
+### Compilar, instalar e abrir
 
 ```bash
 # Celular USB: ative a depuração e autorize o computador.
@@ -113,7 +117,7 @@ adb devices -l
 npm run prod:android -- --emulator
 ```
 
-## Gerar APK sem instalar
+### Gerar APK sem instalar
 
 ```bash
 # Build web e Android na mesma etapa.
@@ -127,7 +131,7 @@ ls -lh platforms/android/app/build/outputs/apk/debug/app-debug.apk
 adb -d install -r platforms/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Alternativa com preparação web e Gradle
+### Alternativa com preparação web e Gradle
 
 ```bash
 # Com a plataforma Android já adicionada.
@@ -137,7 +141,7 @@ npx --no-install cordova prepare android
 (cd platforms/android && ./gradlew assembleDebug)
 ```
 
-## Alternativa automatizada
+### Alternativa automatizada
 
 ```bash
 # Em um clone separado e com JDK 17 disponível, rode na raiz.
@@ -145,7 +149,7 @@ npx --no-install cordova prepare android
 bash src/MoodleIFRN/scripts/preparar-moodle-ifrn-android.sh "$PWD" "$(git rev-parse HEAD)"
 ```
 
-# iOS no macOS
+## iOS no macOS
 
 ```bash
 # Na raiz do clone, com Xcode, runtime iOS e CocoaPods instalados.
@@ -163,3 +167,19 @@ npx --no-install cordova platform add ios@7.1.1 --nosave
 npx --no-install cross-env NODE_ENV=production ionic cordova prepare ios --prod
 npx --no-install cordova run ios --emulator
 ```
+
+## Se faltar plugin no Windows
+
+```bash
+# Git Bash, na raiz do projeto. Reinstale as dependências do lockfile.
+# Use só se o build acusar plugin ausente ou se a instalação anterior falhou.
+npm ci --include=dev
+
+# Confira se o Node consegue localizar os três pacotes esperados.
+node -e "for (const p of ['cordova-plugin-moodleapp','es6-promise-plugin','cordova-plugin-fingerprint-aio']) console.log(require.resolve(p+'/package.json'))"
+
+# Opcional para diagnosticar a restauração, com a plataforma Android já adicionada.
+npx --no-install cordova prepare android
+```
+
+No PowerShell, troque `npm` e `npx` por `npm.cmd` e `npx.cmd`. O `prepare` separado não é exigido pelo Git Bash nem pelo fluxo normal de `npm run prod:android`.

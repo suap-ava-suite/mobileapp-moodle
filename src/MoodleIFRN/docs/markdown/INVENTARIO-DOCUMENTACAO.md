@@ -1,9 +1,9 @@
 # Inventário da documentação MoodleIFRN
 
-**Revisado em:** 11/11/2026
+**Levantamento original:** 11/11/2026. Para a estrutura atual, use o [índice da documentação](../README.md).
 **Escopo:** src/MoodleIFRN/docs/, referências em readme_ifrn.md e material local em .analise/.
 
-A classificação registra o estado deste checkout e distingue guias ativos de material histórico. Conteúdo histórico pode documentar decisões úteis sem descrever o comportamento atual.
+A classificação registra o estado do checkout à época e distingue guias ativos de material histórico. Conteúdo histórico pode documentar decisões úteis sem descrever o comportamento atual.
 
 ## Resumo
 
@@ -31,11 +31,11 @@ São os primeiros documentos a conferir contra o código antes de alterar o flux
 - LOGO-MOODLE-IFRN.md — identidade visual e recursos.
 - TROCAR-IMAGEM-ABERTURA-ANDROID.md — procedimento de splash/ícone Android.
 - PATCH-AO-ATUALIZAR.md — script de integração após atualizar o Moodle Mobile; revisar os destinos antes de executar.
-- SSO-CURSOS-LOGIN-UNICO-2026-10-26.md — decisão/estado documentado do SSO e abertura de cursos; validar se ainda corresponde ao código atual.
+- PLAY-STORE-BETA.md — referência para beta; revalidar os requisitos da loja.
 
 ### Registros históricos ou ligados a uma execução específica
 
-Preserve como histórico até que a equipe confirme que já não têm valor:
+Consulte o [índice dos relatórios históricos](historico/README.md) para os caminhos atuais:
 
 - TESTE-API-PAINEL-2026-10-20.md
 - TESTE-ACESSIBILIDADE-METODOLOGIA-2026-10-20.md
@@ -45,7 +45,7 @@ Preserve como histórico até que a equipe confirme que já não têm valor:
 - COURSE-OPENING-2026-10-19.md
 - CORRECAO-NOME-PERFIL-2026-10-25.md
 - CORRECAO-FLASH-RETORNO-PAINEL-2026-10-25.md
-- PLAY-STORE-BETA.md
+- SSO-CURSOS-LOGIN-UNICO-2026-10-26.md
 
 Esses registros não devem ser tratados automaticamente como estado atual. Em especial, RELATORIO-IOS.md é histórico: a configuração do Cordova não prova que a compilação foi validada em Xcode. PLAY-STORE-BETA.md não é fonte suficiente para requisitos atuais da Play Store.
 

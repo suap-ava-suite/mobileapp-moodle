@@ -39,7 +39,7 @@
       <section class="doc-section searchable" id="propostas-carregamento-20261203">
         <p class="eyebrow">DESIGN · 03/12/2026</p>
         <h2>Propostas para a tela de carregamento</h2>
-        <p>Cinco estudos em SVG exploram o círculo e a trilha animada do app. A <a href="../design/loading-options/index.html">galeria local</a> permite comparar as propostas. O <a href="../design/loading-options/README.md">guia de design</a> explica as escolhas de forma, cor e movimento.</p>
+        <p>Cinco estudos em SVG exploram o círculo e a trilha animada do app. A <a href="../design/loading-options/index.html">galeria local</a> permite comparar as propostas.</p>
       </section>
       <section class="doc-section searchable" id="curso-menu-ellipses-20261202">
         <p class="eyebrow">MENU DO CURSO (⋮ OUTROS) · CAMADA ELLIPSES · 02/12/2026</p>
@@ -240,7 +240,7 @@
         <h2>Nome curto no primeiro acesso ao Painel</h2>
         <p>O teste reproduziu o nome antigo na primeira renderização. O Painel lia o perfil salvo antes de terminar a revalidação. O commit <code>3378c4c60</code> aguardava a consulta antes de navegar e <code>f2191a7ad</code> passou a abrir o Painel enquanto ela acontecia. A prioridade do nome curto validado segue a regra já documentada em <code>8e7bcce9f</code> e <code>4fcff12e8</code>.</p>
         <p>Em <code>painel/painel.ts</code>, as disciplinas aparecem de imediato. O nome fica como “Estudante” durante a primeira consulta e o Painel atualiza o perfil assim que ela termina, inclusive se o nome confirmado coincidir com o salvo. Se a consulta falhar, o perfil salvo da conta ativa continua disponível. O preparo do idioma do curso e a verificação de identidade seguem seus fluxos existentes.</p>
-        <p>A regressão falhou antes da correção e passou depois. Foram aprovados 110 testes selecionados, o TypeScript, a verificação dos templates Angular e <code>git diff --check</code>. A primeira correção usou a base <code>3d612baf3</code> em <code>test/remocao-vlibras</code>. A compilação e o teste do primeiro login estão registrados na seção seguinte. <a href="markdown/CORRECAO-NOME-PERFIL-2026-10-25.md">Diagnóstico anterior do nome salvo</a> · <a href="continuidade-ia.html#nome-curto-primeiro-acesso-20261124">Continuidade</a>.</p>
+        <p>A regressão falhou antes da correção e passou depois. Foram aprovados 110 testes selecionados, o TypeScript, a verificação dos templates Angular e <code>git diff --check</code>. A primeira correção usou a base <code>3d612baf3</code> em <code>test/remocao-vlibras</code>. A compilação e o teste do primeiro login estão registrados na seção seguinte. <a href="markdown/historico/CORRECAO-NOME-PERFIL-2026-10-25.md">Diagnóstico anterior do nome salvo</a> · <a href="continuidade-ia.html#nome-curto-primeiro-acesso-20261124">Continuidade</a>.</p>
       </section>
       <section class="doc-section searchable" id="nome-suap-primeiro-login-20261124">
         <p class="eyebrow">CORREÇÃO DO PERFIL · 24/11/2026</p>
