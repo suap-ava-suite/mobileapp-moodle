@@ -295,10 +295,9 @@ export class PainelPage implements OnInit, OnDestroy {
     }
 
     ionViewDidEnter(): void {
-        // Libera a cobertura de retorno somente quando o Painel ja e o destino ativo.
-        this.moodleSite.hideNativeCourseHandoff();
         if (!this.logoutInProgress && typeof this.authService?.isAuthenticated === 'function'
             && !this.authService.isAuthenticated()) {
+            this.moodleSite.hideNativeCourseHandoff();
             this.painelVisible = false;
             this.nativeDashboard = null;
             this.clearMoodleTeacherNames();
@@ -309,6 +308,8 @@ export class PainelPage implements OnInit, OnDestroy {
         this.painelVisible = true;
         this.registerBridge();
         this.loadNativeDashboard();
+        // Keep the shared cover until the destination Panel has prepared its data.
+        this.moodleSite.hideNativeCourseHandoff();
         // O menu nativo só perde o contexto azul quando a entrada do painel terminou.
         document.documentElement.classList.remove('ifrn-course-context');
     }

@@ -123,7 +123,7 @@ function setupFirstProfile(savedName, loadMoodleTeacherNames = async () => new M
             refreshSavedProfile: () => response.then(profile =>
                 refreshSavedProfileNames(profile, origin + '/api/v2/usuario/info/', origin)),
         }],
-        [MoodleService, { prepareCourseLanguage: () => language }],
+        [MoodleService, { prepareCourseLanguage: () => language, hideNativeCourseHandoff() {} }],
         [NgZone, { run: action => action() }],
     ]);
     const { PainelPage } = load('src/MoodleIFRN/painel/painel.ts', {

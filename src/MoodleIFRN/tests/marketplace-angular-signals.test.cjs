@@ -19,6 +19,7 @@ function loadMarketplace() {
         CoreLang: token('CoreLang'),
         CorePlatform: token('CorePlatform'),
         CoreNavigator: token('CoreNavigator'),
+        MoodleSiteService: token('MoodleSiteService'),
         CoreOpener: token('CoreOpener'),
         SuapEntryService: token('SuapEntryService'),
         SuapEntryAccountError: class SuapEntryAccountError extends Error {},
@@ -52,6 +53,7 @@ function loadMarketplace() {
         '@services/lang': { CoreLang: tokens.CoreLang },
         '@services/platform': { CorePlatform: tokens.CorePlatform },
         '@services/navigator': { CoreNavigator: tokens.CoreNavigator },
+        '../services_mobile/moodle-site.service': { MoodleSiteService: tokens.MoodleSiteService },
         '@static/opener': { CoreOpener: tokens.CoreOpener },
         '@/MoodleIFRN/services_mobile/suap-entry.service': {
             SuapEntryService: tokens.SuapEntryService,
@@ -337,4 +339,55 @@ test('retorno do navegador Gov.br que chega antes da resolução não reativa a 
     await pending;
     assert.equal(h.page.govBrBrowserOpened, false);
     assert.equal(h.page.govBrBrowserOpening, false);
+});
+
+test('Panel navigation false results and rejections release the handoff without an unhandled rejection', async () => {
+    for (const navigate of [async () => false, () => Promise.reject(new Error('synthetic navigation failure'))]) {
+        const { MarketplaceIfrnPage, dependencies, tokens } = loadMarketplace();
+        const page = new MarketplaceIfrnPage();
+        const moodleSite = dependencies.get(tokens.MoodleSiteService);
+        let visible = false;
+        let hideCalls = 0;
+        moodleSite.showNativeCourseHandoff = () => { visible = true; };
+        moodleSite.hideNativeCourseHandoff = () => { visible = false; hideCalls++; };
+        moodleSite.isNativeCourseHandoffActive = () => false;
+        tokens.CoreNavigator.navigate = navigate;
+
+        page.openPainel();
+        await new Promise(resolve => setImmediate(resolve));
+
+        assert.equal(hideCalls, 1);
+        assert.equal(visible, false);
+        assert.match(page.formError, /Painel AVA\. Tente novamente\./);
+    }
+});
+
+test('a stale Panel navigation result cannot hide the newer shared handoff', async () => {
+    const { MarketplaceIfrnPage, dependencies, tokens } = loadMarketplace();
+    const page = new MarketplaceIfrnPage();
+    const moodleSite = dependencies.get(tokens.MoodleSiteService);
+    let visible = false;
+    let hideCalls = 0;
+    let finishFirst;
+    let finishSecond;
+    moodleSite.showNativeCourseHandoff = () => { visible = true; };
+    moodleSite.hideNativeCourseHandoff = () => { visible = false; hideCalls++; };
+    moodleSite.isNativeCourseHandoffActive = () => false;
+    tokens.CoreNavigator.navigate = () => new Promise(resolve => {
+        if (!finishFirst) {
+            finishFirst = resolve;
+        } else {
+            finishSecond = resolve;
+        }
+    });
+
+    page.openPainel();
+    page.openPainel();
+    finishSecond(true);
+    await new Promise(resolve => setImmediate(resolve));
+    finishFirst(false);
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(hideCalls, 0);
+    assert.equal(visible, true);
 });

@@ -882,7 +882,10 @@ export class MoodleSiteService {
                 // enquanto a restauração da sessão ainda está pendente. O próprio
                 // sessionOpening ativo identifica o handoff cancelável.
                 const returnedToPanel = normalizeAppPath(path) === '/login/painel';
-                if (!returnedToPanel || !this.cancelCourseOpeningForPanelExit(false)) {
+                if (returnedToPanel) {
+                    // Keep the shared cover until the destination Panel has prepared its view.
+                    this.cancelCourseOpeningForPanelExit(false, true);
+                } else {
                     this.hideNativeCourseHandoff();
                 }
 
@@ -970,7 +973,7 @@ export class MoodleSiteService {
     };
 
     /** Cancela o handoff iniciado no Painel, sem deixar o Voltar nativo cair no Dashboard Moodle. */
-    private cancelCourseOpeningForPanelExit(navigate = true): boolean {
+    private cancelCourseOpeningForPanelExit(navigate = true, preserveHandoff = false): boolean {
         if (this.cancelledOpeningForPanelCourseId && this.isNativeCourseHandoffActive()) {
             return true;
         }
@@ -993,7 +996,9 @@ export class MoodleSiteService {
         operation.attempt.cancel();
         this.clearPendingOpenCourse();
         this.clearCourseOriginFlags();
-        this.hideNativeCourseHandoff();
+        if (!preserveHandoff) {
+            this.hideNativeCourseHandoff();
+        }
         if (navigate) {
             this.redirectToPainelAva();
         }

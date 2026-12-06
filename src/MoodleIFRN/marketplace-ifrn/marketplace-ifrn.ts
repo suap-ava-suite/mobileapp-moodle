@@ -78,6 +78,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
     private nativeReturnQueued = false;
     private expectedIdentity = '';
     private attempt = 0;
+    private painelNavigationSequence = 0;
     private destroyed = false;
     private visible = true;
     private initialized = false;
@@ -428,10 +429,27 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
      * A fonte de autenticação agora é a sessão web criada pelo OAuth oficial.
      */
     private openPainel(): void {
+        const attempt = this.attempt;
+        const navigationSequence = ++this.painelNavigationSequence;
         // Mantem o splash compartilhado montado quando o Marketplace sai da pilha Ionic.
         this.moodleSite.showNativeCourseHandoff(undefined, 'Carregando Painel AVA…');
         this.openingPainel = false;
-        void CoreNavigator.navigate('/login/painel');
+        void CoreNavigator.navigate('/login/painel').then(
+            navigated => navigated || this.handlePanelNavigationFailure(attempt, navigationSequence),
+            () => this.handlePanelNavigationFailure(attempt, navigationSequence),
+        );
+    }
+
+    private handlePanelNavigationFailure(attempt: number, navigationSequence: number): boolean {
+        if (!this.isCurrent(attempt) || navigationSequence !== this.painelNavigationSequence
+            || this.moodleSite.isNativeCourseHandoffActive()) {
+            return false;
+        }
+
+        this.moodleSite.hideNativeCourseHandoff();
+        this.formError = 'Não foi possível abrir o Painel AVA. Tente novamente.';
+
+        return true;
     }
 
     /**
