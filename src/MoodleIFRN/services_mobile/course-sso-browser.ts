@@ -33,6 +33,7 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
     let accepting = false;
     let browserClosed = false;
     let restoredLaunch = false;
+    let navigation: { url: string; inspected: boolean } | undefined;
     const visits = new Map<string, number>();
     let cancel = (): void => { /* Definido durante a criação da Promise. */ };
     const completion = new Promise<void>((resolve, reject) => {
@@ -132,12 +133,31 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
         for (const eventName of ['loadstart', 'customscheme']) {
             subscriptions.push(browser.on(eventName).subscribe(event => {
                 if (settled || accepting || accept(event.url)) return;
-                if (!allowed(event.url)) fail('Destino inesperado na conexão automática do curso.');
+                if (!allowed(event.url)) {
+                    fail('Destino inesperado na conexão automática do curso.');
+
+                    return;
+                }
+                if (eventName === 'loadstart') {
+                    // Uma recarga da mesma URL também inicia outra navegação.
+                    navigation = { url: event.url, inspected: false };
+                }
             }));
         }
         subscriptions.push(browser.on('loadstop').subscribe(event => {
             if (settled || accepting || accept(event.url)) return;
             if (!allowed(event.url)) { fail('Destino inesperado na conexão do curso.'); return; }
+            // O primeiro loadstop observado pode chegar sem o loadstart correspondente.
+            if (navigation?.url !== event.url) {
+                navigation = { url: event.url, inspected: false };
+            }
+            if (navigation.inspected) {
+                return;
+            }
+            navigation.inspected = true;
+            const inspectedNavigation = navigation;
+            const isCurrentProbe = (): boolean => !settled && !accepting && navigation === inspectedNavigation;
+
             // Inspeciona apenas a presença de formulários; não lê senha, cookies ou campos do aluno.
             browser.executeScript({ code: `JSON.stringify({
                 login: !!document.querySelector('input[type="password"], input[autocomplete="one-time-code"]'),
@@ -145,7 +165,7 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
                 callback: document.querySelector('a#launchapp')?.href || '',
                 loggedIn: document.body.classList.contains('loggedin')
             })` }).then(values => {
-                if (settled || accepting) return;
+                if (!isCurrentProbe()) return;
                 const state = JSON.parse(values?.[0] || '{}');
                 if (state.callback && accept(state.callback)) return;
                 if (state.login || state.consent) {
@@ -160,7 +180,11 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
                     restoredLaunch = true;
                     return browser.executeScript({ code: `location.replace(${JSON.stringify(launch.href)})` });
                 }
-            }).catch(() => fail('Não foi possível concluir a conexão automática do curso.'));
+            }).catch(() => {
+                if (isCurrentProbe()) {
+                    fail('Não foi possível concluir a conexão automática do curso.');
+                }
+            });
         }));
         subscriptions.push(browser.on('loaderror').subscribe(event => {
             if (accept(event.url)) return;
