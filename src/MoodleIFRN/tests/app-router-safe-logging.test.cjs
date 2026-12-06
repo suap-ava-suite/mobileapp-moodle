@@ -44,7 +44,7 @@ function runRouteWithFailure(error) {
     return { loadRoute: App.loadRoute, logs, shownErrors };
 }
 
-test('route error logs omit remote error text while the UI retains its message', async () => {
+test('route error logs omit remote error text and forward the error to the status handler', async () => {
     const serverDetail = 'SYNTHETIC_SECRET_ERROR_DETAIL';
     const error = Object.assign(new Error(serverDetail), { status: 503, retryable: true });
     const result = runRouteWithFailure(error);

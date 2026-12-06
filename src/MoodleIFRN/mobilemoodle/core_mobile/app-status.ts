@@ -6,8 +6,10 @@
  * - not found (hash inválido)
  * - erro HTTP / rede (template tpl-error-page ou fallback simples)
  */
-import { App } from './namespace';
+import { App, MM } from './namespace';
 
+    const GENERIC_ERROR_TITLE = 'Algo deu errado';
+    const GENERIC_ERROR_MESSAGE = 'Não foi possível carregar os dados do painel. Tente novamente.';
 
     /** SVG do anel animado do splash AVA. */
     const SPLASH_GAUGE_SVG =
@@ -58,14 +60,14 @@ import { App } from './namespace';
         });
     }
 
-    function showErrorFallback(message: string, canRetry: boolean): void {
+    function showErrorFallback(message: string, canRetry: boolean, title = 'Não foi possível abrir o painel'): void {
         if (!App.content) {
             return;
         }
 
         App.content.innerHTML =
             '<div class="page-error">' +
-                '<h3>Não foi possível abrir o painel</h3>' +
+                '<h3>' + App.escapeHtml!(title) + '</h3>' +
                 '<p>' + App.escapeHtml!(message) + '</p>' +
                 (canRetry
                     ? '<ion-button id="retry-load" color="primary">Tentar novamente</ion-button>'
@@ -88,7 +90,7 @@ import { App } from './namespace';
         const page = App.cloneTemplate?.('tpl-not-found');
 
         if (!page || !App.content) {
-            showErrorFallback('O endereço que você tentou abrir não existe ou foi removido.', false);
+            showErrorFallback('O endereço que você tentou abrir não existe ou foi removido.', false, 'Não encontrada');
 
             return;
         }
@@ -99,13 +101,11 @@ import { App } from './namespace';
 
     /** Tela de erro completa (template) ou HTML mínimo se o template falhar. */
     function showStatusError(error: unknown): void {
-        const err = error as Partial<ApiErrorShape>;
-        const status = err && typeof err.status === 'number' ? err.status : 0;
-        const message = (err && err.message) || 'Erro inesperado.';
-        const errorTitle = (err && err.title) || 'Algo deu errado';
-        const canRetry = err && typeof err.retryable === 'boolean'
-            ? err.retryable
-            : status === 0 || status === 408 || status >= 500;
+        const isApiError = error instanceof MM.ApiError;
+        const status = isApiError ? error.status : 0;
+        const message = isApiError ? MM.messageForStatus(status) : GENERIC_ERROR_MESSAGE;
+        const errorTitle = isApiError ? MM.titleForStatus(status) : GENERIC_ERROR_TITLE;
+        const canRetry = isApiError && MM.isRetryable(status);
 
         if (status === 404) {
             showNotFound();
@@ -116,7 +116,7 @@ import { App } from './namespace';
         const page = App.cloneTemplate?.('tpl-error-page');
 
         if (!page || !App.content) {
-            showErrorFallback(message, canRetry);
+            showErrorFallback(message, canRetry, errorTitle);
 
             return;
         }

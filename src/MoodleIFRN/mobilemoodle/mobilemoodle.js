@@ -36,7 +36,10 @@
    * Exposto em MM para os outros módulos (api-http, app-status…).
    */
   function messageForStatus(status, detail) {
+    void detail;
     switch (status) {
+      case 0:
+        return "Falha de rede. Confira a conex\xE3o e tente novamente.";
       case 401:
       case 403:
         return "Sess\xE3o expirada. Entre novamente.";
@@ -55,10 +58,10 @@
       case 504:
         return "Tempo esgotado no servidor. A conex\xE3o est\xE1 lenta ou o servi\xE7o n\xE3o respondeu.";
       default:
-        if (status >= 500) {
-          return "Erro no servidor (" + status + "). Tente novamente em instantes.";
+        if (status >= 500 && status <= 599) {
+          return "N\xE3o foi poss\xEDvel carregar os dados do painel porque o servidor encontrou um erro. Tente novamente em instantes.";
         }
-        return detail || "N\xE3o foi poss\xEDvel carregar os dados do painel.";
+        return "N\xE3o foi poss\xEDvel carregar os dados do painel. Tente novamente.";
     }
   }
   function titleForStatus(status) {
@@ -82,7 +85,7 @@
       case 0:
         return "Falha de conex\xE3o";
       default:
-        if (status >= 500) {
+        if (status >= 500 && status <= 599) {
           return "Erro no servidor";
         }
         return "Algo deu errado";
@@ -1311,6 +1314,8 @@
    * - not found (hash inválido)
    * - erro HTTP / rede (template tpl-error-page ou fallback simples)
    */
+  var GENERIC_ERROR_TITLE = "Algo deu errado";
+  var GENERIC_ERROR_MESSAGE = "N\xE3o foi poss\xEDvel carregar os dados do painel. Tente novamente.";
   var SPLASH_GAUGE_SVG = '<div class="ava-splash__gauge" aria-hidden="true"><svg class="ava-splash__gauge-svg" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="ava-splash-gauge-grad" gradientUnits="userSpaceOnUse" x1="60" y1="6" x2="60" y2="114"><stop offset="0%" stop-color="#61c924"></stop><stop offset="55%" stop-color="#098e95"></stop><stop offset="100%" stop-color="#0b6064"></stop></linearGradient></defs><circle class="ava-splash__gauge-track" cx="60" cy="60" r="54"></circle><circle class="ava-splash__gauge-arc" cx="60" cy="60" r="54"></circle></svg></div>';
   function buildSplashBrand(logoSrc) {
     return '<div class="ava-splash__brand">' + SPLASH_GAUGE_SVG + '<img class="ava-splash__logo" src="' + logoSrc + '" alt="Painel AVA"></div>';
@@ -1330,11 +1335,11 @@
       App.loadRoute?.(true);
     });
   }
-  function showErrorFallback(message, canRetry) {
+  function showErrorFallback(message, canRetry, title = "N\xE3o foi poss\xEDvel abrir o painel") {
     if (!App.content) {
       return;
     }
-    App.content.innerHTML = '<div class="page-error"><h3>N\xE3o foi poss\xEDvel abrir o painel</h3><p>' + App.escapeHtml(message) + "</p>" + (canRetry ? '<ion-button id="retry-load" color="primary">Tentar novamente</ion-button>' : "") + "</div>";
+    App.content.innerHTML = '<div class="page-error"><h3>' + App.escapeHtml(title) + "</h3><p>" + App.escapeHtml(message) + "</p>" + (canRetry ? '<ion-button id="retry-load" color="primary">Tentar novamente</ion-button>' : "") + "</div>";
     bindRetry(document.getElementById("retry-load"));
   }
   function showNotFound() {
@@ -1347,25 +1352,25 @@
     }
     const page = App.cloneTemplate?.("tpl-not-found");
     if (!page || !App.content) {
-      showErrorFallback("O endere\xE7o que voc\xEA tentou abrir n\xE3o existe ou foi removido.", false);
+      showErrorFallback("O endere\xE7o que voc\xEA tentou abrir n\xE3o existe ou foi removido.", false, "N\xE3o encontrada");
       return;
     }
     App.content.innerHTML = "";
     App.content.appendChild(page);
   }
   function showStatusError(error) {
-    const err = error;
-    const status = err && typeof err.status === "number" ? err.status : 0;
-    const message = err && err.message || "Erro inesperado.";
-    const errorTitle = err && err.title || "Algo deu errado";
-    const canRetry = err && typeof err.retryable === "boolean" ? err.retryable : status === 0 || status === 408 || status >= 500;
+    const isApiError2 = error instanceof MM.ApiError;
+    const status = isApiError2 ? error.status : 0;
+    const message = isApiError2 ? MM.messageForStatus(status) : GENERIC_ERROR_MESSAGE;
+    const errorTitle = isApiError2 ? MM.titleForStatus(status) : GENERIC_ERROR_TITLE;
+    const canRetry = isApiError2 && MM.isRetryable(status);
     if (status === 404) {
       showNotFound();
       return;
     }
     const page = App.cloneTemplate?.("tpl-error-page");
     if (!page || !App.content) {
-      showErrorFallback(message, canRetry);
+      showErrorFallback(message, canRetry, errorTitle);
       return;
     }
     if (App.title) {

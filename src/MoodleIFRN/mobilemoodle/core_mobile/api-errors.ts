@@ -13,7 +13,12 @@ import { MM } from './namespace';
 
     /** Mensagem curta exibida ao usuário conforme o status HTTP. */
     function messageForStatus(status: number, detail?: string): string {
+        // Mantido na assinatura por compatibilidade; conteúdo remoto não é exibido.
+        void detail;
+
         switch (status) {
+            case 0:
+                return 'Falha de rede. Confira a conexão e tente novamente.';
             case 401:
             case 403:
                 return 'Sessão expirada. Entre novamente.';
@@ -32,12 +37,13 @@ import { MM } from './namespace';
             case 504:
                 return 'Tempo esgotado no servidor. A conexão está lenta ou o serviço não respondeu.';
             default:
-                if (status >= 500) {
-                    return 'Erro no servidor (' + status + '). Tente novamente em instantes.';
+                if (status >= 500 && status <= 599) {
+                    return 'Não foi possível carregar os dados do painel porque o servidor encontrou ' +
+                        'um erro. Tente novamente em instantes.';
                 }
 
-                // status 0 = falha de rede; outros 4xx usam detail se vier da API
-                return detail || 'Não foi possível carregar os dados do painel.';
+                // Respostas sem contrato local (inclusive 422) nunca exibem detail/message do servidor.
+                return 'Não foi possível carregar os dados do painel. Tente novamente.';
         }
     }
 
@@ -63,7 +69,7 @@ import { MM } from './namespace';
             case 0:
                 return 'Falha de conexão';
             default:
-                if (status >= 500) {
+                if (status >= 500 && status <= 599) {
                     return 'Erro no servidor';
                 }
 
@@ -79,7 +85,8 @@ import { MM } from './namespace';
 
     /**
      * Construtor de erro da API (não usa `class` para manter o padrão do bundle).
-     * Uso: `throw new MM.ApiError(401)` ou `new MM.ApiError(500, 'detalhe')`.
+     * O segundo argumento é mantido por compatibilidade, mas nunca é exibido.
+     * Uso: `throw new MM.ApiError(401)` ou `new MM.ApiError(500, detalhe)`.
      */
     function ApiError(this: ApiErrorShape & Error, status: number, detail?: string): void {
         const code = Number(status) || 0;
