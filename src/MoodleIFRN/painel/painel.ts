@@ -98,7 +98,7 @@ export class PainelPage implements OnInit, OnDestroy {
 
         this.registerBridge();
         document.addEventListener('resume', this.onAppResume);
-        void this.refreshProfileWhenPlatformIsReady();
+        void this.refreshProfileWhenPlatformIsReady().catch(() => undefined);
     }
 
     /** A revalidação usa o Cordova. O idioma do curso é preparado em paralelo. */
@@ -120,7 +120,8 @@ export class PainelPage implements OnInit, OnDestroy {
     private onAppResume = (): void => {
         void this.painelAva.refreshSavedProfile()
             .catch(() => false)
-            .then(updated => this.applyProfileRefresh(updated));
+            .then(updated => this.applyProfileRefresh(updated))
+            .catch(() => undefined);
     };
 
     private applyProfileRefresh(updated: boolean): void {
@@ -265,7 +266,7 @@ export class PainelPage implements OnInit, OnDestroy {
             this.clearMoodleTeacherNames();
         }
         this.loadNativeDashboard();
-        void this.refreshProfileWhenPlatformIsReady();
+        void this.refreshProfileWhenPlatformIsReady().catch(() => undefined);
     }
 
     onPainelFrameLoad(): void {
