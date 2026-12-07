@@ -729,6 +729,10 @@
         <p>Quando faltava sessão no Painel Web Legado, o roteador enviava um objeto simples com status 401. A tela classificava o objeto como erro desconhecido e oferecia voltar ao Painel. O roteador agora usa <code>new MM.ApiError(401)</code>, que reaproveita a mensagem local de sessão expirada e o botão existente <strong>Ir para o login</strong>. O teste integrado falhou com <code>!</code> no lugar de <code>401</code> antes da correção e passou depois. Ele verifica que a ação de login é chamada somente após o clique.</p>
         <p>O build oficial <code>build:mobilemoodle</code> rodou em cópia isolada. O commit contém somente o trecho gerado para o erro 401. A autenticação e a limpeza de sessão continuam delegadas à ação existente. A validação foi feita em ambiente local.</p>
       </section>
+      <section class="doc-section searchable" id="triagem-eslint-fluxo-interrompida">
+        <h2>Triagem de diagnósticos ESLint com possível impacto no app</h2>
+        <p>A revisão foi interrompida a pedido do usuário. No roteador do Painel Web Legado, <code>loadRoute()</code> verifica a tentativa depois de consultar o curso, mas uma resposta tardia de <code>loadDashboard()</code> ainda pode gravar o cache e trocar a tela de carregamento antes dessa verificação. Falta reproduzir com Promises controladas e verificar o cache e a tela da rota mais recente. Em <code>painel-ava.service.ts</code>, há um diagnóstico <code>no-useless-escape</code> no <code>cleanName()</code> escrito dentro de uma string de template. A leitura do código indica que a barra simples de <code>\s</code> é consumida ao montar o script do navegador, o que pode trocar letras s minúsculas por espaços em nomes. Falta testar o script efetivamente gerado com nomes fictícios. O <code>finally</code> da abertura de curso e o fallback legado do breadcrumb foram preservados. Neste trecho da revisão, apenas este registro e a transferência foram editados.</p>
+      </section>
       <footer class="footer">Moodle IFRN Mobile · Progresso · 04/12/2026</footer>
     </main>
   </div>

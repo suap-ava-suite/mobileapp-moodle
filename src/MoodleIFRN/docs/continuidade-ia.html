@@ -537,6 +537,10 @@ Commit(s):</code></pre><p>Acrescente um registro cronológico conciso nesta pág
         <h2>Orientação de login ao abrir o Painel Web Legado sem sessão</h2>
         <p>O roteador do Painel Web Legado passou a usar <code>MM.ApiError(401)</code> para sessão ausente. O teste integrado em <code>app-status-api-errors.test.cjs</code> cobre código, mensagem e botão de login. O botão mantém o handler existente. <a href="progresso-projeto.html#painel-legado-sessao-401">Correção e build isolado</a>.</p>
       </section>
+      <section class="doc-section searchable" id="triagem-eslint-fluxo-interrompida">
+        <h2>Triagem de diagnósticos ESLint com possível impacto no app</h2>
+        <p>Revisão interrompida a pedido do usuário. Pendências de triagem: resposta tardia do dashboard no roteador web legado e escape do regex que normaliza nomes no script do Painel. Ainda faltam testes reproduzíveis. A rodada de triagem ficou restrita à documentação. <a href="progresso-projeto.html#triagem-eslint-fluxo-interrompida">Evidências e cenários pendentes</a>.</p>
+      </section>
       <footer class="footer">Moodle IFRN Mobile · Continuidade entre IAs · 04/12/2026</footer>
     </main>
   </div>
