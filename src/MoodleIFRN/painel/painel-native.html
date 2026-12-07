@@ -256,6 +256,7 @@
 @if (section() !== 'courses' && section() !== 'filter') {
     <div class="sidebar-modal" [class.sidebar-modal--left]="section() === 'accessibility' || section() === 'help'"
         [class.sidebar-modal--a11y-drawer]="section() === 'accessibility' || section() === 'help'"
+        [class.sidebar-modal--help-drawer]="section() === 'help'"
         [class.sidebar-modal--profile-drawer]="section() === 'profile'">
         <div class="sidebar-modal__backdrop" (click)="closePanel()" aria-hidden="true"></div>
         <section class="sidebar-modal__panel" role="dialog" aria-modal="true" aria-labelledby="native-sidebar-title">
@@ -331,14 +332,17 @@
                             </button>
                         </nav>
                     } @else {
-                        <nav class="a11y-drawer__list" aria-label="Links de ajuda">
+                        <nav class="a11y-drawer__list help-drawer__list" aria-label="Links de ajuda">
                             @for (link of helpLinks; track link.id) {
                                 @if (link.id === 'ava-moodle') {
-                                    <span class="a11y-drawer__section-title">Centrais de Atendimento</span>
+                                    <span class="a11y-drawer__section-title help-drawer__section-title">Centrais de Atendimento</span>
                                 }
                                 <button type="button" class="a11y-drawer__item a11y-drawer__help-link"
                                     [disabled]="busy()" (click)="openHelp.emit(link.id)">
-                                    <span>{{ link.title }}</span>
+                                    <span class="help-drawer__icon-box" aria-hidden="true">
+                                        <ion-icon name="fas-arrow-up-right-from-square" aria-hidden="true" />
+                                    </span>
+                                    <span class="help-drawer__label">{{ link.title }}</span>
                                 </button>
                             }
                         </nav>

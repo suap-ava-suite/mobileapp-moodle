@@ -389,6 +389,90 @@ ion-content { --background: var(--dsgov-bg-gray); }
     }
 }
 
+/* Gaveta de Ajuda do Painel (camada Figma Frame 93 · node 17133:22444) */
+.sidebar-modal.sidebar-modal--help-drawer {
+    .a11y-drawer__top {
+        gap: 20px;
+        padding: 12px 15px 26px 15px;
+        border-bottom: 1px solid var(--dsgov-border-outer, #cccccc);
+    }
+
+    .a11y-drawer__heading {
+        gap: 10px;
+        color: var(--dsgov-text-darkest, #000000);
+        font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+        font-size: 21px;
+        font-weight: 400;
+        line-height: 1.25;
+        font-feature-settings: 'lnum' 1, 'pnum' 1;
+
+        ion-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            font-size: 20px;
+            color: var(--dsgov-text-dark, #333333);
+        }
+    }
+
+    .a11y-drawer__body {
+        padding: 26px 15px 20px 15px !important;
+    }
+
+    .help-drawer__list {
+        gap: 20px;
+    }
+
+    .help-drawer__section-title {
+        margin: 0;
+        color: var(--dsgov-text-medium, #555555);
+        font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+        font-size: 16px;
+        font-weight: 400;
+        line-height: 1.25;
+        text-transform: uppercase;
+    }
+
+    .a11y-drawer__help-link {
+        gap: 8px;
+        min-height: 36px;
+        padding: 3px 0;
+        align-items: center;
+        font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+        font-size: 18px;
+        font-weight: 400;
+        line-height: 1.25;
+        color: var(--dsgov-blue-70, #1351b4) !important;
+    }
+
+    .help-drawer__icon-box {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 30px;
+        width: 30px;
+        height: 30px;
+        color: var(--dsgov-blue-70, #1351b4);
+
+        ion-icon {
+            flex: 0 0 auto;
+            width: 16px;
+            height: 16px;
+            font-size: 16px;
+            color: currentColor;
+        }
+    }
+
+    .help-drawer__label {
+        display: block;
+        flex: 1 1 0;
+        min-width: 0;
+        overflow-wrap: break-word;
+    }
+}
+
 /* Gaveta parcial de Perfil pela direita (tela perfil2 do Figma):
  * mantém logo + "Painel" + Acessibilidade + Ajuda visíveis à esquerda (~110px) em qualquer celular. */
 .sidebar-modal.sidebar-modal--profile-drawer {
@@ -580,8 +664,11 @@ ion-content { --background: var(--dsgov-bg-gray); }
     .a11y-drawer__heading,
     .a11y-drawer__heading ion-icon,
     .a11y-drawer__item,
+    .a11y-drawer__section-title,
+    .a11y-drawer__help-link,
+    .help-drawer__icon-box,
     .a11y-drawer__value {
-        color: #ffffff;
+        color: #ffffff !important;
     }
 
     .a11y-drawer__item.is-on {
