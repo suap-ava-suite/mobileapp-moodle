@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
-import { createAnimation } from '@ionic/core';
-import type { Animation } from '@ionic/core';
+import { createAnimation, type Animation } from '@ionic/core';
+
 import { CoreSharedModule } from '@/core/shared.module';
 import { CoreSites } from '@services/sites';
 import { CoreNavigator } from '@services/navigator';
@@ -723,10 +723,12 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
             source['name'],
             source['display_name'],
         ];
-        const name = nameCandidates.find((value): value is string => typeof value === 'string' && value.trim().length > 0)?.trim() || '';
+        const name = nameCandidates.find((value): value is string =>
+            typeof value === 'string' && value.trim().length > 0)?.trim() || '';
 
         const photoCandidates = [source['url_foto_150x200'], source['url_foto_75x100'], source['foto']];
-        const rawPhoto = photoCandidates.find((value): value is string => typeof value === 'string' && value.trim().length > 0) || '';
+        const rawPhoto = photoCandidates.find((value): value is string =>
+            typeof value === 'string' && value.trim().length > 0) || '';
 
         return {
             name,
@@ -768,8 +770,11 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         }
         if (backdrop) {
             animation.addAnimation(createAnimation().addElement(backdrop)
-                .fromTo('opacity', entering ? '0' : 'var(--backdrop-opacity)',
-                    entering ? 'var(--backdrop-opacity)' : '0'));
+                .fromTo(
+                    'opacity',
+                    entering ? '0' : 'var(--backdrop-opacity)',
+                    entering ? 'var(--backdrop-opacity)' : '0',
+                ));
         }
 
         return animation;

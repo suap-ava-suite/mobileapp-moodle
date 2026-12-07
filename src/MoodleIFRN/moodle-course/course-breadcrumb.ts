@@ -408,7 +408,9 @@ export class IfrnCourseBreadcrumbComponent implements OnInit, OnChanges, OnDestr
         }
         if (typeof document !== 'undefined') {
             const activeTab = document.querySelector(
-                `page-core-course-index[data-course-id="${this.effectiveCourseId}"] core-tabs-outlet .tab-slide[aria-selected="true"]`,
+                `page-core-course-index[data-course-id="${
+                    this.effectiveCourseId
+                }"] core-tabs-outlet .tab-slide[aria-selected="true"]`,
             );
             const domLabel = cleanBreadcrumbLabel(activeTab?.textContent);
             if (domLabel) {
