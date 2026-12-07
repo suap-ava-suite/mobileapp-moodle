@@ -77,6 +77,13 @@ test('banner da disciplina (camada disciplina-participantes) aplica progresso am
     assert.doesNotMatch(menuHtml, /\[sections\]\s*=/, 'mantém proteção contra NG0100');
     assert.match(menuCss, /\.ifrn-course-controls__expand-btn[\s\S]*?border-radius:\s*999px/);
     assert.match(menuCss, /@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)/, 'evita hover preso em telas touch');
+
+    // Ao rolar para baixo, recolhe a barra de abas e o respiro do banner para liberar o centro da tela
+    assert.match(
+        courseCss,
+        /page-core-course-index\.collapsible-header-page-is-collapsed[\s\S]*?\.core-tabs-bar[\s\S]*?height:\s*0/,
+        'recolhe barra de abas quando o cabeçalho colapsável recolhe na rolagem',
+    );
 });
 
 test('Expandir tudo / Recolher tudo alterna todas as seções (e subseções) usando CoreCourseFormatComponent', () => {
