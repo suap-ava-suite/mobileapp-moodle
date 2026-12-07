@@ -330,7 +330,7 @@ test('Coordenação e Autoinscrição exibem os estados do Figma e preservam as 
     assert.match(coordination.textContent, /Sala de coordenação.*AA\.00000/s);
     assert.match(coordination.textContent, /Coordenador\(a\): Docente de teste/);
     assert.match(coordination.textContent, /Acadêmico.*Publicado/s);
-    assert.equal(coordination.querySelector('.painel-card-program').textContent.trim(), 'Programa de teste');
+    assert.doesNotMatch(coordination.textContent, /Programa de teste/);
     assert.ok(coordination.querySelector('.painel-card-favourite'));
     assert.equal(coordination.querySelector('ifrn-academic-progress'), null);
 
@@ -338,13 +338,11 @@ test('Coordenação e Autoinscrição exibem os estados do Figma e preservam as 
     const [enrolled, available] = element.querySelectorAll('.painel-card--autoinscricao');
     assert.match(enrolled.textContent, /Aberto.*Inscrito/s);
     assert.match(available.textContent, /Aberto.*Inscreva-se/s);
-    assert.equal(enrolled.querySelector('.painel-card-program').textContent.trim(), 'Curso de formação');
-    assert.match(enrolled.textContent, /Professor\(a\): Professor de teste/);
-    assert.match(available.textContent, /Professor\(a\): não informado/);
-    assert.equal(available.querySelector('.painel-card-program'), null);
+    assert.doesNotMatch(enrolled.textContent, /Curso de formação|Professor de teste/);
     assert.equal(enrolled.querySelector('ifrn-academic-progress').serverProgress, 100);
     assert.equal(available.querySelector('ifrn-academic-progress'), null);
     for (const card of [enrolled, available]) {
+        assert.doesNotMatch(card.textContent, /Professor\(a\):/);
         assert.doesNotMatch(card.textContent, /Publicado/);
         assert.equal(card.querySelector('.painel-card-favourite'), null);
     }

@@ -406,6 +406,18 @@ export default defineConfig([
         },
     },
     {
+        files: [
+            'src/MoodleIFRN/mobilemoodle/index.html',
+            'src/MoodleIFRN/mobilemoodle/pages/curso.html',
+            'src/MoodleIFRN/mobilemoodle/pages/erros.html',
+            'src/MoodleIFRN/mobilemoodle/pages/painel.html',
+        ],
+        rules: {
+            // O navegador ignora a barra de fechamento em elementos HTML como ion-icon.
+            '@angular-eslint/template/prefer-self-closing-tags': 'off',
+        },
+    },
+    {
         ignores: ['**/*.js', '**/.*'],
     },
 ]);

@@ -526,6 +526,9 @@ test('Teste G — patch-moodle-ifrn.js aplica cobertura de logout em src/index.h
     const afterFirst = fs.readFileSync(path.join(tempRoot, 'src/index.html'), 'utf8');
     assert.ok(afterFirst.includes('<!-- BEGIN MoodleIFRN logout-transition -->'));
     assert.ok(afterFirst.includes('<!-- END MoodleIFRN logout-transition -->'));
+    assert.match(afterFirst, /width:min\(152px,44vw\)/);
+    assert.match(afterFirst, /width:86%;height:86%/);
+    assert.match(afterFirst, /stroke-dasharray', '68 271'/);
 
     const second = spawnSync(process.execPath, [path.join(tempRoot, 'src/MoodleIFRN/patch-moodle-ifrn.js')], {
         cwd: tempRoot,
@@ -624,13 +627,12 @@ test('Teste I — cobertura de logout mantém fundo claro institucional mesmo co
     const preReloadLogo = preReloadOverlay.querySelector('img');
     assert.ok(preReloadLogo, 'logotipo circular deve estar presente no pré-reload');
     assert.equal(preReloadLogo.style.borderRadius, '50%');
-    assert.equal(preReloadLogo.style.width, '68%');
-    assert.equal(preReloadLogo.style.height, '68%');
-    const preReloadCircle = preReloadOverlay.querySelector('svg circle');
-    assert.ok(preReloadCircle, 'spinner SVG crescent do Ionic deve estar presente no pré-reload');
-    assert.equal(preReloadCircle.getAttribute('r'), '26');
-    assert.equal(preReloadCircle.getAttribute('stroke-dasharray'), '128');
-    assert.equal(preReloadCircle.getAttribute('stroke-dashoffset'), '82');
+    const visualStyle = env.dom.window.document.getElementById('ifrn-logout-transition-style').textContent;
+    assert.match(visualStyle, /width:min\(152px,44vw\)/);
+    assert.match(visualStyle, /width:86%;height:86%/);
+    const preReloadArc = preReloadOverlay.querySelector('svg .ifrn-logout-arc');
+    assert.equal(preReloadArc.getAttribute('r'), '54');
+    assert.equal(preReloadArc.getAttribute('stroke-dasharray'), '68 271');
 
     const saved = JSON.parse(env.sessionStorage.getItem('ifrn_logout_transition_v1') || '{}');
     assert.equal(saved.dark, undefined, 'não deve persistir flag de fundo escuro para o reload');
@@ -658,11 +660,6 @@ test('Teste I — cobertura de logout mantém fundo claro institucional mesmo co
     const postReloadLogo = postReloadOverlay.querySelector('img');
     assert.ok(postReloadLogo, 'logotipo circular deve estar presente no pós-reload');
     assert.equal(postReloadLogo.style.borderRadius, '50%');
-    assert.equal(postReloadLogo.style.width, '68%');
-    assert.equal(postReloadLogo.style.height, '68%');
-    const postReloadCircle = postReloadOverlay.querySelector('svg circle');
-    assert.ok(postReloadCircle, 'spinner SVG crescent do Ionic deve estar presente no pós-reload');
-    assert.equal(postReloadCircle.getAttribute('r'), '26');
-    assert.equal(postReloadCircle.getAttribute('stroke-dasharray'), '128');
-    assert.equal(postReloadCircle.getAttribute('stroke-dashoffset'), '82');
+    assert.equal(reloadedDom.window.document.getElementById('ifrn-logout-transition-style').textContent, visualStyle);
+    assert.equal(postReloadOverlay.querySelector('svg').outerHTML, preReloadOverlay.querySelector('svg').outerHTML);
 });

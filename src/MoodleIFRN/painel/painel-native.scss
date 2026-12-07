@@ -835,21 +835,10 @@ ion-content { --background: var(--dsgov-bg-gray); }
 .painel-card-topline {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    justify-content: flex-end;
     width: 100%;
     min-width: 0;
     min-height: 44px;
-}
-
-.painel-card-program {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding-block: 7px;
-    color: var(--dsgov-text-secondary, var(--dsgov-text-muted, #555));
-    font-size: 0.8rem;
-    font-weight: 400;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
 }
 
 .painel-card-topline .painel-card-favourite {
@@ -1135,14 +1124,6 @@ ion-content.diarios-content {
 
     .painel-card-topline { min-height: 0; }
 
-    .painel-card-program {
-        padding: 0 34px 10px 0;
-        color: var(--diarios-text);
-        font-size: 0.75rem;
-        line-height: 1;
-        letter-spacing: 0.15px;
-    }
-
     .painel-card-topline .painel-card-favourite {
         position: absolute;
         z-index: 1;
@@ -1253,8 +1234,6 @@ ion-content.diarios-content {
 }
 
 .native-panel-frame--diarios .diarios-page {
-    .painel-card-teacher-name { font-weight: 600; }
-
     .painel-card .painel-card-open + ifrn-academic-progress {
         --academic-compact-meter-gap: 13px;
 
@@ -1265,14 +1244,11 @@ ion-content.diarios-content {
 .painel-page.diarios-page {
     .painel-card--coordenacao,
     .painel-card--autoinscricao {
-        .painel-card-program { padding-inline-end: 0; }
-
         min-height: 0;
     }
 
     .painel-card--coordenacao {
         .painel-card-topline { min-height: 0; }
-        .painel-card-program { padding-block-end: 10px; }
         .painel-card-open .painel-card-title { max-inline-size: 270px; }
         .painel-card-details { margin-block-start: 25px; }
     }

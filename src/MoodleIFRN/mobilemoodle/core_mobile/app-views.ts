@@ -201,7 +201,10 @@ let currentLists: PainelLists;
             target.classList.toggle('painel-card-details-info-favourite', !active);
             target.classList.toggle('painel-card-details-info-unfavourite', active);
             target.setAttribute('aria-pressed', String(active));
-            target.setAttribute('aria-label', (active ? 'Remover dos favoritos: ' : 'Adicionar aos favoritos: ') + itemName(course));
+            target.setAttribute(
+                'aria-label',
+                (active ? 'Remover dos favoritos: ' : 'Adicionar aos favoritos: ') + itemName(course),
+            );
             target.querySelector('ion-icon')?.setAttribute('name', active ? 'star' : 'star-outline');
         };
         button.dataset.favouriteKey = key || '';

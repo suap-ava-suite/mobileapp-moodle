@@ -15,9 +15,37 @@
   <div class="layout">
     <aside id="sidebar" class="sidebar" aria-label="Navegação da documentação"><nav><a href="index.html">Manual principal</a><a href="arquitetura-e-arquivos-criticos.html">Arquitetura e arquivos críticos</a><a href="android-celular-fisico.html">Android físico</a><a href="testes-e-validacao.html">Testes e fixtures</a><a href="problemas-conhecidos.html">Problemas conhecidos</a><a href="progresso-projeto.html">Progresso</a><a href="continuidade-ia.html">Continuidade entre IAs</a></nav><div class="sidebar-note">Leia o estado real antes de continuar.</div></aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="eslint-decimo-sexto-lote">
+        <h2>ESLint — Décimo sexto lote</h2>
+        <p>Em <code>release/2.0.1</code>, HEAD <code>04c3c33d2</code>, <code>eslint.config.mjs</code> passou a desligar apenas <code>prefer-self-closing-tags</code> nos quatro HTMLs do navegador em <code>mobilemoodle/</code>. O parser, as verificações de acessibilidade e os templates Angular permaneceram iguais. A correção de escopo removeu 37 diagnósticos, com geral 519 → 482, IFRN 509 → 472 e nenhum diagnóstico novo. Sem mudança em arquivos de execução. TypeScript, Angular e 73 testes Node passaram. <a href="progresso-projeto.html#eslint-decimo-sexto-lote">Inventário, evidências e resultados</a>.</p>
+        <p>Próximo recorte sugerido: testar em DOM montado os títulos preenchidos pelo JavaScript antes de propor qualquer mudança adicional em <code>elements-content</code>.</p>
+      </section>
       <section class="doc-section searchable" id="eslint-decimo-quinto-lote">
         <h2>ESLint — Décimo quinto lote</h2>
         <p>Em <code>release/2.0.1</code>, HEAD <code>e1b78cbeb</code>, só cinco elementos SVG vazios de <code>mobilemoodle/index.html</code> foram convertidos. Os erros gerais passaram de 524 para 519 e os institucionais de 514 para 509. DOM publicado idêntico, bundle e CSS com os mesmos hashes, 71/71 testes e compiladores aprovados. O próximo recorte pode investigar o escopo da configuração dos HTMLs legados. <a href="progresso-projeto.html#eslint-decimo-quinto-lote">Evidências e resultados</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-decimo-quarto-lote">
+        <h2>ESLint — Décimo quarto lote</h2>
+        <p>Em <code>release/2.0.1</code>, HEAD <code>e1b78cbeb</code>, treze quebras de linha entre atributos em <code>mobilemoodle/index.html</code> e <code>mobilemoodle/pages/painel.html</code> reduziram o lint geral de 537 para 524 erros e o institucional de 527 para 514, com 491 avisos e 79 erros no catálogo. O DOM fonte ficou idêntico, incluindo nós de texto, comentários, atributos e conteúdo dos templates. TypeScript, Angular e 71/71 testes focados passaram. <a href="progresso-projeto.html#eslint-decimo-quarto-lote">Escopo, evidências e resultados</a>.</p>
+        <p>Dois builds web isolados confirmaram as mesmas árvores DOM publicadas. Bundle, CSS e vendors do painel legado preservaram seus bytes. O smoke test offline carregou os três parciais e reproduziu o mesmo 404. Preservar tags de fechamento em HTML de navegador, as linhas de CSP/SVG e os nós que recebem texto em execução. Para o lote 15, considerar outro recorte pequeno de HTMLs legados com a mesma comparação.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-decimo-terceiro-lote">
+        <h2>ESLint — Décimo terceiro lote</h2>
+        <p>Em <code>release/2.0.1</code>, HEAD <code>e1b78cbeb</code>, o lote zerou quatro templates Angular com quatro tags vazias e 15 linhas longas corrigidas. Geral 556 → 537, IFRN 546 → 527, com 491 avisos e 79 erros no catálogo. AOT de execução idêntico nos quatro componentes. Na emissão completa, as diferenças ficaram no HTML de desenvolvimento e nos mapeamentos dos source maps. Testes Node 129/131 antes e depois, com duas falhas de mock no logout. <a href="progresso-projeto.html#eslint-decimo-terceiro-lote">Arquivos, diagnósticos, hashes e resultados</a>.</p>
+        <p>Para o lote 14, avaliar poucos HTMLs do painel web legado com comparação de DOM. Preservar o caminho SVG longo do menu e os contratos de autenticação, sessão e navegação.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-decimo-segundo-lote">
+        <h2>ESLint — Décimo segundo lote</h2>
+        <p>Em <code>release/2.0.1</code>, sobre <code>e1b78cbeb</code>, a formatação de <code>api-painel.ts</code>, <code>app-accessibility.ts</code> e <code>app-views.ts</code> removeu três erros e preservou os bytes da emissão TypeScript. Geral 559 → 556. IFRN 549 → 546, com 491 avisos e 79 erros no catálogo. Zero diagnósticos novos. Os hashes do catálogo, TypeScript, Angular e 86 testes focados passaram. A rodada ampliada registrou 681/698, com 675 resultados comparáveis à linha de base. Os quatro EPERM adicionais de testes de patch passaram fora do sandbox. <a href="progresso-projeto.html#eslint-decimo-segundo-lote">Valores, arquivos, hashes e testes</a>.</p>
+        <p>Próxima rodada sugerida: formatação de poucos templates de apresentação com comparação AOT. As alterações do lote 12 estão locais.</p>
+      </section>
+      <section class="doc-section searchable" id="carregamento-entrada-saida">
+        <h2>Continuidade da tela de carregamento de saída</h2>
+        <p>O código IFRN, seu patch e o bloco <code>MoodleIFRN logout-transition</code> em <code>src/index.html</code> usam as medidas da tela de entrada. Próxima etapa: validar a saída no Android. <a href="progresso-projeto.html#carregamento-entrada-saida">Registro de progresso</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="campos-cartoes-painel">
+        <h2>Campos visíveis nos cartões do Painel</h2>
+        <p>A apresentação em <code>painel-native.html</code> e <code>painel-native.scss</code> omite o nome do curso acima da disciplina e a linha “Professor(a)”. Preservar o rótulo “Coordenador(a)” da aba Salas de Coordenação e os dados usados na pesquisa e nos filtros. Os 27 testes focados passaram. Próxima validação em uma nova APK no Moto G20. <a href="progresso-projeto.html#campos-cartoes-painel">Registro de progresso</a>.</p>
       </section>
       <section class="doc-section searchable" id="curso-breadcrumb-perfil2-20261203">
         <p class="eyebrow">TRANSFERÊNCIA · BREADCRUMB DSGOV E PERFIL2 DO CURSO · 03/12/2026</p>

@@ -8,7 +8,6 @@
  */
 import { App } from './namespace';
 
-
     const STORAGE_KEY = 'ifrn_a11y_prefs';
 
     /** Toggles booleanos ↔ classes CSS no body. */

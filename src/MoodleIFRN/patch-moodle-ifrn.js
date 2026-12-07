@@ -529,49 +529,69 @@ const INDEX_LOGOUT_TRANSITION_BLOCK = `${MARKER.logoutTransitionStart}
                 }
                 var style = document.createElement('style');
                 style.id = 'ifrn-logout-transition-style';
-                style.textContent = '@keyframes ifrn-logout-spin{to{transform:rotate(360deg)}}';
+                style.textContent = '@keyframes ifrn-logout-spin{to{transform:rotate(360deg)}}'
+                    + '#ifrn-logout-transition{flex-direction:column;gap:1rem;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}'
+                    + '#ifrn-logout-transition .ifrn-logout-brand{width:min(164px,44vw)}'
+                    + '#ifrn-logout-transition .ifrn-logout-logo{width:74%;height:74%}'
+                    + '@media(max-width:767.98px){#ifrn-logout-transition{padding:20px 16px calc(24px + env(safe-area-inset-bottom));gap:0.85rem}'
+                    + '#ifrn-logout-transition .ifrn-logout-brand{width:min(152px,44vw)}'
+                    + '#ifrn-logout-transition .ifrn-logout-logo{width:86%;height:86%}'
+                    + '#ifrn-logout-transition .ifrn-logout-track{stroke-width:3.5}'
+                    + '#ifrn-logout-transition .ifrn-logout-arc{stroke-width:4.5}}'
+                    + '@media(max-width:900px) and (orientation:landscape){#ifrn-logout-transition.ifrn-logout-splash'
+                    + '{flex-direction:row;flex-wrap:wrap;align-content:center}#ifrn-logout-transition .ifrn-logout-brand{width:132px}}'
+                    + '#ifrn-logout-transition .ifrn-logout-spinner{animation:ifrn-logout-spin 1.1s linear infinite}'
+                    + '@media(prefers-reduced-motion:reduce){#ifrn-logout-transition .ifrn-logout-spinner{animation:none;opacity:0.9}}';
                 (document.head || document.documentElement).appendChild(style);
                 var overlay = document.createElement('div');
                 overlay.id = 'ifrn-logout-transition';
+                overlay.className = 'ifrn-logout-splash';
                 overlay.setAttribute('role', 'status');
                 overlay.setAttribute('aria-live', 'polite');
                 overlay.setAttribute('aria-busy', 'true');
                 overlay.setAttribute('aria-label', 'Saindo da conta…');
-                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.85rem;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));text-align:center;background:#ffffff;color:#333333;color-scheme:light;font-family:"Rawline",Roboto,sans-serif';
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;text-align:center;background:#ffffff;color:#333333;color-scheme:light;font-family:"Rawline",Roboto,sans-serif';
                 overlay.style.backgroundColor = '#ffffff';
                 overlay.style.color = '#333333';
                 var brand = document.createElement('div');
                 brand.setAttribute('aria-hidden', 'true');
-                brand.style.cssText = 'position:relative;width:min(120px,36vw);height:min(120px,36vw);aspect-ratio:1;display:grid;place-items:center;flex:0 0 auto;isolation:isolate';
+                brand.className = 'ifrn-logout-brand';
+                brand.style.cssText = 'position:relative;aspect-ratio:1;display:grid;place-items:center;flex:0 0 auto;isolation:isolate';
                 var svgNs = 'http://www.w3.org/2000/svg';
                 var spinner = document.createElementNS(svgNs, 'svg');
-                spinner.setAttribute('viewBox', '0 0 64 64');
+                spinner.setAttribute('viewBox', '0 0 120 120');
                 spinner.setAttribute('aria-hidden', 'true');
-                spinner.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;animation:ifrn-logout-spin 0.75s linear infinite';
-                var circle = document.createElementNS(svgNs, 'circle');
-                circle.setAttribute('cx', '32');
-                circle.setAttribute('cy', '32');
-                circle.setAttribute('r', '26');
-                circle.setAttribute('fill', 'transparent');
-                circle.setAttribute('stroke', '#1351b4');
-                circle.setAttribute('stroke-width', '4');
-                circle.setAttribute('stroke-dasharray', '128');
-                circle.setAttribute('stroke-dashoffset', '82');
-                spinner.appendChild(circle);
+                spinner.setAttribute('class', 'ifrn-logout-spinner');
+                spinner.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+                var track = document.createElementNS(svgNs, 'circle');
+                track.setAttribute('class', 'ifrn-logout-track');
+                track.setAttribute('cx', '60');
+                track.setAttribute('cy', '60');
+                track.setAttribute('r', '54');
+                track.setAttribute('fill', 'none');
+                track.setAttribute('stroke', 'rgba(19,81,180,0.14)');
+                track.setAttribute('stroke-width', '4');
+                var arc = track.cloneNode(false);
+                arc.setAttribute('class', 'ifrn-logout-arc');
+                arc.setAttribute('stroke', '#1351b4');
+                arc.setAttribute('stroke-width', '5');
+                arc.setAttribute('stroke-dasharray', '68 271');
+                arc.setAttribute('stroke-linecap', 'round');
+                spinner.appendChild(track);
+                spinner.appendChild(arc);
                 brand.appendChild(spinner);
                 var logo = document.createElement('img');
                 logo.src = 'mobilemoodle/static/theme/ifrn/img/splash-logo.png';
                 logo.alt = '';
-                logo.style.cssText = 'position:relative;width:68%;height:68%;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#ffffff;box-shadow:0 2px 10px rgba(7,29,65,0.12);z-index:1';
+                logo.className = 'ifrn-logout-logo';
+                logo.style.cssText = 'position:relative;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#ffffff;box-shadow:0 2px 10px rgba(7,29,65,0.12);z-index:1';
                 logo.style.borderRadius = '50%';
-                logo.style.width = '68%';
-                logo.style.height = '68%';
                 logo.onerror = function () { logo.style.display = 'none'; };
                 brand.appendChild(logo);
                 var caption = document.createElement('p');
                 caption.setAttribute('data-ifrn-logout-caption', 'true');
                 caption.textContent = 'Saindo da conta…';
-                caption.style.cssText = 'margin:0;padding-inline:8px;font-size:0.9375rem;font-weight:600;color:#333333';
+                caption.style.cssText = 'margin:0;padding-inline:8px;font-size:1rem;font-weight:600;color:#333333';
                 overlay.appendChild(brand);
                 overlay.appendChild(caption);
                 (document.body || document.documentElement).appendChild(overlay);

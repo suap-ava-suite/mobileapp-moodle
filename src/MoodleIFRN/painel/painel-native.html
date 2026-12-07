@@ -42,17 +42,21 @@
         @if (preferenceError()) { <p class="native-state" role="alert">{{ preferenceError() }}</p> }
         @if (!data()) {
             <div class="native-state" role="alert"><p>Os dados do Painel não estão disponíveis para a conta atual.</p>
-                <ion-button (click)="refresh.emit()">Tentar novamente</ion-button><ion-button fill="outline" (click)="marketplace.emit()">Voltar ao início</ion-button>
+                <ion-button (click)="refresh.emit()">Tentar novamente</ion-button><ion-button
+                    fill="outline" (click)="marketplace.emit()">Voltar ao início</ion-button>
             </div>
         } @else {
             <div class="ava-topbar" role="tablist" aria-label="Abas do painel">
                 @for (tab of tabs; track tab.id) {
-                    <button type="button" class="ava-tab" [class.is-active]="group() === tab.id" role="tab" [attr.aria-selected]="group() === tab.id" (click)="setGroup(tab.id)">
+                    <button type="button" class="ava-tab" [class.is-active]="group() === tab.id" role="tab"
+                        [attr.aria-selected]="group() === tab.id" (click)="setGroup(tab.id)">
                         @if (showingFigmaMobilePanel) {
                             <span class="diarios-tab-icon" [attr.data-tab]="tab.id" aria-hidden="true"></span>
-                            <span>{{ tab.id === 'coordenacoes' ? 'Salas de coordenação' : tab.id === 'autoinscricoes' ? 'Cursos com autoinscrição' : tab.label }}</span>
+                            <span>{{ tab.id === 'coordenacoes' ? 'Salas de coordenação'
+                                : tab.id === 'autoinscricoes' ? 'Cursos com autoinscrição' : tab.label }}</span>
                         } @else {
-                            <span class="ava-tab__label-desktop">{{ tab.id === 'diarios' ? 'Meus Diários' : tab.id === 'coordenacoes' ? 'Salas de Coordenação' : 'Cursos com Autoinscrição' }}</span>
+                            <span class="ava-tab__label-desktop">{{ tab.id === 'diarios' ? 'Meus Diários'
+                                : tab.id === 'coordenacoes' ? 'Salas de Coordenação' : 'Cursos com Autoinscrição' }}</span>
                             <span class="ava-tab__label-mobile">{{ tab.label }}</span>
                         }
                     </button>
@@ -74,7 +78,8 @@
                 <button #filterChip type="button" class="painel-filter-chip" [hidden]="showingFigmaMobilePanel && !activeFilterCount()"
                     aria-controls="native-course-filters"
                     [attr.aria-expanded]="section() === 'filter'" (click)="toggleFilters(filterChip)">
-                    <span aria-live="polite">{{ filterLabel() }}</span><ion-icon [name]="section() === 'filter' ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true" />
+                    <span aria-live="polite">{{ filterLabel() }}</span><ion-icon
+                        [name]="section() === 'filter' ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true" />
                 </button>
             </div>
             <section #filterPanel id="native-course-filters" class="native-filter-panel" aria-labelledby="native-filter-title"
@@ -98,26 +103,31 @@
                         <div class="native-filter-categories">
                             @for (filter of filterCategories(); track filter.key) {
                                 <div class="native-filter-category">
-                                    <button type="button" class="native-filter-category-trigger" [id]="'native-filter-trigger-' + filter.key"
-                                        [attr.aria-expanded]="expandedFilter() === filter.key" [attr.aria-controls]="'native-filter-options-' + filter.key"
+                                    <button type="button" class="native-filter-category-trigger"
+                                        [id]="'native-filter-trigger-' + filter.key" [attr.aria-expanded]="expandedFilter() === filter.key"
+                                        [attr.aria-controls]="'native-filter-options-' + filter.key"
                                         (click)="toggleFilterCategory(filter.key)">
                                         <ion-icon [name]="filter.icon" aria-hidden="true" />
                                         <span>{{ filter.title }}
                                             @if (filter.selectionLabel) { <small>{{ filter.selectionLabel }}</small> }
                                         </span>
-                                        <ion-icon [name]="expandedFilter() === filter.key ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true" />
+                                        <ion-icon [name]="expandedFilter() === filter.key ? 'chevron-up-outline' : 'chevron-down-outline'"
+                                            aria-hidden="true" />
                                     </button>
                                     <div class="native-filter-options" [id]="'native-filter-options-' + filter.key" role="group"
-                                        [attr.aria-labelledby]="'native-filter-trigger-' + filter.key" [hidden]="expandedFilter() !== filter.key">
+                                        [attr.aria-labelledby]="'native-filter-trigger-' + filter.key"
+                                        [hidden]="expandedFilter() !== filter.key">
                                         @if (expandedFilter() === filter.key) {
                                             @for (option of filter.options; track option.id) {
                                                 <label class="native-filter-option">
-                                                    <input type="radio" [name]="'native-filter-' + filter.key" [checked]="filter.selected === option.id"
-                                                        [value]="option.id" (change)="chooseFilter(filter.key, option.id)" />
+                                                    <input type="radio" [name]="'native-filter-' + filter.key"
+                                                        [checked]="filter.selected === option.id" [value]="option.id"
+                                                        (change)="chooseFilter(filter.key, option.id)" />
                                                     <span>{{ option.label }}</span>
                                                 </label>
                                             } @empty {
-                                                <p>{{ filter.key === 'module' ? 'Nenhum módulo informado pelo AVA.' : 'Nenhuma opção disponível para esta seleção.' }}</p>
+                                                <p>{{ filter.key === 'module' ? 'Nenhum módulo informado pelo AVA.'
+                                                    : 'Nenhuma opção disponível para esta seleção.' }}</p>
                                             }
                                         }
                                     </div>
@@ -141,22 +151,18 @@
                         [class.painel-card--autoinscricao]="isSelfEnrolment"
                         [class.painel-card--inscricao-disponivel]="isSelfEnrolment && !course.is_enrolled">
                         <ion-card-content class="painel-card-content">
-                            @if (!isSelfEnrolment || course.academicProgram) {
+                            @if (!isSelfEnrolment) {
                                 <div class="painel-card-topline">
-                                    @if (course.academicProgram) {
-                                        <span class="painel-card-program">{{ course.academicProgram }}</span>
-                                    }
-                                    @if (!isSelfEnrolment) {
-                                        <button type="button" class="painel-card-details-info-favourite painel-card-favourite"
-                                            [attr.aria-label]="isFavourite(course) ? 'Remover dos favoritos' : 'Adicionar aos favoritos'"
-                                            [attr.aria-pressed]="isFavourite(course)" (click)="toggleFavourite(course)">
-                                            @if (showingFigmaMobilePanel && !isFavourite(course)) {
-                                                <img class="diarios-favourite-icon" src="mobilemoodle/static/theme/ifrn/img/diarios/favorite-outline.svg" alt="" />
-                                            } @else {
-                                                <ion-icon [name]="isFavourite(course) ? 'star' : 'star-outline'" aria-hidden="true" />
-                                            }
-                                        </button>
-                                    }
+                                    <button type="button" class="painel-card-details-info-favourite painel-card-favourite"
+                                        [attr.aria-label]="isFavourite(course) ? 'Remover dos favoritos' : 'Adicionar aos favoritos'"
+                                        [attr.aria-pressed]="isFavourite(course)" (click)="toggleFavourite(course)">
+                                        @if (showingFigmaMobilePanel && !isFavourite(course)) {
+                                            <img class="diarios-favourite-icon"
+                                                src="mobilemoodle/static/theme/ifrn/img/diarios/favorite-outline.svg" alt="" />
+                                        } @else {
+                                            <ion-icon [name]="isFavourite(course) ? 'star' : 'star-outline'" aria-hidden="true" />
+                                        }
+                                    </button>
                                 </div>
                             }
                             <button type="button" class="painel-card-link course-open painel-card-open"
@@ -165,10 +171,6 @@
                                 @if (course.academicCode) { <span class="painel-card-code">{{ course.academicCode }}</span> }
                                 @if (isCoordination) {
                                     <span class="painel-card-teacher">Coordenador(a): {{ course.teacherNames || 'não informado' }}</span>
-                                } @else {
-                                    <span class="painel-card-teacher">
-                                        Professor(a): <span class="painel-card-teacher-name">{{ course.teacherNames || 'não informado' }}</span>
-                                    </span>
                                 }
                             </button>
                             @if (!isCoordination && course.is_enrolled && course.moodle_course_id && course.moodle_site_url) {
@@ -231,7 +233,8 @@
                                         <span>Publicado</span>
                                     </div>
                                 } @else if (course.publicationStatus === 'unpublished') {
-                                    <div class="painel-card-details-info-unpublished"><ion-icon name="eye-off-outline" aria-hidden="true" /><span>Não publicado</span></div>
+                                    <div class="painel-card-details-info-unpublished"><ion-icon
+                                        name="eye-off-outline" aria-hidden="true" /><span>Não publicado</span></div>
                                 }
                             </div></div>
                             @if (!course.moodle_site_url) { <p role="status">Ambiente não identificado. Atualize o Painel.</p> }
