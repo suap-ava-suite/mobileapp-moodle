@@ -1199,7 +1199,7 @@ ion-content.diarios-content {
 
     .painel-card {
         max-width: 359px;
-        min-height: 235px;
+        min-height: 0;
         color: var(--diarios-text);
         border-color: var(--dsgov-border-outer, #ccc);
     }
@@ -1267,10 +1267,10 @@ ion-content.diarios-content {
         --academic-compact-percentage-size: 0.75rem;
         --academic-compact-percentage-weight: 400;
 
-        margin-block-start: 25px;
+        margin-block-start: 14px;
     }
 
-    .painel-card-details { margin-block-start: 25px; }
+    .painel-card-details { margin-block-start: 14px; }
     .painel-card-details-info { gap: 5px; }
 
     .painel-card-info-icon,
@@ -1324,7 +1324,7 @@ ion-content.diarios-content {
     .painel-card .painel-card-open + ifrn-academic-progress {
         --academic-compact-meter-gap: 13px;
 
-        margin-block-start: 25px;
+        margin-block-start: 14px;
     }
 }
 
@@ -1337,7 +1337,7 @@ ion-content.diarios-content {
     .painel-card--coordenacao {
         .painel-card-topline { min-height: 0; }
         .painel-card-open .painel-card-title { max-inline-size: 270px; }
-        .painel-card-details { margin-block-start: 25px; }
+        .painel-card-details { margin-block-start: 14px; }
     }
 
     .painel-card--autoinscricao {
@@ -1350,7 +1350,7 @@ ion-content.diarios-content {
             --academic-compact-fill-complete: linear-gradient(to right, #dfeacd, #168821);
             --academic-compact-meter-gap: 13px;
 
-            margin-block-start: 25px;
+            margin-block-start: 14px;
         }
 
         .painel-card-enrolment-status {

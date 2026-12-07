@@ -34,9 +34,8 @@
                 <span>{{ view.completed }} de {{ view.total }} atividades concluídas ·
                     {{ view.total - (view.completed || 0) }} pendentes</span>
             }
-            @if (view.status === 'stale') {
-                <small>{{ view.source === 'painel' ? 'Último progresso recebido pelo Painel.'
-                    : 'Último progresso confirmado; atualização pendente.' }}</small>
+            @if (view.status === 'stale' && view.source !== 'painel') {
+                <small>Último progresso confirmado; atualização pendente.</small>
             }
         }
     </div>
