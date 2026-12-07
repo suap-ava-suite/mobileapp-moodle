@@ -1375,6 +1375,12 @@ page-core-course-contents:has(ifrn-course-menu[data-index-ready="true"])
     display: none;
 }
 
+/* A gaveta de blocos já está no menu ⋮ Outros do curso; oculta a aba lateral < duplicada. */
+html.ifrn-course-context page-core-course-index core-block-side-blocks-button,
+html.ifrn-course-context page-core-course-contents core-block-side-blocks-button {
+    display: none !important;
+}
+
 /* Menu lateral esquerdo — igual Painel AVA (.ava-menu) */
 ion-modal.ifrn-ava-side-modal--left {
     --width: min(380px, 100vw);
