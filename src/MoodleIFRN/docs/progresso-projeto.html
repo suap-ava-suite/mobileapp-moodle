@@ -30,6 +30,14 @@
       <div class="sidebar-note">Atualizado em 02/12/2026</div>
     </aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="eslint-decimo-quinto-lote">
+        <h2>ESLint — Décimo quinto lote</h2>
+        <p>Branch <code>release/2.0.1</code>, HEAD <code>e1b78cbebc97bf37356169774f937fe3e4cb6016</code>. Em <code>mobilemoodle/index.html</code>, três elementos SVG <code>stop</code> e dois <code>circle</code> vazios passaram a usar fechamento abreviado. O JSDOM confirmou que a entrada web mantém os mesmos elementos SVG, namespaces, atributos, nós de texto, comentários e recursos nas mesmas posições. Nenhuma tag de conteúdo HTML comum ou componente Ionic foi convertida.</p>
+        <p>O arquivo passou de 24 para 19 erros. Os cinco diagnósticos removidos eram <code>@angular-eslint/template/prefer-self-closing-tags</code>. Restam 17 sugestões sobre elementos Ionic e duas linhas longas com o CSP e o caminho SVG, preservados. Os totais do lote passaram de 524 para 519 erros gerais e de 514 para 509 no IFRN, com 491 avisos e 79 no catálogo. Zero diagnósticos novos.</p>
+        <p>Os mesmos 71 testes Node do lote anterior passaram por nome e status, incluindo verificações do catálogo. TypeScript, Angular sem emissão e <code>git diff --check</code> passaram. A referência publicada do lote 14 foi reutilizada depois de conferir os arquivos do painel e as alterações locais do código que entram no build.</p>
+        <p>O novo <code>npm run build:prod</code> isolado publicou 6.866 arquivos. O HTML de entrada foi o único asset do painel legado a mudar de bytes. O DOM publicado coincidiu com o DOM fonte e com a referência. O bundle e o CSS conservaram os SHA-256 <code>71e7e73810b79a87784cdb6122d224da0833be70e514447b0c1a6dd4c632f6fc</code> e <code>c5725c659a8038c5faa1abc726868666f8a034d969797759ad7c701769d28d9a</code>. O bundle publicado carregou os três parciais locais e renderizou o mesmo 404 em teste offline. As diferenças na publicação Angular fora do painel se limitaram à marca de tempo de compilação e às referências ao novo nome do bundle principal.</p>
+        <p>Para a próxima rodada, avaliar uma proposta isolada de configuração que diferencie templates Angular de HTML executado pelo navegador, mantendo as verificações HTML pertinentes.</p>
+      </section>
       <section class="doc-section searchable" id="curso-breadcrumb-perfil2-20261203">
         <p class="eyebrow">BREADCRUMB DSGOV · PERFIL DO CURSO (PERFIL2) · 03/12/2026</p>
         <h2>Breadcrumb interativo no curso e atividades + atualização da camada perfil2</h2>
