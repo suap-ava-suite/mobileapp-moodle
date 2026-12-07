@@ -456,6 +456,51 @@ Commit(s):</code></pre><p>Acrescente um registro cronológico conciso nesta pág
         <p class="eyebrow">TRANSFERÊNCIA · LOGS · 04/12/2026</p>
         <p>Em <code>mobilemoodle/core_mobile/app-router.ts</code>, erros de rota recebidos do Painel/SUAP podiam levar texto remoto ao console: <code>api-http.ts</code> converte <code>detail</code>/<code>message</code> da resposta em <code>ApiError</code>, e o roteador antes registrava o objeto inteiro. Um teste com detalhe sintético reproduziu a exposição no log. Agora o log contém somente nome conhecido e status HTTP validado; a mensagem original continua na tela de erro usando <code>textContent</code>. Bundle regenerado por <code>npm run build:mobilemoodle</code>. Teste focado, testes de logs e duas regressões de abertura de curso passaram; lint segue com 6.299 erros e 495 avisos, sem erros fatais. Nenhum serviço remoto, credencial ou aparelho foi usado nesta validação.</p>
       </section>
+      <section class="doc-section searchable" id="eslint-primeiro-lote-release">
+        <p class="eyebrow">TRANSFERÊNCIA · ESLINT · RELEASE/2.0.1</p>
+        <p>O lote local de formatação em <code>course-sso-browser.ts</code> e <code>navigation.guard.ts</code> eliminou 13 erros com JavaScript emitido idêntico, 77 testes focados aprovados e verificações TypeScript e Angular aprovadas. O ajuste preexistente do lint para Windows em <code>package.json</code> continua separado. Não aplicar correção global de aspas a <code>ifrn-language.ts</code> antes de verificar a extração do JSON pelo build Android. <a href="progresso-projeto.html#eslint-primeiro-lote-release">Resultados e pendências</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-segundo-lote-release">
+        <p class="eyebrow">TRANSFERÊNCIA · ESLINT · 06/12/2026 · RELEASE/2.0.1</p>
+        <p>O segundo lote está local sobre <code>9bfb92547</code>. A formatação de <code>painel-course-teachers.ts</code>, <code>painel-native-model.ts</code>, <code>painel-native.ts</code> e <code>painel.ts</code> eliminou 13 erros. O JavaScript emitido é idêntico, os 127 testes focados passaram antes e depois, e TypeScript e Angular passaram. O catálogo e as alterações anteriores foram preservados. Para continuar, selecione poucos componentes de apresentação dos cursos e mantenha a comparação do código emitido. <a href="progresso-projeto.html#eslint-segundo-lote-release">Resultados do lote</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-terceiro-lote-release">
+        <p class="eyebrow">TRANSFERÊNCIA · ESLINT · 06/12/2026 · RELEASE/2.0.1</p>
+        <p>O terceiro lote local sobre <code>9bfb92547</code> removeu 11 erros de formatação de <code>course-breadcrumb.ts</code>, <code>course-header.ts</code> e <code>course-menu.ts</code>, com JavaScript idêntico ao estado anterior ao lote. TypeScript e Angular passaram. A suíte ampliada repetiu 135/137 aprovações, com duas falhas preexistentes de busca por LF em SCSS com CRLF. Preserve os três lotes locais e o ajuste de <code>cross-env</code>. Próxima rodada sugerida: formatação do Marketplace. <a href="progresso-projeto.html#eslint-terceiro-lote-release">Resultados e limites da validação</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-quarto-lote-release">
+        <p class="eyebrow">TRANSFERÊNCIA · ESLINT · 06/12/2026 · RELEASE/2.0.1</p>
+        <p>O quarto lote local sobre <code>9bfb92547</code> corrigiu os oito erros de formatação de <code>marketplace-ifrn.ts</code> com JavaScript idêntico ao anterior. TypeScript e Angular passaram. Os 213 testes repetiram os mesmos 208 aprovados e cinco falhas preexistentes, e os 12 testes de handoff passaram. Preserve os quatro lotes e o ajuste de <code>cross-env</code>. Para avançar no catálogo, prepare primeiro testes que protejam os dados exportados aos builds. <a href="progresso-projeto.html#eslint-quarto-lote-release">Resultados do lote</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-quinto-lote-catalogo">
+        <p class="eyebrow">TRANSFERÊNCIA · ESLINT · 06/12/2026 · RELEASE/2.0.1</p>
+        <p>O quinto lote local sobre <code>9bfb92547</code> adicionou um extrator diagnóstico e 22 testes de equivalência, sem alterar <code>ifrn-language.ts</code> ou os builders. As 2.792 chaves e valores coincidiram com a extração Android por <code>JSON.parse</code> do inicializador. Preserve os hashes dos pares ordenados e do JSON ao adaptar o consumidor antes de trocar as aspas. Os 22 testes passaram, junto com os checks Android/iOS, TypeScript, Angular e lint dos novos arquivos. A regressão ampliada teve 244/249, com as mesmas cinco falhas preexistentes do lote 4. <a href="progresso-projeto.html#eslint-quinto-lote-catalogo">Fluxo, hashes e estratégia de migração</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-sexto-lote-catalogo">
+        <p class="eyebrow">TRANSFERÊNCIA · ESLINT · 06/12/2026 · RELEASE/2.0.1</p>
+        <p>O sexto lote local em <code>9bfb92547</code> integrou a leitura por AST aos dois builders institucionais e eliminou 5.584 erros de aspas. O catálogo retém 2.792 pares, com os mesmos hashes do JSON e da sequência ordenada. Os 24 testes focados passaram nas duas fases. A regressão ampliada repetiu 436/445 com as mesmas nove falhas. O próximo lote pode tratar a formatação residual que preserve os literais. <a href="progresso-projeto.html#eslint-sexto-lote-catalogo">Resultados, hashes e validações</a>.</p>
+        <p>O build web Android oficial passou em cópia isolada e publicou o JSON de referência byte a byte. Para iOS, foi executado o modo <code>--check</code>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-setimo-lote-catalogo">
+        <p class="eyebrow">TRANSFERÊNCIA · ESLINT · 06/12/2026 · RELEASE/2.0.1</p>
+        <p>O sétimo lote local em <code>9bfb92547</code> eliminou 90 erros e seis avisos em <code>ifrn-language.ts</code>. Restam 79 diagnósticos de comprimento. Os dois hashes de referência e os 24 testes focados passaram, e o publicador Android reproduziu o JSON do sexto lote. As nove falhas da regressão ampliada se repetiram. Preserve os literais e os sete lotes locais. <a href="progresso-projeto.html#eslint-setimo-lote-catalogo">Classificação, hashes e validações</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-oitavo-lote-fora-catalogo">
+        <p class="eyebrow">TRANSFERÊNCIA · ESLINT · 06/12/2026 · RELEASE/2.0.1</p>
+        <p>O oitavo lote local reduziu o ESLint geral de 587 para 567 erros e o institucional de 578 para 558. Os seis arquivos emitiram JavaScript idêntico, e os 24 testes de idioma mantiveram os hashes do catálogo. A regressão ampliada repetiu 436/445. As alterações continuam locais sobre <code>9bfb92547</code>. Prioridade sugerida para o próximo lote: imports dos componentes de curso, com comparação de emissão e cobertura existente. <a href="progresso-projeto.html#eslint-oitavo-lote-fora-catalogo">Inventário, arquivos, hashes e testes</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-nono-lote-imports-curso">
+        <p class="eyebrow">TRANSFERÊNCIA · ESLINT · 06/12/2026 · RELEASE/2.0.1</p>
+        <p>O nono lote local em <code>9bfb92547</code> consolidou o import Ionic em <code>course-header.ts</code> e <code>course-menu.ts</code>. <code>Animation</code> continua sendo tipo. A emissão TypeScript e Angular AOT ficou idêntica nos dois arquivos. O catálogo passou nos 24 testes de integridade e idioma, e a regressão repetiu 436/445 com as mesmas falhas. Próximo lote sugerido: revisar a formatação dos templates dos cursos com comparação AOT. <a href="progresso-projeto.html#eslint-nono-lote-imports-curso">Diagnósticos, hashes e testes</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-decimo-lote-templates-curso">
+        <p class="eyebrow">TRANSFERÊNCIA · ESLINT · 06/12/2026 · RELEASE/2.0.1</p>
+        <p>O décimo lote local eliminou oito diagnósticos nos templates de cabeçalho, menu e carregamento. A emissão AOT só divergiu no texto fonte guardado nos metadados de desenvolvimento. A suíte focada repetiu 30/32, com as mesmas duas falhas de cores. Preserve a geometria do <code>path</code> que concentra o único <code>max-len</code> restante nesta seleção. <a href="progresso-projeto.html#eslint-decimo-lote-templates-curso">Resultados e critérios</a>.</p>
+      </section>
+      <section class="doc-section searchable" id="eslint-decimo-primeiro-validacao-integrada">
+        <p class="eyebrow">TRANSFERÊNCIA · VALIDAÇÃO INTEGRADA · 06/12/2026</p>
+        <p>Os dez lotes locais sobre <code>9bfb92547</code> foram validados juntos. O lint mediu 557 erros gerais, 548 erros e 491 avisos no MoodleIFRN. Build web Android com AOT, bootstrap Cordova, catálogo e reaplicação dos patches em cópia descartável passaram nas verificações descritas. A regressão manteve 436/445 na sandbox. As três suítes de esbuild que não executaram ali passaram em 11/11 fora dela. Os commits ainda dependem de autorização. Publique o extrator com seus testes antes de normalizar o catálogo. <a href="progresso-projeto.html#eslint-decimo-primeiro-validacao-integrada">Auditoria, limites e proposta de commits</a>.</p>
+      </section>
       <footer class="footer">Moodle IFRN Mobile · Continuidade entre IAs · 04/12/2026</footer>
     </main>
   </div>
