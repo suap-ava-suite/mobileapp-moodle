@@ -17,7 +17,12 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef,
 import { CoreSharedModule } from '@/core/shared.module';
 import { createCourseFavourites } from '../mobilemoodle/core_mobile/course-favourites';
 import { PAINEL_HELP_LINKS, type PainelHelpLinkId } from '../services_mobile/painel-help-links';
-import { withMoodleTeacherNames, type NativePainelCourse, type NativePainelGroup, type NativePainelModel } from './painel-native-model';
+import {
+    withMoodleTeacherNames,
+    type NativePainelCourse,
+    type NativePainelGroup,
+    type NativePainelModel,
+} from './painel-native-model';
 import { IfrnAcademicProgressComponent } from '../academic-progress/progress.component';
 import { DEFAULT_PAINEL_FILTERS, PAINEL_FACETS, PAINEL_SITUATIONS, countPainelFilters, filterPainelCourses,
     listPainelFilterOptions, reconcilePainelFilters, type PainelFilterCategory, type PainelFilterOption,
@@ -133,6 +138,7 @@ export class PainelNativeComponent {
 
         return teachers?.size ? withMoodleTeacherNames(courses, teachers) : courses;
     });
+
     private readonly filterState = linkedSignal({
         source: () => ({ model: this.data(), courses: this.groupCourses() }),
         computation: ({ model, courses }, previous): PainelFilterState => {

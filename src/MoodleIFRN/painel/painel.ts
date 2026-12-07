@@ -32,7 +32,12 @@ import {
 } from '../services_mobile/suap-profile-browser.service';
 import { getPainelHelpLink } from '../services_mobile/painel-help-links';
 import { PainelNativeComponent } from './painel-native';
-import { buildNativePainelModel, type NativePainelCourse, type NativePainelGroup, type NativePainelModel } from './painel-native-model';
+import {
+    buildNativePainelModel,
+    type NativePainelCourse,
+    type NativePainelGroup,
+    type NativePainelModel,
+} from './painel-native-model';
 import { readOAuthProfile, type OAuthProfileSnapshot } from '../mobilemoodle/core_mobile/oauth-profile';
 import { loadMoodleTeacherNames } from './painel-course-teachers';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
@@ -189,7 +194,9 @@ export class PainelPage implements OnInit, OnDestroy {
                 key,
                 pending: true,
                 result: Promise.resolve().then(() => loadMoodleTeacherNames(
-                    courses, oauth.identity, () => this.teacherRequest === next && sameAccount(),
+                    courses,
+                    oauth.identity,
+                    () => this.teacherRequest === next && sameAccount(),
                 )).catch(() => new Map<string, string>()),
             };
             this.teacherRequest = next;
@@ -248,6 +255,7 @@ export class PainelPage implements OnInit, OnDestroy {
             this.openingCourse = false;
         }
     }
+
     onNativeProfile(): void { this.openSuapProfile(); }
 
     onNativeCalendar(): void {

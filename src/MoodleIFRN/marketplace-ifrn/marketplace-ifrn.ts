@@ -233,6 +233,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         if (CoreNavigator.getRouteBooleanParam('nativeSuapReturn')) {
             this.nativeReturnQueued = true;
             void this.completeNativeReturn();
+
             return;
         }
         // Voltou do navegador sem callback ainda: mantém o splash em vez da tela inicial.
@@ -293,6 +294,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         }
         if (this.loading && !this.waitingBrowser) {
             this.nativeReturnQueued = true;
+
             return;
         }
         if (!readNativeSuapEntry()) {
@@ -302,6 +304,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
                 this.loading = false;
                 this.statusMessage = '';
             }
+
             return;
         }
         const attempt = ++this.attempt;
@@ -342,6 +345,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         if (this.authService.isAuthenticated() && this.painelAvaService.hasDashboard()) {
             this.openingPainel = true;
             this.openPainel();
+
             return;
         }
 
@@ -415,6 +419,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         }
         if (openGovBrImmediately) {
             await this.continueGovBrInBrowser();
+
             return;
         }
         // O retorno pode chegar antes de openBrowserForOAuthLogin resolver.
@@ -467,6 +472,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         if (!redirectUrl) {
             this.govBrUnavailable = false;
             this.formError = 'O link oficial expirou. Volte ao login SUAP e inicie novamente.';
+
             return;
         }
 
@@ -511,6 +517,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         this.expectedIdentity = this.accountIssue.expectedLogin;
         if (this.accountIssue.source === 'painel') {
             await this.enterAva();
+
             return;
         }
         this.accountSwitchStarted = true;
@@ -562,4 +569,5 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
     openHelp(): void {
         window.open('https://ajuda.ead.ifrn.edu.br/', '_blank', 'noopener,noreferrer');
     }
+
 }

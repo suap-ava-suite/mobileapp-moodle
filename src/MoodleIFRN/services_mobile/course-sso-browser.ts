@@ -60,8 +60,10 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
             dispose();
             reject(new Error(message));
         };
-        const timer = setTimeout(() => fail('A conexão automática do curso demorou demais. Tente novamente.'),
-            options.timeoutMs ?? 45000);
+        const timer = setTimeout(
+            () => fail('A conexão automática do curso demorou demais. Tente novamente.'),
+            options.timeoutMs ?? 45000,
+        );
         cancel = () => fail('Conexão do curso cancelada.');
         const attempt: CourseSsoAttempt = {
             assertActive: () => {
@@ -93,11 +95,13 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
                 dispose();
                 resolve();
             }).catch(() => fail('Não foi possível validar a conexão automática deste curso.'));
+
             return true;
         };
         const allowed = (url: string): boolean => {
             try {
                 const parsed = new URL(url);
+
                 return parsed.protocol === 'https:' && !parsed.username && !parsed.password
                     && [siteOrigin, 'https://suap.ifrn.edu.br'].includes(parsed.origin);
             } catch { return false; }
@@ -112,11 +116,13 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
                         && ['https://ava.ifrn.edu.br', 'https://painel.ead.ifrn.edu.br'].includes(destination.origin)) {
                     restoredLaunch = true;
                     browser._loadAfterBeforeload(launch.href);
+
                     return;
                 }
             } catch { /* A validação de origem abaixo recusa URLs inválidas. */ }
             if (!allowed(event.url)) {
                 fail('O ambiente solicitou um destino de autenticação não autorizado.');
+
                 return;
             }
             // Ignora os parâmetros OAuth: um novo code/state não torna um ciclo válido.
@@ -126,6 +132,7 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
             visits.set(route, count);
             if (count > 4) {
                 fail('O ambiente entrou em um ciclo de autenticação. Não foi possível concluir o acesso automático.');
+
                 return;
             }
             browser._loadAfterBeforeload(event.url);
@@ -146,7 +153,11 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
         }
         subscriptions.push(browser.on('loadstop').subscribe(event => {
             if (settled || accepting || accept(event.url)) return;
-            if (!allowed(event.url)) { fail('Destino inesperado na conexão do curso.'); return; }
+            if (!allowed(event.url)) {
+                fail('Destino inesperado na conexão do curso.');
+
+                return;
+            }
             // O primeiro loadstop observado pode chegar sem o loadstart correspondente.
             if (navigation?.url !== event.url) {
                 navigation = { url: event.url, inspected: false };
@@ -172,12 +183,14 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
                     fail(state.login
                         ? 'A sessão SUAP precisa ser renovada no login principal do app. Seus dados foram mantidos.'
                         : 'Este ambiente exige autorização no SUAP. Solicite a liberação institucional para acesso automático.');
+
                     return;
                 }
                 // Alguns plugins concluem o OAuth na página inicial. Retoma o launch original uma única vez.
                 if (state.loggedIn && new URL(event.url).origin === siteOrigin
                         && new URL(event.url).pathname !== launch.pathname && !restoredLaunch) {
                     restoredLaunch = true;
+
                     return browser.executeScript({ code: `location.replace(${JSON.stringify(launch.href)})` });
                 }
             }).catch(() => {
@@ -192,5 +205,6 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
         }));
         subscriptions.push(browser.on('exit').subscribe(() => fail('Conexão do curso cancelada.')));
     });
+
     return { browser, completion, cancel };
 }

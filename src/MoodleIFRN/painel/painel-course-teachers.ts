@@ -53,8 +53,11 @@ async function readCourseContacts(site: CoreSite, courseIds: number[], isCurrent
         const batch = courseIds.slice(offset, offset + COURSES_PER_CONTACT_REQUEST);
         if (themeAvailable) {
             // O tema web declara uma função AJAX. Usa-a somente se o serviço mobile do Moodle também a anunciar.
-            const theme = await CoreWS.call<ThemeTeacherResponse>(THEME_TEACHERS_WS, { courseids: batch, courseid: 0 },
-                { siteUrl, wsToken: site.getToken() }).catch(() => undefined);
+            const theme = await CoreWS.call<ThemeTeacherResponse>(
+                THEME_TEACHERS_WS,
+                { courseids: batch, courseid: 0 },
+                { siteUrl, wsToken: site.getToken() },
+            ).catch(() => undefined);
             if (!isCurrent()) {
                 break;
             }
@@ -74,7 +77,9 @@ async function readCourseContacts(site: CoreSite, courseIds: number[], isCurrent
         }
 
         const response = await CoreWS.call<CoreCourseGetCoursesByFieldWSResponse>(
-            COURSE_CONTACTS_WS, { field: 'ids', value: missing.join(',') }, { siteUrl, wsToken: site.getToken() },
+            COURSE_CONTACTS_WS,
+            { field: 'ids', value: missing.join(',') },
+            { siteUrl, wsToken: site.getToken() },
         ).catch(() => undefined);
         if (!isCurrent()) {
             break;

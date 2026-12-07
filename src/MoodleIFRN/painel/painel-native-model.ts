@@ -320,7 +320,9 @@ export function buildNativePainelModel(
                 publicationStatus,
                 filterOptions,
                 searchableText: normalizePainelSearch(
-                    `${academicProgram} ${name} ${academicCode} ${teacherNames ?? ''} ${environmentName || ''} ${environmentLabel || 'AVA'}`,
+                    `${academicProgram} ${name} ${academicCode} ${teacherNames ?? ''} ${environmentName || ''} ${
+                        environmentLabel || 'AVA'
+                    }`,
                 ),
                 ambiente: { titulo: environmentName, ...(Number.isSafeInteger(environmentId) ? { id: environmentId } : {}) },
                 viewurl,
