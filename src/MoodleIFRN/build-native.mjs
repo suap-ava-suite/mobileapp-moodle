@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
-import ts from 'typescript';
+import languageCatalog from './scripts/ifrn-language-catalog.cjs';
 import cordovaRuntimeCheck from './scripts/cordova-runtime-check.cjs';
 
 const args = process.argv.slice(2);
@@ -16,22 +16,9 @@ if (platformArgs.length > 1 || !['android', 'ios'].includes(platform)
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const languageFile=path.join(root,'src/MoodleIFRN/services_mobile/ifrn-language.ts');
-const source=ts.createSourceFile(languageFile,fs.readFileSync(languageFile,'utf8'),ts.ScriptTarget.Latest,true);
-let dictionary;
-for(const statement of source.statements){
-    if(!ts.isVariableStatement(statement))continue;
-    for(const variable of statement.declarationList.declarations){
-        if(variable.name.getText(source)!=='IFRN_PT_BR' || !variable.initializer || !ts.isObjectLiteralExpression(variable.initializer))continue;
-        dictionary={};
-        for(const property of variable.initializer.properties){
-            if(!ts.isPropertyAssignment(property) || !ts.isStringLiteralLike(property.name) || !ts.isStringLiteralLike(property.initializer)){
-                throw new Error('O dicionário deve conter apenas chaves e valores de texto.');
-            }
-            dictionary[property.name.text]=property.initializer.text;
-        }
-    }
-}
-if(!dictionary || Object.keys(dictionary).length===0)throw new Error('Dicionário IFRN não encontrado.');
+const entries = languageCatalog.readIfrnLanguageEntries(fs.readFileSync(languageFile, 'utf8'), languageFile);
+const dictionary = Object.fromEntries(entries);
+if(entries.length===0)throw new Error('Dicionário IFRN não encontrado.');
 if(process.argv.includes('--check')){
     console.log(`Dicionário validado para ${platform}: ${Object.keys(dictionary).length} entradas; nenhum arquivo gerado.`);
 }else{
