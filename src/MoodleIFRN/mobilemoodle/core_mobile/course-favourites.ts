@@ -15,12 +15,14 @@ export function favouriteCourseKey(course: DashboardCourse): string | null {
             const url = new URL(candidate);
             if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
             const sitePath = url.pathname.split('/course/')[0].replace(/\/+$/, '');
+
             return JSON.stringify([url.origin + sitePath, id]);
         } catch { /* Tenta a próxima URL ou o identificador oficial de ambiente. */ }
     }
     if (course.ambiente?.id != null) {
         return JSON.stringify(['painel-ambiente:' + course.ambiente.id, id]);
     }
+
     return null;
 }
 
@@ -44,6 +46,7 @@ export function createCourseFavourites() {
         if (!owner || currentOwner() !== owner) return false;
         const key = favouriteCourseKey(course);
         if (key && typeof values[key] === 'boolean') return values[key];
+
         return course.isfavourite === true || course.favourite === true;
     };
     const toggle = (course: DashboardCourse): boolean => {
@@ -55,7 +58,9 @@ export function createCourseFavourites() {
         // para permitir remover um favorito que veio marcado pelo servidor.
         localStorage.setItem(storageKey, JSON.stringify(updated));
         values = updated;
+
         return next;
     };
+
     return { canEdit, isFavourite, toggle };
 }

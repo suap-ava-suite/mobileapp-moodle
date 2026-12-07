@@ -15,7 +15,6 @@ import { resolveCourseSite } from './course-target';
 let favourites: ReturnType<typeof createCourseFavourites>;
 let currentLists: PainelLists;
 
-
     /** Ícone Ionic por modname do Moodle (assign, forum, quiz…). */
     const ACTIVITY_ICONS: Record<string, string> = {
         assign: 'create-outline',
@@ -278,6 +277,7 @@ let currentLists: PainelLists;
                     course.name || course.fullname,
                     moodleSiteUrl,
                 );
+
                 return;
             }
 
@@ -360,6 +360,7 @@ let currentLists: PainelLists;
                     || typeof App.resolvePainelEnrolUrl !== 'function'
                 ) {
                     window.alert('Não foi possível identificar este curso para autoinscrição.');
+
                     return;
                 }
 
@@ -367,6 +368,7 @@ let currentLists: PainelLists;
                 // preservando cookie/CSRF apenas no InAppBrowser do Painel.
                 if (typeof App.openPainelEnrol === 'function') {
                     App.openPainelEnrol(courseId, ambienteId);
+
                     return;
                 }
 
@@ -407,6 +409,7 @@ let currentLists: PainelLists;
                         course.name || course.fullname,
                         moodleSiteUrl,
                     );
+
                     return;
                 }
 

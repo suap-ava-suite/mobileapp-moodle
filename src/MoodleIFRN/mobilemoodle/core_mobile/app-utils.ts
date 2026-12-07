@@ -220,9 +220,12 @@ import { App, postIfrnHostMessage } from './namespace';
             }
         }
 
-        const bridge = (window.parent as unknown as { MoodleIfrnBridge?: { openEnrol?: (id: number, env: number) => void } })?.MoodleIfrnBridge;
+        const bridge = (window.parent as unknown as {
+            MoodleIfrnBridge?: { openEnrol?: (id: number, env: number) => void };
+        })?.MoodleIfrnBridge;
         if (window.parent && window.parent !== window && bridge?.openEnrol) {
             bridge.openEnrol(id, envId);
+
             return;
         }
 
@@ -232,6 +235,7 @@ import { App, postIfrnHostMessage } from './namespace';
                 courseId: id,
                 ambienteId: envId,
             });
+
             return;
         }
 

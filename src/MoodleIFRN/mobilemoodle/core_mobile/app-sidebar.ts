@@ -8,7 +8,6 @@
  */
 import { App, postIfrnHostMessage } from './namespace';
 
-
     /** Rótulos exibidos no chip “FILTRADO POR:”. */
     const FILTER_LABELS: Record<string, string> = {
         inprogress: 'Em andamento',
@@ -202,6 +201,7 @@ import { App, postIfrnHostMessage } from './namespace';
     function applyUserFilter(dashboard: DashboardData): void {
         if (userSelectedFilter) {
             updateFilterChip();
+
             return;
         }
         const situacao =
