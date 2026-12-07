@@ -2266,12 +2266,7 @@
         console.warn(
           "[IFRN-ROUTER] Sess\xE3o do Painel AVA n\xE3o encontrada."
         );
-        App.showStatusError?.({
-          status: 401,
-          title: "Acesso n\xE3o autorizado",
-          message: "A sess\xE3o do Painel AVA n\xE3o foi encontrada. Entre novamente pelo SUAP.",
-          retryable: false
-        });
+        App.showStatusError?.(new MM.ApiError(401));
         return;
       }
       console.debug(

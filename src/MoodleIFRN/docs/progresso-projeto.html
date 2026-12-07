@@ -724,6 +724,11 @@
         </ol>
         <p>Para o décimo segundo lote, priorizar correções de espaçamento e quebras de argumentos em poucos arquivos com testes e emissão comparável. Tratar chaves de contrato, <code>prefer-inject</code> e Promises em rodadas separadas. Preservar o atributo SVG longo e os literais do catálogo. Commits e publicação permanecem pendentes de autorização.</p>
       </section>
+      <section class="doc-section searchable" id="painel-legado-sessao-401">
+        <h2>Orientação de login ao abrir o Painel Web Legado sem sessão</h2>
+        <p>Quando faltava sessão no Painel Web Legado, o roteador enviava um objeto simples com status 401. A tela classificava o objeto como erro desconhecido e oferecia voltar ao Painel. O roteador agora usa <code>new MM.ApiError(401)</code>, que reaproveita a mensagem local de sessão expirada e o botão existente <strong>Ir para o login</strong>. O teste integrado falhou com <code>!</code> no lugar de <code>401</code> antes da correção e passou depois. Ele verifica que a ação de login é chamada somente após o clique.</p>
+        <p>O build oficial <code>build:mobilemoodle</code> rodou em cópia isolada. O commit contém somente o trecho gerado para o erro 401. A autenticação e a limpeza de sessão continuam delegadas à ação existente. A validação foi feita em ambiente local.</p>
+      </section>
       <footer class="footer">Moodle IFRN Mobile · Progresso · 04/12/2026</footer>
     </main>
   </div>

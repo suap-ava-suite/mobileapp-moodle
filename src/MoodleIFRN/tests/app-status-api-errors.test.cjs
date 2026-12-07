@@ -143,6 +143,36 @@ function loadApiHttp(harness, fetchImpl) {
     });
 }
 
+test('rota legada sem sessão informa que é preciso entrar novamente e oferece login', async () => {
+    const harness = createStatusHarness();
+    let loginCalls = 0;
+    harness.MM.hasPainelSession = () => false;
+    harness.App.logout = () => { loginCalls++; };
+    const modules = {
+        ...harness.modules,
+        './oauth-profile': { hasOAuthProfileMode: () => false, readOAuthProfile: () => null },
+        './suap-timing': { reportSuapDuration() {} },
+    };
+
+    loadTypeScript('src/MoodleIFRN/mobilemoodle/core_mobile/app-router.ts', modules, {
+        document: { getElementById: () => ({}) },
+        window: { location: { hash: '#/painel' } },
+        performance: { now: () => 0 },
+        console: { warn() {} },
+    });
+
+    await harness.App.loadRoute(false);
+
+    assert.equal(harness.fields['status-code'].textContent, '401');
+    assert.equal(harness.fields['status-title'].textContent, 'Acesso não autorizado');
+    assert.equal(harness.fields['status-message'].textContent, 'Sessão expirada. Entre novamente.');
+    const actions = harness.fields['status-actions'].children;
+    assert.deepEqual(actions.map(button => button.textContent), ['Ir para o login']);
+    assert.equal(loginCalls, 0);
+    actions[0].click();
+    assert.equal(loginCalls, 1);
+});
+
 test('status conhecido mantém orientação local e texto fixo para 5xx conhecidos', () => {
     const harness = createStatusHarness();
     const error = new harness.MM.ApiError(503, 'detail interno sintético');

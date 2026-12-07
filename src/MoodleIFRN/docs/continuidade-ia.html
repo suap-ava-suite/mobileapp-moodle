@@ -533,6 +533,10 @@ Commit(s):</code></pre><p>Acrescente um registro cronológico conciso nesta pág
         <p class="eyebrow">TRANSFERÊNCIA · VALIDAÇÃO INTEGRADA · 06/12/2026</p>
         <p>Os dez lotes locais sobre <code>9bfb92547</code> foram validados juntos. O lint mediu 557 erros gerais, 548 erros e 491 avisos no MoodleIFRN. Build web Android com AOT, bootstrap Cordova, catálogo e reaplicação dos patches em cópia descartável passaram nas verificações descritas. A regressão manteve 436/445 na sandbox. As três suítes de esbuild que não executaram ali passaram em 11/11 fora dela. Os commits ainda dependem de autorização. Publique o extrator com seus testes antes de normalizar o catálogo. <a href="progresso-projeto.html#eslint-decimo-primeiro-validacao-integrada">Auditoria, limites e proposta de commits</a>.</p>
       </section>
+      <section class="doc-section searchable" id="painel-legado-sessao-401">
+        <h2>Orientação de login ao abrir o Painel Web Legado sem sessão</h2>
+        <p>O roteador do Painel Web Legado passou a usar <code>MM.ApiError(401)</code> para sessão ausente. O teste integrado em <code>app-status-api-errors.test.cjs</code> cobre código, mensagem e botão de login. O botão mantém o handler existente. <a href="progresso-projeto.html#painel-legado-sessao-401">Correção e build isolado</a>.</p>
+      </section>
       <footer class="footer">Moodle IFRN Mobile · Continuidade entre IAs · 04/12/2026</footer>
     </main>
   </div>

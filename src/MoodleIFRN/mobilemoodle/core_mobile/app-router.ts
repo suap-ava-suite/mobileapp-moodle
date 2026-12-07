@@ -159,13 +159,7 @@ async function loadRoute(force: boolean): Promise<void> {
                 '[IFRN-ROUTER] Sessão do Painel AVA não encontrada.',
             );
 
-            App.showStatusError?.({
-                status: 401,
-                title: 'Acesso não autorizado',
-                message:
-                    'A sessão do Painel AVA não foi encontrada. Entre novamente pelo SUAP.',
-                retryable: false,
-            });
+            App.showStatusError?.(new MM.ApiError(401));
 
             return;
         }
