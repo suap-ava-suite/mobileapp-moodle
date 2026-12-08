@@ -15,6 +15,13 @@
   <div class="layout">
     <aside id="sidebar" class="sidebar" aria-label="Navegação da documentação"><nav><a href="index.html">Manual principal</a><a href="arquitetura-e-arquivos-criticos.html">Arquitetura e arquivos críticos</a><a href="android-celular-fisico.html">Android físico</a><a href="testes-e-validacao.html">Testes e fixtures</a><a href="problemas-conhecidos.html">Problemas conhecidos</a><a href="progresso-projeto.html">Progresso</a><a href="continuidade-ia.html">Continuidade entre IAs</a></nav><div class="sidebar-note">Leia o estado real antes de continuar.</div></aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="curso-abas-visiveis-outras-abas-20261208">
+        <p class="eyebrow">TRANSFERÊNCIA · BARRA DE ABAS DO CURSO · 08/12/2026</p>
+        <h2>Barra de abas visível em Participantes, Notas e Competências publicada em release/2.0.1</h2>
+        <p><strong>O que foi entregue na <code>release/2.0.1</code> (commit <code>d2b127108</code>, 100% em <code>src/MoodleIFRN/</code>):</strong> <code>moodle-course/moodle-course.scss</code> passou a restringir o recolhimento de <code>core-tabs-outlet</code> e <code>.core-tabs-bar</code> a <code>page-core-course-index.collapsible-header-page-is-collapsed:not(.collapsible-header-page-is-disabled)</code>, mantendo a barra de abas e sua rolagem horizontal sempre visíveis em <code>Participantes</code>, <code>Notas</code> e <code>Competências</code> (onde o Moodle desabilita o <code>collapsible</code>). Contrato reforçado em <code>tests/course-banner-controls.test.cjs</code>.</p>
+        <p><strong>Fatos comprovados vs pendências:</strong> 16/16 testes focados e <code>git diff --check</code> aprovados; APK não gerada nesta rodada e conferência no celular físico pendente. <a href="progresso-projeto.html#curso-abas-visiveis-outras-abas-20261208">Registro de progresso</a>.</p>
+        <p><strong>Próxima ação:</strong> ao conectar um celular Android e compilar a próxima APK, validar em sequência a troca entre <code>Conteúdo</code>, <code>Participantes</code>, <code>Notas</code> e <code>Competências</code>, o cabeçalho DSGOV nos conteúdos exceto provas (<code>21dd5ff78</code>) e as 3 telas de <code>perfil2</code> (<code>0c4a4a996</code>).</p>
+      </section>
       <section class="doc-section searchable" id="conteudos-cabecalho-dsgov-exceto-provas-20261208">
         <p class="eyebrow">TRANSFERÊNCIA · CABEÇALHO NOS CONTEÚDOS (EXCETO PROVAS) · 08/12/2026</p>
         <h2>Cabeçalho DSGOV nos conteúdos da disciplina (mod_resource, mod_page, etc.) publicado em release/2.0.1</h2>

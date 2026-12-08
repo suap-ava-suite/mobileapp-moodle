@@ -30,6 +30,12 @@
       <div class="sidebar-note">Atualizado em 08/12/2026</div>
     </aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="curso-abas-visiveis-outras-abas-20261208">
+        <p class="eyebrow">ABAS DO CURSO · PARTICIPANTES, NOTAS E COMPETÊNCIAS · 08/12/2026</p>
+        <h2>Barra de abas e rolagem horizontal mantidas visíveis em Participantes, Notas e Competências</h2>
+        <p><strong>Commit <code>d2b127108</code> em <code>release/2.0.1</code> (somente em <code>src/MoodleIFRN/</code>):</strong> corrigida a regressão da regra de recolhimento em <code>moodle-course/moodle-course.scss</code> (introduzida em <code>7f9f74bc5</code>). Nas abas diferentes de <code>Conteúdo</code>, o <code>CoreCollapsibleHeaderDirective</code> desativa o recolhimento (<code>[collapsible]="false"</code>) e aplica simultaneamente <code>.collapsible-header-page-is-disabled</code> e <code>.collapsible-header-page-is-collapsed</code> para ocultar apenas o banner; a regra anterior ocultava <code>.core-tabs-bar</code> em qualquer <code>.collapsible-header-page-is-collapsed</code>, fazendo a barra de abas e sua rolagem horizontal desaparecerem em <code>Participantes</code>, <code>Notas</code> e <code>Competências</code>. Agora apenas <code>&gt; .core-course-header</code> perde padding/borda em <code>.collapsible-header-page-is-collapsed</code>, enquanto <code>core-tabs-outlet</code>/<code>.core-tabs-bar</code> só recolhem em <code>.collapsible-header-page-is-collapsed:not(.collapsible-header-page-is-disabled)</code>. Contrato de regressão reforçado em <code>tests/course-banner-controls.test.cjs</code>.</p>
+        <p><strong>Verificação e pendência física:</strong> 16/16 testes focados e <code>git diff --check</code> aprovados. <strong>Compilação de APK e validação em celular físico pendentes</strong> (sem aparelho conectado). <a href="continuidade-ia.html#curso-abas-visiveis-outras-abas-20261208">Continuidade</a>.</p>
+      </section>
       <section class="doc-section searchable" id="conteudos-cabecalho-dsgov-exceto-provas-20261208">
         <p class="eyebrow">CABEÇALHO NOS CONTEÚDOS DA DISCIPLINA · EXCETO PROVAS · 08/12/2026</p>
         <h2>Cabeçalho DSGOV exibido nos conteúdos da disciplina, bloqueado em provas (mod_quiz)</h2>
