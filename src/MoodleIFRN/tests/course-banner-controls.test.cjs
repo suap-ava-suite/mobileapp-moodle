@@ -51,7 +51,7 @@ function loadCourseMenuModule(currentSite) {
 
 test('banner da disciplina (camada disciplina-participantes) aplica progresso amarelo <100% e verde =100% abaixo do breadcrumb', () => {
     const sass = require('sass');
-    const breadcrumbCss = sass.compile(path.join(courseDir, 'course-breadcrumb.scss')).css;
+    const breadcrumbCss = sass.compile(path.join(courseDir, 'course-breadcrumb-bar.scss')).css;
     const courseCss = sass.compile(path.join(courseDir, 'moodle-course.scss')).css;
     const menuCss = sass.compile(path.join(courseDir, 'course-menu.scss')).css;
     const menuHtml = fs.readFileSync(path.join(courseDir, 'course-menu.html'), 'utf8');

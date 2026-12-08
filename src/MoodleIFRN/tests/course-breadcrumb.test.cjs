@@ -14,9 +14,11 @@ const {
 const courseDir = path.resolve(__dirname, '../moodle-course');
 
 test('breadcrumb DSGOV replica a camada Figma breadcamps (17318:2597) e integra no curso e nas atividades', () => {
-    const html = fs.readFileSync(path.join(courseDir, 'course-breadcrumb.html'), 'utf8');
-    const scss = fs.readFileSync(path.join(courseDir, 'course-breadcrumb.scss'), 'utf8');
-    const css = require('sass').compile(path.join(courseDir, 'course-breadcrumb.scss')).css;
+    const html = fs.readFileSync(path.join(courseDir, 'course-breadcrumb-bar.html'), 'utf8');
+    const scss = fs.readFileSync(path.join(courseDir, 'course-breadcrumb-bar.scss'), 'utf8');
+    const css = require('sass').compile(path.join(courseDir, 'course-breadcrumb-bar.scss')).css;
+    const wrapperHtml = fs.readFileSync(path.join(courseDir, 'course-breadcrumb.html'), 'utf8');
+    const courseCss = require('sass').compile(path.join(courseDir, 'moodle-course.scss')).css;
     const headerHtml = fs.readFileSync(path.join(courseDir, 'course-header.html'), 'utf8');
     const moduleInfoHtml = fs.readFileSync(
         path.resolve(__dirname, '../../core/features/course/components/module-info/core-course-module-info.html'),
@@ -43,9 +45,16 @@ test('breadcrumb DSGOV replica a camada Figma breadcamps (17318:2597) e integra 
     assert.match(css, /\.ion-palette-dark/);
     assert.match(css, /color_mode_high_contrast/);
 
-    // Integrado no cabeçalho do curso e no cabeçalho comum das atividades
-    assert.ok(headerHtml.includes('<ifrn-course-breadcrumb [courseId]="courseId" [courseTitle]="courseTitle" mode="course" />'));
+    // Integrado no cabeçalho do curso e no cabeçalho comum das atividades (com cabeçalho DSGOV condicional fora das provas)
+    assert.ok(headerHtml.includes('<ifrn-course-breadcrumb-bar [courseId]="courseId" [courseTitle]="courseTitle" mode="course" />'));
+    assert.ok(wrapperHtml.includes('<ifrn-course-header [courseId]="effectiveCourseId" [courseTitle]="courseTitle"'));
+    assert.ok(wrapperHtml.includes('[showBreadcrumb]="false" [moduleContext]="true"'));
+    assert.ok(wrapperHtml.includes('<ifrn-course-breadcrumb-bar [courseId]="courseId" [courseTitle]="courseTitle" [module]="module" [mode]="mode" />'));
     assert.ok(moduleInfoHtml.includes('<ifrn-course-breadcrumb [courseId]="courseId" [module]="module" mode="module" />'));
+    assert.match(
+        courseCss,
+        /\.ion-page:not\(page-core-course-index\):not\(page-addon-mod-quiz-index\):not\(page-addon-mod-quiz-player\):not\(page-addon-mod-quiz-review\):has\(core-course-module-info ifrn-course-header\[data-header-ready=["']?true["']?\]\[data-module-context=["']?true["']?\]\)/,
+    );
 });
 
 test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, subseções e atividades com links reais', async () => {
@@ -164,7 +173,7 @@ test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, sub
         '../services_mobile/moodle-site.service': { MoodleSiteService: 'MoodleSiteService' },
     };
 
-    const tsSource = fs.readFileSync(path.join(courseDir, 'course-breadcrumb.ts'), 'utf8');
+    const tsSource = fs.readFileSync(path.join(courseDir, 'course-breadcrumb-bar.ts'), 'utf8');
     const js = ts.transpileModule(tsSource, {
         compilerOptions: {
             module: ts.ModuleKind.CommonJS,
@@ -190,7 +199,7 @@ test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, sub
         },
     });
 
-    const { IfrnCourseBreadcrumbComponent, clearIfrnBreadcrumbCache } = moduleObj.exports;
+    const { IfrnCourseBreadcrumbBarComponent: IfrnCourseBreadcrumbComponent, clearIfrnBreadcrumbCache } = moduleObj.exports;
     clearIfrnBreadcrumbCache();
 
     // 1. Modo curso na aba Notas → mostra shortname + Notas; clicar no shortname volta para Conteúdos (-2)
@@ -254,6 +263,112 @@ test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, sub
     };
     assert.equal(moduleCrumb.visible, false);
     moduleCrumb.ngOnDestroy();
+});
+
+test('IfrnCourseBreadcrumbComponent exibe cabeçalho DSGOV em documentos/conteúdos e bloqueia provas (mod_quiz)', () => {
+    let currentSite = {
+        getId: () => 'site-ifrn',
+        getURL: () => 'https://presencial.ava.ifrn.edu.br',
+        isLoggedOut: () => false,
+    };
+    let currentPath = '/main/home/mod_resource/42/501';
+    let hostClosestMatch = null;
+
+    const mocks = {
+        '@angular/core': {
+            Component: () => (c) => c,
+            ElementRef: 'ElementRef',
+            Input: () => () => undefined,
+            inject: (token) => (token === 'ElementRef'
+                ? {
+                    nativeElement: {
+                        closest: (selector) => (hostClosestMatch && selector.includes(hostClosestMatch) ? {} : null),
+                    },
+                }
+                : null),
+        },
+        '@services/sites': {
+            CoreSites: {
+                getCurrentSite: () => currentSite,
+            },
+        },
+        '@services/navigator': {
+            CoreNavigator: {
+                getCurrentPath: () => currentPath,
+            },
+        },
+        '@features/course/services/course-helper': {},
+        './course-header': { IfrnCourseHeaderComponent: class {} },
+        './course-breadcrumb-bar': {
+            IfrnCourseBreadcrumbBarComponent: class {},
+            cleanBreadcrumbLabel: (v) => v,
+            clearIfrnBreadcrumbCache: () => undefined,
+            findSectionTrail: () => [],
+            resolveCourseTabSegment: () => 'contents',
+        },
+    };
+
+    const tsSource = fs.readFileSync(path.join(courseDir, 'course-breadcrumb.ts'), 'utf8');
+    const js = ts.transpileModule(tsSource, {
+        compilerOptions: {
+            module: ts.ModuleKind.CommonJS,
+            target: ts.ScriptTarget.ES2022,
+            experimentalDecorators: true,
+        },
+    }).outputText;
+
+    const moduleObj = { exports: {} };
+    vm.runInNewContext(js, {
+        module: moduleObj,
+        exports: moduleObj.exports,
+        require: (id) => {
+            if (!(id in mocks)) {
+                throw new Error(`Mock ausente para ${id}`);
+            }
+            return mocks[id];
+        },
+        URL,
+    });
+
+    const { IfrnCourseBreadcrumbComponent, isQuizModuleOrPath } = moduleObj.exports;
+
+    // 1. Documento (mod_resource), Página, Pasta, H5P, Tarefa, Fórum exibem cabeçalho DSGOV
+    const wrapper = new IfrnCourseBreadcrumbComponent();
+    wrapper.courseId = 42;
+    wrapper.mode = 'module';
+    for (const modname of ['resource', 'page', 'folder', 'book', 'h5pactivity', 'assign', 'forum', 'url']) {
+        currentPath = `/main/home/mod_${modname}/42/501`;
+        wrapper.module = { id: 501, name: 'Conteúdo', modname, course: 42 };
+        assert.equal(wrapper.showModuleHeader, true, `mod_${modname} deve exibir cabeçalho DSGOV`);
+    }
+
+    // 2. Prova/Questionário (mod_quiz): bloqueado por modname, por rota e por host DOM
+    currentPath = '/main/home/mod_quiz/42/999';
+    wrapper.module = { id: 999, name: 'Prova 1', modname: 'quiz', course: 42 };
+    assert.equal(wrapper.showModuleHeader, false, 'mod_quiz não deve exibir cabeçalho DSGOV');
+    assert.equal(isQuizModuleOrPath({ modname: 'quiz' }, '/main/home/other'), true);
+    assert.equal(isQuizModuleOrPath({ modname: 'resource' }, '/main/home/mod_quiz/42/999'), true);
+
+    // Mesmo sem modname quiz, rota /mod_quiz continua fail-closed
+    wrapper.module = { id: 999, name: 'Tentativa', modname: 'resource', course: 42 };
+    assert.equal(wrapper.showModuleHeader, false, 'rota /mod_quiz deve bloquear cabeçalho DSGOV');
+
+    // Host de prova ou página principal do curso (ex.: formato atividade única) não duplica cabeçalho
+    currentPath = '/main/home/mod_resource/42/501';
+    wrapper.module = { id: 501, name: 'Documento', modname: 'resource', course: 42 };
+    for (const blockedHost of ['page-addon-mod-quiz-index', 'page-addon-mod-quiz-player', 'page-addon-mod-quiz-review', 'page-core-course-index']) {
+        hostClosestMatch = blockedHost;
+        assert.equal(wrapper.showModuleHeader, false, `${blockedHost} não deve exibir cabeçalho de conteúdo`);
+    }
+    hostClosestMatch = null;
+    assert.equal(wrapper.showModuleHeader, true);
+
+    // Modo curso ou domínio fora do AVA IFRN permanece oculto
+    wrapper.mode = 'course';
+    assert.equal(wrapper.showModuleHeader, false);
+    wrapper.mode = 'module';
+    currentSite = { ...currentSite, getURL: () => 'https://moodle.exemplo.org' };
+    assert.equal(wrapper.showModuleHeader, false);
 });
 
 test('patch-course-menu.cjs aplica breadcrumb IFRN em cópia limpa de core-course-module-info.{html,ts} e é idempotente', () => {

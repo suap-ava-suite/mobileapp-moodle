@@ -36,6 +36,7 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.match(scss, /width:\s*35px;\s*height:\s*40px/);
     assert.match(scss, /width:\s*50px;\s*height:\s*50px/);
     assert.match(scss, /width:\s*24px;\s*height:\s*24px/);
+    assert.match(scss, /:host\(\[data-module-context="true"\]\)/);
     assert.match(headerCss, /universal-access\.svg/);
 
     // Integração em page-core-course-index: substitui toolbar nativa antiga e oculta botão flutuante <>
@@ -210,7 +211,7 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
             },
         },
         './course-accessibility': { IfrnCourseAccessibilityService: class {} },
-        './course-breadcrumb': { IfrnCourseBreadcrumbComponent: class {} },
+        './course-breadcrumb-bar': { IfrnCourseBreadcrumbBarComponent: class {} },
     };
 
     const FakeCustomEvent = class {
@@ -276,6 +277,16 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
     preventNextMenuEvent = false;
     header.openCourseMenu();
     assert.equal(header.fallbackMenuOpen, true);
+
+    // 3b) Em modo conteúdo (moduleContext), ⋮ abre diretamente o menu fallback sem disparar evento do curso.
+    header.fallbackMenuOpen = false;
+    header.moduleContext = true;
+    const dispatchedBeforeModuleMenu = dispatched.length;
+    header.openCourseMenu();
+    assert.equal(dispatched.length, dispatchedBeforeModuleMenu);
+    assert.equal(header.fallbackMenuOpen, true);
+    header.moduleContext = false;
+    header.fallbackMenuOpen = false;
 
     // 4) Acessibilidade, Perfil, Detalhes pela esquerda e Retorno ao Painel AVA.
     header.openAccessibility();

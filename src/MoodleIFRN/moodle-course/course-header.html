@@ -49,7 +49,9 @@
         </div>
     </ion-toolbar>
 
-    <ifrn-course-breadcrumb [courseId]="courseId" [courseTitle]="courseTitle" mode="course" />
+    @if (showBreadcrumb) {
+        <ifrn-course-breadcrumb-bar [courseId]="courseId" [courseTitle]="courseTitle" mode="course" />
+    }
 
     <!-- Fallback do menu "Outros" (camada ellipses) quando outra aba do curso está ativa -->
     <ion-modal [isOpen]="fallbackMenuOpen" (didDismiss)="closeFallbackMenu()"

@@ -22,6 +22,22 @@
     display: none;
 }
 
+:host([data-module-context="true"]) {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 24;
+    background: var(--ifrn-header-surface);
+    padding-top: max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px));
+}
+
+:host-context(.core-iframe-fullscreen) {
+    .ifrn-course-header__toolbar {
+        display: none !important;
+    }
+}
+
 .ifrn-course-header__toolbar {
     position: relative;
     z-index: 2;

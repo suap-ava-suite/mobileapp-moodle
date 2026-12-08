@@ -348,6 +348,62 @@ body.color_mode_high_contrast page-core-course-index:has(ifrn-course-header[data
     }
 }
 
+/* Cabeçalho padrão DSGOV dentro dos conteúdos/atividades da disciplina
+ * (documentos, páginas, pastas, H5P, tarefas, fóruns, livros, URLs etc.),
+ * excluindo explicitamente a página do curso (já possui cabeçalho próprio)
+ * e todas as telas de prova/questionário (mod_quiz). */
+.ion-page:not(page-core-course-index):not(page-addon-mod-quiz-index):not(page-addon-mod-quiz-player):not(page-addon-mod-quiz-review):has(core-course-module-info ifrn-course-header[data-header-ready="true"][data-module-context="true"]) {
+    > ion-header {
+        display: none !important;
+    }
+
+    > ion-content {
+        --offset-top: 0px !important;
+        --padding-top: calc(105px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+    }
+
+    > ion-content > ion-refresher {
+        top: calc(105px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+    }
+
+    .collapsible-header-floating-title {
+        display: none !important;
+    }
+
+    .collapsible-header-expanded {
+        transform: none !important;
+        height: auto !important;
+
+        .collapsible-header-original-title {
+            opacity: 1 !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+            user-select: auto !important;
+        }
+
+        & > *:not(.collapsible-header-floating-title-wrapper),
+        .collapsible-header-floating-title-wrapper > *:not(.collapsible-header-floating-title):not(.collapsible-header-original-title) {
+            opacity: 1 !important;
+        }
+    }
+}
+
+body.core-iframe-fullscreen ifrn-course-header[data-module-context="true"] {
+    display: none !important;
+}
+
+body.core-iframe-fullscreen .ion-page:has(core-course-module-info ifrn-course-header[data-header-ready="true"][data-module-context="true"]) > ion-content {
+    --padding-top: 0px !important;
+}
+
+body.color_mode_high_contrast ifrn-course-header[data-header-ready="true"][data-module-context="true"] {
+    background: #111;
+
+    .ifrn-course-header__toolbar {
+        box-shadow: 0 2px 0 #fff;
+    }
+}
+
 /* Índice lateral da disciplina, aproximado ao drawer do AVA web. */
 ion-modal.ifrn-course-index-modal {
     --width: min(86vw, 520px);

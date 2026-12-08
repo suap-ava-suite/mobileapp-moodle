@@ -1,26 +1,5 @@
-@if (visible) {
-    <nav class="ifrn-breadcrumb" aria-label="Trilha de navegação">
-        <button type="button" class="ifrn-breadcrumb__home" (click)="goHome($event)" [disabled]="busy"
-            aria-label="Voltar ao Painel AVA">
-            <ion-icon name="fas-house-chimney" aria-hidden="true" />
-        </button>
-
-        <ol class="ifrn-breadcrumb__list">
-            @for (item of items; track item.id; let first = $first) {
-                <li class="ifrn-breadcrumb__item"
-                    [class.ifrn-breadcrumb__item--course]="first"
-                    [class.ifrn-breadcrumb__item--current]="item.current">
-                    <span class="ifrn-breadcrumb__sep" aria-hidden="true">/</span>
-                    @if (item.current) {
-                        <span class="ifrn-breadcrumb__current" aria-current="page" [attr.title]="item.label">{{ item.label }}</span>
-                    } @else {
-                        <button type="button" class="ifrn-breadcrumb__link" [disabled]="busy"
-                            (click)="onItemClick(item, $event)" [attr.title]="item.label">
-                            {{ item.label }}
-                        </button>
-                    }
-                </li>
-            }
-        </ol>
-    </nav>
+@if (showModuleHeader) {
+    <ifrn-course-header [courseId]="effectiveCourseId" [courseTitle]="courseTitle"
+        [showBreadcrumb]="false" [moduleContext]="true" />
 }
+<ifrn-course-breadcrumb-bar [courseId]="courseId" [courseTitle]="courseTitle" [module]="module" [mode]="mode" />

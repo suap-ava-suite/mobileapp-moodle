@@ -31,7 +31,7 @@ import {
     setIfrnUserLanguage,
 } from '../services_mobile/ifrn-language';
 import { IfrnA11yBoolKey, IfrnCourseAccessibilityService } from './course-accessibility';
-import { IfrnCourseBreadcrumbComponent } from './course-breadcrumb';
+import { IfrnCourseBreadcrumbBarComponent } from './course-breadcrumb-bar';
 
 export const IFRN_OPEN_COURSE_MENU_EVENT = 'ifrn:course-menu-open';
 export const IFRN_OPEN_COURSE_SUMMARY_EVENT = 'ifrn:course-open-summary';
@@ -50,18 +50,21 @@ interface A11yToggle {
 @Component({
     selector: 'ifrn-course-header',
     standalone: true,
-    imports: [CoreSharedModule, IfrnCourseBreadcrumbComponent],
+    imports: [CoreSharedModule, IfrnCourseBreadcrumbBarComponent],
     providers: [IfrnCalendarNavigationService],
     templateUrl: './course-header.html',
     styleUrls: ['./course-header.scss'],
     host: {
         '[attr.data-header-ready]': 'visible ? "true" : null',
+        '[attr.data-module-context]': 'moduleContext ? "true" : null',
     },
 })
 export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
     @Input() courseId = 0;
     @Input() courseTitle = '';
+    @Input() showBreadcrumb = true;
+    @Input() moduleContext = false;
     @Output() readonly openSummary = new EventEmitter<void>();
 
     profileOpen = false;
@@ -103,7 +106,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     private readonly calendar = inject(IfrnCalendarNavigationService);
     private readonly onSummaryRequest = (event: Event): void => {
         const detail = (event as CustomEvent<{ courseId?: number }>).detail;
-        if (detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
+        if (this.moduleContext || event.defaultPrevented || detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
             return;
         }
         event.preventDefault();
@@ -112,7 +115,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
     private readonly onHelpRequest = (event: Event): void => {
         const detail = (event as CustomEvent<{ courseId?: number }>).detail;
-        if (detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
+        if (this.moduleContext || event.defaultPrevented || detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
             return;
         }
         event.preventDefault();
@@ -251,7 +254,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
             return;
         }
 
-        if (typeof window !== 'undefined' && typeof CustomEvent === 'function' && this.courseId > 0) {
+        if (!this.moduleContext && typeof window !== 'undefined' && typeof CustomEvent === 'function' && this.courseId > 0) {
             const event = new CustomEvent(IFRN_OPEN_COURSE_MENU_EVENT, {
                 detail: { courseId: this.courseId },
                 cancelable: true,
