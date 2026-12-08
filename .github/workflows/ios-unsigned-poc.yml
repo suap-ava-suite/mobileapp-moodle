@@ -1,0 +1,617 @@
+name: iOS Unsigned PoC (release/2.0.1)
+
+on:
+  push:
+    branches:
+      - test/ios-unsigned-poc
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: "Configuração Xcode para o build sem assinatura"
+        required: true
+        type: choice
+        default: Debug
+        options:
+          - Debug
+          - Release
+      xcode_app:
+        description: "Caminho opcional de Xcode no runner (vazio usa o padrão do runner, ex.: /Applications/Xcode_16.2.app)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-unsigned-poc-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ios-unsigned:
+    name: Build iOS sem assinatura (iphoneos/arm64)
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/test/ios-unsigned-poc'
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: "true"
+      CORDOVA_TELEMETRY: "off"
+      NODE_OPTIONS: "--max-old-space-size=8192"
+      BUILD_CONFIGURATION: ${{ inputs.configuration || 'Debug' }}
+      XCODE_APP: ${{ inputs.xcode_app || '' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Selecionar Xcode (opcional) e registrar ambiente
+        id: env_info
+        run: |
+          set -euo pipefail
+
+          LOG_DIR="${RUNNER_TEMP}/ios-unsigned-poc-logs"
+          DERIVED_DATA="${RUNNER_TEMP}/ios-unsigned-poc-deriveddata"
+          mkdir -p "$LOG_DIR"
+          {
+            echo "LOG_DIR=$LOG_DIR"
+            echo "DERIVED_DATA=$DERIVED_DATA"
+          } >> "$GITHUB_ENV"
+
+          {
+            echo "=== Commit e ref ==="
+            git rev-parse HEAD
+            git rev-parse --short HEAD
+            git log -1 --oneline
+            echo "Event: ${GITHUB_EVENT_NAME:-local} | Ref: ${GITHUB_REF:-local}"
+
+            echo "=== Xcodes instalados no runner ==="
+            ls -d /Applications/Xcode*.app || true
+
+            if [ -n "$XCODE_APP" ]; then
+              if [ ! -d "$XCODE_APP" ]; then
+                echo "ERRO: Xcode especificado não encontrado: $XCODE_APP" >&2
+                exit 1
+              fi
+              sudo xcode-select -s "$XCODE_APP"
+            fi
+
+            echo "=== Ambiente macOS / Xcode / CocoaPods ==="
+            sw_vers
+            xcode-select -p
+            xcodebuild -version
+            echo "iphoneos SDK: $(xcrun --sdk iphoneos --show-sdk-version) ($(xcrun --sdk iphoneos --show-sdk-build-version))"
+            echo "CocoaPods: $(pod --version)"
+            ruby --version
+            echo "Configuration: $BUILD_CONFIGURATION"
+          } 2>&1 | tee "$LOG_DIR/00-environment.log"
+
+          COMMIT_SHA="$(git rev-parse HEAD)"
+          XCODE_VERSION="$(xcodebuild -version | tr '\n' ' ' | sed 's/  */ /g; s/ $//')"
+          IOS_SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
+          COCOAPODS_VERSION="$(pod --version)"
+
+          {
+            echo "commit_sha=$COMMIT_SHA"
+            echo "xcode_version=$XCODE_VERSION"
+            echo "ios_sdk_version=$IOS_SDK_VERSION"
+            echo "cocoapods_version=$COCOAPODS_VERSION"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Configurar Node.js fixado (.nvmrc)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Instalar dependências Node e compilar cordova-plugin-moodleapp
+        id: deps
+        run: |
+          set -euo pipefail
+
+          {
+            echo "=== Node / npm ==="
+            node -v
+            npm -v
+
+            CORDOVA_VERSION="$(node -p "require('./package.json').dependencies.cordova")"
+            CORDOVA_IOS_VERSION="$(node -p "require('./package.json').dependencies['cordova-ios']")"
+            IONIC_CLI_VERSION="$(node -p "require('./package.json').devDependencies['@ionic/cli']")"
+            echo "Versões fixadas em package.json: cordova=$CORDOVA_VERSION, cordova-ios=$CORDOVA_IOS_VERSION, @ionic/cli=$IONIC_CLI_VERSION"
+
+            echo "=== npm ci (raiz) ==="
+            npm ci --no-audit
+
+            echo "=== npm ci + build prod (cordova-plugin-moodleapp) ==="
+            npm ci --no-audit --prefix cordova-plugin-moodleapp
+            npm run prod --prefix cordova-plugin-moodleapp
+
+            INSTALLED_CORDOVA="$(npx --no-install cordova --version --no-telemetry)"
+            INSTALLED_CORDOVA_IOS="$(node -p "require('./node_modules/cordova-ios/package.json').version")"
+            echo "Instalado: cordova=$INSTALLED_CORDOVA, cordova-ios=$INSTALLED_CORDOVA_IOS"
+
+            if [ "$INSTALLED_CORDOVA_IOS" != "$CORDOVA_IOS_VERSION" ]; then
+              echo "ERRO: cordova-ios instalado ($INSTALLED_CORDOVA_IOS) difere do fixado em package.json ($CORDOVA_IOS_VERSION)" >&2
+              exit 1
+            fi
+          } 2>&1 | tee "$LOG_DIR/01-deps.log"
+
+          CORDOVA_IOS_VERSION="$(node -p "require('./package.json').dependencies['cordova-ios']")"
+          INSTALLED_CORDOVA="$(npx --no-install cordova --version --no-telemetry)"
+          {
+            echo "cordova_version=$INSTALLED_CORDOVA"
+            echo "cordova_ios_version=$CORDOVA_IOS_VERSION"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "Node: $(node -v)"
+            echo "npm: $(npm -v)"
+            echo "Cordova CLI: $INSTALLED_CORDOVA"
+            echo "cordova-ios: $CORDOVA_IOS_VERSION"
+          } >> "$LOG_DIR/00-environment.log"
+
+      - name: Etapa 1 — Build web (Gulp, MobileMoodle e Angular produção)
+        id: web_build
+        run: |
+          set -euo pipefail
+
+          {
+            echo "=== Executando npm run build:prod ==="
+            npm run build:prod
+
+            echo "=== Validando saída web em www/ ==="
+            test -f www/index.html
+            test -f www/mobilemoodle/mobilemoodle.js
+            ls -la www/ | awk 'NR<=40'
+          } 2>&1 | tee "$LOG_DIR/02-web-build.log"
+
+      - name: Etapa 2 — Preparação Cordova iOS (versão fixada, plugins e bootstrap Cordova)
+        id: cordova_prepare
+        env:
+          CORDOVA_IOS_VERSION: ${{ steps.deps.outputs.cordova_ios_version }}
+        run: |
+          set -euo pipefail
+
+          {
+            echo "=== Adicionando plataforma ios@${CORDOVA_IOS_VERSION} (--nosave) ==="
+            # Nota: no macOS, cordova-ios@7.1.1 também invoca pod install ao adicionar @moodlehq/phonegap-plugin-push.
+            # A Etapa 3 abaixo executa e valida a resolução dos Pods de forma dedicada e explícita.
+            npx --no-install cordova platform add "ios@${CORDOVA_IOS_VERSION}" --nosave --no-telemetry
+
+            echo "=== Validando runtime Cordova iOS (cordova.js e cordova-plugin-moodleapp) ==="
+            node -e "const r = require('./src/MoodleIFRN/scripts/cordova-runtime-check.cjs'); console.log('Runtime Cordova iOS validado:', r.assertCordovaRuntime(process.cwd(), 'ios'));"
+
+            echo "=== Limpando www/ e gerando payload web com bootstrap Cordova iOS ==="
+            find www -mindepth 1 -delete
+            NODE_ENV=production npx --no-install ionic build --prod --engine=cordova --platform=ios
+
+            CORDOVA_SCRIPT="$(python3 - www/index.html <<'PY'
+          import re, sys
+          html = open(sys.argv[1], encoding="utf-8").read()
+          m = re.search(r'<script[^>]+src="(cordova(?:\.[A-Za-z0-9_-]+)?\.js)"', html)
+          if not m:
+              sys.stderr.write("ERRO: www/index.html não contém referência <script src=\"cordova*.js\"> após ionic build --engine=cordova --platform=ios.\n")
+              sys.exit(1)
+          print(m.group(1))
+          PY
+            )"
+            echo "Bootstrap Cordova detectado em www/index.html: $CORDOVA_SCRIPT"
+            test -s "www/$CORDOVA_SCRIPT"
+            test -s www/cordova_plugins.js
+
+            echo "=== Sincronizando Cordova iOS (cordova prepare ios) ==="
+            npx --no-install cordova prepare ios --no-telemetry
+
+            echo "=== Validando payload sincronizado em platforms/ios/www ==="
+            test -s "platforms/ios/www/index.html"
+            test -s "platforms/ios/www/$CORDOVA_SCRIPT"
+            test -s "platforms/ios/www/cordova_plugins.js"
+            grep -q "src=\"$CORDOVA_SCRIPT\"" platforms/ios/www/index.html
+
+            echo "=== Diagnóstico cordova requirements ios (ios-deploy pode estar ausente no runner) ==="
+            npx --no-install cordova requirements ios --no-telemetry || true
+
+            echo "=== Conferindo preservação de package.json, config.xml e GoogleService-Info.plist ==="
+            git diff --exit-code -- package.json config.xml GoogleService-Info.plist
+          } 2>&1 | tee "$LOG_DIR/03-cordova-prepare.log"
+
+      - name: Etapa 3 — Resolução e verificação dos Pods (CocoaPods)
+        id: pods
+        run: |
+          set -euo pipefail
+
+          {
+            echo "=== Verificando Podfile e pods.json gerados ==="
+            test -f platforms/ios/Podfile
+            test -f platforms/ios/pods.json
+            echo "--- platforms/ios/Podfile ---"
+            cat platforms/ios/Podfile
+            echo "--- platforms/ios/pods.json ---"
+            cat platforms/ios/pods.json
+
+            echo "=== Executando pod install --repo-update --verbose ==="
+            (
+              cd platforms/ios
+              pod install --repo-update --verbose
+            )
+
+            echo "=== Validando artefatos gerados pelo CocoaPods ==="
+            test -f platforms/ios/Podfile.lock
+            test -d platforms/ios/Pods/Pods.xcodeproj
+            XCCONFIG_COUNT="$(find "platforms/ios/Pods/Target Support Files" -name 'Pods-*.xcconfig' | wc -l | tr -d ' ')"
+            echo "Arquivos Pods-*.xcconfig encontrados: $XCCONFIG_COUNT"
+            if [ "$XCCONFIG_COUNT" -lt 2 ]; then
+              echo "ERRO: arquivos Pods-*.xcconfig esperados não foram gerados em platforms/ios/Pods/Target Support Files." >&2
+              exit 1
+            fi
+
+            echo "=== Resumo do Podfile.lock (PODS) ==="
+            awk '/^PODS:/{flag=1} /^DEPENDENCIES:/{flag=0} flag' platforms/ios/Podfile.lock
+          } 2>&1 | tee "$LOG_DIR/04-pods.log"
+
+      - name: Etapa 4 — Confirmar workspace, scheme e preservação do projeto (sem presumir)
+        id: inspect_xcode
+        run: |
+          set -euo pipefail
+
+          {
+            echo "=== Descobrindo .xcworkspace em platforms/ios ==="
+            WORKSPACES=()
+            while IFS= read -r line; do
+              WORKSPACES+=("$line")
+            done < <(find platforms/ios -maxdepth 1 -name '*.xcworkspace' -type d | sort)
+
+            echo "Workspaces encontrados (${#WORKSPACES[@]}): ${WORKSPACES[*]:-(nenhum)}"
+            if [ "${#WORKSPACES[@]}" -ne 1 ]; then
+              echo "ERRO: esperado exatamente 1 .xcworkspace em platforms/ios, encontrado ${#WORKSPACES[@]}." >&2
+              exit 1
+            fi
+            WORKSPACE="${WORKSPACES[0]}"
+
+            XCODEPROJS=()
+            while IFS= read -r line; do
+              XCODEPROJS+=("$line")
+            done < <(find platforms/ios -maxdepth 1 -name '*.xcodeproj' -type d | sort)
+            if [ "${#XCODEPROJS[@]}" -ne 1 ]; then
+              echo "ERRO: esperado exatamente 1 .xcodeproj em platforms/ios, encontrado ${#XCODEPROJS[@]}." >&2
+              exit 1
+            fi
+            PROJECT_BASENAME="$(basename "${XCODEPROJS[0]}" .xcodeproj)"
+
+            echo "=== Conteúdo de $WORKSPACE/contents.xcworkspacedata ==="
+            cat "$WORKSPACE/contents.xcworkspacedata"
+            if ! grep -q "Pods/Pods.xcodeproj" "$WORKSPACE/contents.xcworkspacedata"; then
+              echo "ERRO: $WORKSPACE não referencia Pods/Pods.xcodeproj." >&2
+              exit 1
+            fi
+
+            echo "=== xcodebuild -workspace $WORKSPACE -list ==="
+            xcodebuild -workspace "$WORKSPACE" -list
+            xcodebuild -workspace "$WORKSPACE" -list -json > "$LOG_DIR/xcode-workspace-list.json"
+
+            SCHEME="$(python3 - "$LOG_DIR/xcode-workspace-list.json" "$PROJECT_BASENAME" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          project_name = sys.argv[2]
+          schemes = data.get("workspace", {}).get("schemes", [])
+          if not schemes:
+              sys.stderr.write("ERRO: nenhum scheme listado pelo xcodebuild -list -json.\n")
+              sys.exit(1)
+          if project_name in schemes:
+              print(project_name)
+              sys.exit(0)
+          non_pod = [s for s in schemes if not s.startswith("Pods-") and s != "CordovaLib"]
+          if len(non_pod) == 1:
+              print(non_pod[0])
+              sys.exit(0)
+          sys.stderr.write(f"ERRO: scheme principal ambíguo para projeto '{project_name}'. Schemes disponíveis: {schemes}\n")
+          sys.exit(1)
+          PY
+            )"
+            echo "Workspace confirmado: $WORKSPACE"
+            echo "Scheme confirmado: $SCHEME"
+            printf '%s\n' "$WORKSPACE" > "$LOG_DIR/confirmed-workspace.txt"
+            printf '%s\n' "$SCHEME" > "$LOG_DIR/confirmed-scheme.txt"
+
+            echo "=== Verificando preservação de assets, storyboards, XIB, entitlements e bundle ID ==="
+            test -d "platforms/ios/${PROJECT_BASENAME}/Assets.xcassets"
+            test -f "platforms/ios/${PROJECT_BASENAME}/CDVLaunchScreen.storyboard"
+            test -f "platforms/ios/${PROJECT_BASENAME}/MainViewController.xib"
+            test -f "platforms/ios/${PROJECT_BASENAME}/Entitlements-Debug.plist"
+            test -f "platforms/ios/${PROJECT_BASENAME}/Entitlements-Release.plist"
+            echo "--- Entitlements-Debug.plist ---"
+            cat "platforms/ios/${PROJECT_BASENAME}/Entitlements-Debug.plist"
+            echo "--- Entitlements-Release.plist ---"
+            cat "platforms/ios/${PROJECT_BASENAME}/Entitlements-Release.plist"
+
+            echo "=== Build settings efetivos (sdk=iphoneos, configuration=$BUILD_CONFIGURATION) ==="
+            xcodebuild \
+              -workspace "$WORKSPACE" \
+              -scheme "$SCHEME" \
+              -configuration "$BUILD_CONFIGURATION" \
+              -sdk iphoneos \
+              -showBuildSettings \
+              | grep -E '^[[:space:]]*(PRODUCT_BUNDLE_IDENTIFIER|PRODUCT_NAME|IPHONEOS_DEPLOYMENT_TARGET|SWIFT_VERSION|CODE_SIGN_ENTITLEMENTS|ASSETCATALOG_COMPILER_APPICON_NAME|INFOPLIST_FILE)[[:space:]]*='
+          } 2>&1 | tee "$LOG_DIR/05-inspect-xcode.log"
+
+          WORKSPACE="$(cat "$LOG_DIR/confirmed-workspace.txt")"
+          SCHEME="$(cat "$LOG_DIR/confirmed-scheme.txt")"
+          {
+            echo "workspace=$WORKSPACE"
+            echo "scheme=$SCHEME"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Etapa 5 — Compilar workspace para iPhone físico (iphoneos/arm64, sem assinatura)
+        id: xcodebuild
+        env:
+          WORKSPACE: ${{ steps.inspect_xcode.outputs.workspace }}
+          SCHEME: ${{ steps.inspect_xcode.outputs.scheme }}
+        run: |
+          set -euo pipefail
+          rm -rf "$DERIVED_DATA"
+
+          echo "Compilando workspace=$WORKSPACE scheme=$SCHEME configuration=$BUILD_CONFIGURATION sdk=iphoneos arch=arm64 (CODE_SIGNING_ALLOWED=NO)"
+
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration "$BUILD_CONFIGURATION" \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$DERIVED_DATA" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            EXPANDED_CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            PROVISIONING_PROFILE="" \
+            build 2>&1 | tee "$LOG_DIR/06-xcodebuild.log"
+
+      - name: Etapa 6 — Validar .app para dispositivo físico e gerar relatório
+        id: verify_app
+        env:
+          COMMIT_SHA: ${{ steps.env_info.outputs.commit_sha }}
+          XCODE_VERSION: ${{ steps.env_info.outputs.xcode_version }}
+          IOS_SDK_VERSION: ${{ steps.env_info.outputs.ios_sdk_version }}
+          COCOAPODS_VERSION: ${{ steps.env_info.outputs.cocoapods_version }}
+          CORDOVA_VERSION: ${{ steps.deps.outputs.cordova_version }}
+          CORDOVA_IOS_VERSION: ${{ steps.deps.outputs.cordova_ios_version }}
+          WORKSPACE: ${{ steps.inspect_xcode.outputs.workspace }}
+          SCHEME: ${{ steps.inspect_xcode.outputs.scheme }}
+        run: |
+          set -euo pipefail
+
+          PRODUCTS_DIR="$DERIVED_DATA/Build/Products/${BUILD_CONFIGURATION}-iphoneos"
+          SIM_DIR="$DERIVED_DATA/Build/Products/${BUILD_CONFIGURATION}-iphonesimulator"
+
+          {
+            echo "=== Localizando .app em $PRODUCTS_DIR ==="
+            if [ -d "$SIM_DIR" ]; then
+              echo "AVISO: diretório de simulador presente ($SIM_DIR); conferindo que o artefato alvo é iphoneos."
+            fi
+
+            APPS=()
+            while IFS= read -r line; do
+              APPS+=("$line")
+            done < <(find "$PRODUCTS_DIR" -maxdepth 1 -name '*.app' -type d | sort)
+
+            if [ "${#APPS[@]}" -ne 1 ]; then
+              echo "ERRO: esperado exatamente 1 .app em $PRODUCTS_DIR, encontrado ${#APPS[@]}." >&2
+              exit 1
+            fi
+            APP_PATH="${APPS[0]}"
+            echo "Artefato encontrado: $APP_PATH"
+
+            EXECUTABLE="$(python3 - "$APP_PATH/Info.plist" <<'PY'
+          import plistlib, sys
+          with open(sys.argv[1], "rb") as f:
+              info = plistlib.load(f)
+          platform = info.get("DTPlatformName")
+          if platform != "iphoneos":
+              sys.stderr.write(f"ERRO: DTPlatformName esperado 'iphoneos', encontrado '{platform}'.\n")
+              sys.exit(1)
+          print(info["CFBundleExecutable"])
+          PY
+            )"
+            BIN_PATH="$APP_PATH/$EXECUTABLE"
+            test -f "$BIN_PATH"
+
+            echo "=== Inspeção do binário Mach-O ==="
+            file "$BIN_PATH"
+            lipo -info "$BIN_PATH"
+            ARCHS="$(lipo -archs "$BIN_PATH")"
+            echo "Arquiteturas: $ARCHS"
+
+            OTOOL_OUT="$LOG_DIR/app-otool-load.txt"
+            otool -l "$BIN_PATH" > "$OTOOL_OUT"
+
+            python3 - "$ARCHS" "$OTOOL_OUT" "$APP_PATH/Info.plist" <<'PY'
+          import plistlib, re, sys
+
+          archs = sys.argv[1].split()
+          otool_text = open(sys.argv[2], encoding="utf-8").read()
+          with open(sys.argv[3], "rb") as f:
+              info = plistlib.load(f)
+
+          if "arm64" not in archs:
+              sys.stderr.write(f"ERRO: arquitetura arm64 ausente no binário ({archs}).\n")
+              sys.exit(1)
+          if "x86_64" in archs:
+              sys.stderr.write(f"ERRO: slice x86_64 inesperado no binário de dispositivo ({archs}).\n")
+              sys.exit(1)
+
+          blocks = re.split(r"Load command \d+\n", otool_text)
+          bv_blocks = [b for b in blocks if "LC_BUILD_VERSION" in b or "LC_VERSION_MIN_IPHONEOS" in b]
+          if not bv_blocks:
+              sys.stderr.write("ERRO: nenhum LC_BUILD_VERSION/LC_VERSION_MIN_IPHONEOS encontrado via otool -l.\n")
+              sys.exit(1)
+
+          is_ios_device = False
+          for b in bv_blocks:
+              if re.search(r"platform\s+(7|IOSSIMULATOR)\b", b, re.IGNORECASE):
+                  sys.stderr.write(f"ERRO: binário compilado para IOSSIMULATOR, não dispositivo físico.\n{b}\n")
+                  sys.exit(1)
+              if re.search(r"platform\s+(2|IOS)\b", b, re.IGNORECASE) or "LC_VERSION_MIN_IPHONEOS" in b:
+                  is_ios_device = True
+                  print("LC_BUILD_VERSION confirmado para iOS físico:")
+                  for line in b.strip().splitlines()[:8]:
+                      print("  " + line)
+
+          if not is_ios_device:
+              sys.stderr.write("ERRO: plataforma iOS físico não confirmada no cabeçalho Mach-O.\n")
+              sys.exit(1)
+
+          print("Info.plist confirmado:")
+          for key in [
+              "CFBundleIdentifier",
+              "CFBundleName",
+              "CFBundleShortVersionString",
+              "CFBundleVersion",
+              "DTPlatformName",
+              "DTSDKName",
+              "MinimumOSVersion",
+              "UILaunchStoryboardName",
+          ]:
+              print(f"  {key}: {info.get(key)}")
+          PY
+
+            echo "=== Conferindo recursos e bootstrap Cordova embutidos no .app ==="
+            for item in "www/index.html" "www/cordova_plugins.js" "www/mobilemoodle/mobilemoodle.js" "config.xml" "GoogleService-Info.plist" "CDVLaunchScreen.storyboardc" "MainViewController.nib" "Assets.car" "PrivacyInfo.xcprivacy" "CDVCapture.bundle" "CDVDevice.bundle" "CDVFile.bundle"; do
+              if [ -e "$APP_PATH/$item" ]; then
+                echo "  [OK] $item"
+              else
+                echo "  [AUSENTE] $item"
+              fi
+            done
+            test -s "$APP_PATH/www/index.html"
+            test -s "$APP_PATH/www/cordova_plugins.js"
+            test -s "$APP_PATH/config.xml"
+
+            APP_CORDOVA_SCRIPT="$(python3 - "$APP_PATH/www/index.html" <<'PY'
+          import re, sys
+          html = open(sys.argv[1], encoding="utf-8").read()
+          m = re.search(r'<script[^>]+src="(cordova(?:\.[A-Za-z0-9_-]+)?\.js)"', html)
+          if not m:
+              sys.stderr.write("ERRO: .app/www/index.html não contém referência ao bootstrap cordova*.js.\n")
+              sys.exit(1)
+          print(m.group(1))
+          PY
+            )"
+            test -s "$APP_PATH/www/$APP_CORDOVA_SCRIPT"
+            echo "  [OK] bootstrap Cordova embutido no .app: www/$APP_CORDOVA_SCRIPT"
+
+            if [ -d "$APP_PATH/Frameworks" ]; then
+              echo "Frameworks embutidos:"
+              ls -1 "$APP_PATH/Frameworks"
+            fi
+
+            ZIP_PATH="$LOG_DIR/${SCHEME}-${BUILD_CONFIGURATION}-iphoneos-arm64-unsigned.app.zip"
+            ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ZIP_PATH"
+            SHA256="$(shasum -a 256 "$ZIP_PATH" | awk '{print $1}')"
+            echo "Pacote .app sem assinatura: $ZIP_PATH"
+            echo "SHA-256: $SHA256"
+
+            BUNDLE_ID="$(python3 -c "import plistlib, sys; print(plistlib.load(open(sys.argv[1], 'rb'))['CFBundleIdentifier'])" "$APP_PATH/Info.plist")"
+            MIN_OS="$(python3 -c "import plistlib, sys; print(plistlib.load(open(sys.argv[1], 'rb')).get('MinimumOSVersion', ''))" "$APP_PATH/Info.plist")"
+
+            cat > "$LOG_DIR/build-summary.md" <<EOF
+          ## Build iOS sem assinatura — PoC concluído com sucesso
+
+          - **Commit:** \`$COMMIT_SHA\`
+          - **Ref:** \`${GITHUB_REF_NAME:-local}\`
+          - **Configuração:** \`$BUILD_CONFIGURATION\`
+          - **Xcode:** \`$XCODE_VERSION\`
+          - **iOS SDK (iphoneos):** \`$IOS_SDK_VERSION\`
+          - **CocoaPods:** \`$COCOAPODS_VERSION\`
+          - **Node:** \`$(node -v)\`
+          - **Cordova CLI:** \`$CORDOVA_VERSION\`
+          - **cordova-ios:** \`$CORDOVA_IOS_VERSION\`
+          - **Workspace confirmado:** \`$WORKSPACE\`
+          - **Scheme confirmado:** \`$SCHEME\`
+          - **Bundle ID preservado:** \`$BUNDLE_ID\`
+          - **MinimumOSVersion:** \`$MIN_OS\`
+          - **Destino validado:** \`iphoneos / arm64\` (Mach-O \`IOS\` físico, não simulador)
+          - **Artefato (.app sem assinatura):** \`$(basename "$ZIP_PATH")\`
+          - **SHA-256:** \`$SHA256\`
+          EOF
+
+            cat "$LOG_DIR/build-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          } 2>&1 | tee "$LOG_DIR/07-verify-app.log"
+
+      - name: Registrar primeira etapa com falha e mensagem exata
+        if: failure()
+        env:
+          OUT_ENV: ${{ steps.env_info.outcome }}
+          OUT_DEPS: ${{ steps.deps.outcome }}
+          OUT_WEB: ${{ steps.web_build.outcome }}
+          OUT_CORDOVA: ${{ steps.cordova_prepare.outcome }}
+          OUT_PODS: ${{ steps.pods.outcome }}
+          OUT_INSPECT: ${{ steps.inspect_xcode.outcome }}
+          OUT_XCODE: ${{ steps.xcodebuild.outcome }}
+          OUT_VERIFY: ${{ steps.verify_app.outcome }}
+        run: |
+          set -euo pipefail
+          LOG_DIR="${LOG_DIR:-${RUNNER_TEMP}/ios-unsigned-poc-logs}"
+          mkdir -p "$LOG_DIR"
+
+          FAILED_STAGE="desconhecida"
+          FAILED_LOG=""
+          if [ "$OUT_ENV" = "failure" ]; then
+            FAILED_STAGE="Selecionar Xcode e registrar ambiente"
+            FAILED_LOG="$LOG_DIR/00-environment.log"
+          elif [ "$OUT_DEPS" = "failure" ]; then
+            FAILED_STAGE="Instalar dependências Node e compilar cordova-plugin-moodleapp"
+            FAILED_LOG="$LOG_DIR/01-deps.log"
+          elif [ "$OUT_WEB" = "failure" ]; then
+            FAILED_STAGE="Etapa 1 — Build web"
+            FAILED_LOG="$LOG_DIR/02-web-build.log"
+          elif [ "$OUT_CORDOVA" = "failure" ]; then
+            FAILED_STAGE="Etapa 2 — Preparação Cordova iOS"
+            FAILED_LOG="$LOG_DIR/03-cordova-prepare.log"
+          elif [ "$OUT_PODS" = "failure" ]; then
+            FAILED_STAGE="Etapa 3 — Resolução dos Pods (CocoaPods)"
+            FAILED_LOG="$LOG_DIR/04-pods.log"
+          elif [ "$OUT_INSPECT" = "failure" ]; then
+            FAILED_STAGE="Etapa 4 — Confirmar workspace e scheme"
+            FAILED_LOG="$LOG_DIR/05-inspect-xcode.log"
+          elif [ "$OUT_XCODE" = "failure" ]; then
+            FAILED_STAGE="Etapa 5 — Compilação xcodebuild (iphoneos/arm64)"
+            FAILED_LOG="$LOG_DIR/06-xcodebuild.log"
+          elif [ "$OUT_VERIFY" = "failure" ]; then
+            FAILED_STAGE="Etapa 6 — Validação do artefato .app"
+            FAILED_LOG="$LOG_DIR/07-verify-app.log"
+          fi
+
+          {
+            echo "## Falha no build iOS sem assinatura"
+            echo ""
+            echo "- **Primeira etapa que falhou:** $FAILED_STAGE"
+            echo "- **Log correspondente:** ${FAILED_LOG:-indisponível}"
+            if [ -n "$FAILED_LOG" ] && [ -f "$FAILED_LOG" ]; then
+              echo ""
+              echo "### Linhas de erro detectadas"
+              echo '```text'
+              grep -En '(^| )(error:|fatal error:|ERRO:|CordovaError|\[!\]|BUILD FAILED|Command .* failed)' "$FAILED_LOG" | awk 'NR<=40' || true
+              echo '```'
+              echo ""
+              echo "### Últimas 60 linhas do log da etapa"
+              echo '```text'
+              tail -n 60 "$FAILED_LOG"
+              echo '```'
+            fi
+          } | tee "$LOG_DIR/failure-diagnosis.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload de logs e artefato (.app sem assinatura)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-poc-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ios-unsigned-poc-logs
+          retention-days: 14
+          if-no-files-found: warn
