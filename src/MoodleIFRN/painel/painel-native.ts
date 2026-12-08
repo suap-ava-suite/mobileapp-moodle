@@ -327,6 +327,13 @@ export class PainelNativeComponent {
         } catch { this.preferenceError.set('Não foi possível salvar as preferências de acessibilidade.'); }
     }
 
+    moveTabFocus(tabList: HTMLElement, index: number, step: -1 | 1, event: Event): void {
+        const next = (index + step + this.tabs.length) % this.tabs.length;
+        event.preventDefault();
+        this.setGroup(this.tabs[next].id);
+        tabList.querySelectorAll<HTMLButtonElement>('button[role="tab"]')[next]?.focus();
+    }
+
     setGroup(value: unknown): void {
         const tab = this.tabs.find(option => option.id === value);
         if (tab && tab.id !== this.group()) {

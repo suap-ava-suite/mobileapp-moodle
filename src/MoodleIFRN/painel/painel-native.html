@@ -46,10 +46,13 @@
                     fill="outline" (click)="marketplace.emit()">Voltar ao início</ion-button>
             </div>
         } @else {
-            <div class="ava-topbar" role="tablist" aria-label="Abas do painel">
-                @for (tab of tabs; track tab.id) {
+            <div #tabList class="ava-topbar" role="tablist" aria-label="Abas do painel">
+                @for (tab of tabs; track tab.id; let index = $index) {
                     <button type="button" class="ava-tab" [class.is-active]="group() === tab.id" role="tab"
-                        [attr.aria-selected]="group() === tab.id" (click)="setGroup(tab.id)">
+                        [attr.aria-selected]="group() === tab.id" [attr.tabindex]="group() === tab.id ? 0 : -1"
+                        (keydown.arrowleft)="moveTabFocus(tabList, index, -1, $event)"
+                        (keydown.arrowright)="moveTabFocus(tabList, index, 1, $event)"
+                        (click)="setGroup(tab.id)">
                         @if (showingFigmaMobilePanel) {
                             <span class="diarios-tab-icon" [attr.data-tab]="tab.id" aria-hidden="true"></span>
                             <span>{{ tab.id === 'coordenacoes' ? 'Salas de coordenação'

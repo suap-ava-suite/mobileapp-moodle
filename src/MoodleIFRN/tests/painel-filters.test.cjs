@@ -435,3 +435,34 @@ test('SCSS do filtro recolhe a altura no fluxo e respeita movimento reduzido', (
     assert.match(css, /min-block-size: 44px/);
     assert.match(css, /:focus-visible/);
 });
+
+test('as setas do teclado movem o foco e exibem o grupo selecionado nas abas do Painel', async t => {
+    const { fixture, element, click, key, cards } = await mountPanel(t);
+    const tabs = Array.from(element.querySelectorAll('[role="tab"]'));
+    const [diaries, coordination, selfEnrolment] = tabs;
+    const groups = [];
+    fixture.componentInstance.groupChange.subscribe(group => groups.push(group));
+
+    click('[role="tab"]:nth-child(2)');
+    assert.deepEqual(cards(), ['Coordenação']);
+    click('[role="tab"]:first-child');
+    assert.deepEqual(cards(), names(courses));
+
+    diaries.focus();
+    key('ArrowRight');
+    assert.equal(globalThis.document.activeElement, coordination, 'seta direita leva o foco à aba Coordenação');
+    assert.equal(coordination.getAttribute('aria-selected'), 'true');
+    assert.deepEqual(cards(), ['Coordenação']);
+    assert.deepEqual(tabs.map(tab => tab.tabIndex), [-1, 0, -1]);
+
+    assert.equal(key('ArrowDown'), true, 'seta para baixo continua disponível para rolagem');
+    assert.equal(key('Enter'), true, 'a ativação nativa do botão continua disponível');
+    assert.equal(key('ArrowRight'), false);
+    assert.equal(globalThis.document.activeElement, selfEnrolment);
+    assert.equal(key('ArrowRight'), false);
+    assert.equal(globalThis.document.activeElement, diaries);
+    assert.equal(key('ArrowLeft'), false);
+    assert.equal(globalThis.document.activeElement, selfEnrolment);
+    assert.equal(selfEnrolment.getAttribute('aria-selected'), 'true');
+    assert.deepEqual(groups, ['coordenacoes', 'diarios', 'coordenacoes', 'autoinscricoes', 'diarios', 'autoinscricoes']);
+});
