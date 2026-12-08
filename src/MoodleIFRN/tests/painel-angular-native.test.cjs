@@ -227,6 +227,21 @@ test('CorePlatform.ready rejection is handled and the next refresh applies the p
     assert.equal(logoutCalls, 0);
 });
 
+test('a cached Panel reapplies the language on reentry without repeating the initial prewarm', async () => {
+    const { page } = setupFirstProfile('Estudante');
+    let preparations = 0;
+    page.moodleSite.prepareCourseLanguage = async () => { preparations++; };
+    page.ngOnInit();
+    page.ionViewDidEnter();
+    await nextTurn();
+    assert.equal(preparations, 1);
+
+    page.ionViewWillLeave();
+    page.ionViewDidEnter();
+    await nextTurn();
+    assert.equal(preparations, 2);
+});
+
 test('profile application exception at Panel entry preserves the cache and allows a later refresh', async () => {
     let finishPlatform;
     const ready = new Promise(resolve => { finishPlatform = resolve; });

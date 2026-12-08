@@ -95,6 +95,7 @@ export class PainelPage implements OnInit, OnDestroy {
     internalPageError = '';
     private internalPageInBrowser = false;
     private currentInternalPage?: InternalBrowserPage;
+    private hasEnteredPanel = false;
 
     ngOnInit(): void {
         this.painelStartedAt = performance.now();
@@ -317,6 +318,19 @@ export class PainelPage implements OnInit, OnDestroy {
         this.painelVisible = true;
         this.registerBridge();
         this.loadNativeDashboard();
+        // A inicialização já prepara o idioma; o Ionic pode reutilizar a tela para outra conta.
+        if (this.hasEnteredPanel) {
+            void CorePlatform.ready()
+                .then(() => {
+                    if (this.painelVisible && !this.destroyed) {
+                        return this.moodleSite.prepareCourseLanguage();
+                    }
+
+                    return undefined;
+                })
+                .catch(() => undefined);
+        }
+        this.hasEnteredPanel = true;
         // Keep the shared cover until the destination Panel has prepared its data.
         this.moodleSite.hideNativeCourseHandoff();
         // O menu nativo só perde o contexto azul quando a entrada do painel terminou.

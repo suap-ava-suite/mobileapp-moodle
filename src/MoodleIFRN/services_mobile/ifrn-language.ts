@@ -14,6 +14,7 @@
 
 import { CoreLang } from '@services/lang';
 import { Translate } from '@singletons';
+import { hasOAuthProfileMode, readOAuthProfile } from '../mobilemoodle/core_mobile/oauth-profile';
 
 // Pacote oficial Moodle Mobile 5.2 (langpack_5.2), com fallback inglês.
 // Mantido dentro de MoodleIFRN para não alterar assets nem o núcleo.
@@ -2913,89 +2914,95 @@ let languageInitialized = false;
 let languageInitialization: Promise<void> | null = null;
 
 /**
- * Lê a preferência explícita de idioma salva pelo usuário.
+ * Resolves the preference key for the current Panel account.
  *
- * @returns O idioma salvo ou null se não houver uma preferência válida.
+ * @returns The account key when the identity is available.
  */
-export function readIfrnPreferredLanguage(): IfrnSupportedLanguage | null {
+function getAccountLanguageKey(): string | null {
     try {
-        const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(IFRN_PREFERRED_LANGUAGE_KEY) : null;
-        if (stored === 'pt-br' || stored === 'en') {
-            return stored;
+        const readIdentity = (key: string): string =>
+            (sessionStorage.getItem(key) || localStorage.getItem(key) || '').trim().toLowerCase();
+        const owner = readIdentity('ifrn_painel_owner');
+        const identity = hasOAuthProfileMode()
+            ? readOAuthProfile()?.identity.trim().toLowerCase()
+            : readIdentity('ifrn_username');
+        if (identity && owner === identity) {
+            return `${IFRN_PREFERRED_LANGUAGE_KEY}:${identity}`;
         }
     } catch {
-        // Storage indisponível.
+        // Session storage is unavailable.
     }
 
     return null;
 }
 
 /**
- * Retorna o idioma ativo no app IFRN.
+ * Reads the active account's explicit preference.
  *
- * @returns A preferência salva ou, na ausência dela, o idioma atual do Moodle com padrão pt-br.
+ * @returns The saved language, if present.
  */
-export function getIfrnCurrentLanguage(): IfrnSupportedLanguage {
-    const preferred = readIfrnPreferredLanguage();
-    if (preferred) {
-        return preferred;
-    }
-
-    return CoreLang.getCurrentLanguageSync() === 'en' ? 'en' : 'pt-br';
-}
-
-/**
- * Aplica e persiste a preferência de idioma escolhida pelo usuário.
- *
- * @param language Idioma escolhido pelo usuário.
- */
-export async function setIfrnUserLanguage(language: IfrnSupportedLanguage): Promise<void> {
+export function readIfrnPreferredLanguage(): IfrnSupportedLanguage | null {
+    const key = getAccountLanguageKey();
     try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(IFRN_PREFERRED_LANGUAGE_KEY, language);
+        const stored = key ? localStorage.getItem(key) : null;
+        if (stored === 'pt-br' || stored === 'en') {
+            return stored;
         }
     } catch {
-        // Mantém troca em memória caso storage falhe.
+        // Preference storage is unavailable.
     }
 
-    if (language === 'pt-br') {
-        Translate.setTranslation('pt-br', IFRN_PT_BR, true);
-        await CoreLang.changeCurrentLanguage('pt-br');
-        Translate.setTranslation('pt-br', IFRN_PT_BR, true);
-    } else {
-        await CoreLang.changeCurrentLanguage(language);
-    }
-    languageInitialized = true;
+    // The old device-wide preference has no owner and cannot be assigned to an account.
+    return null;
 }
 
 /**
- * Pré-carrega a tabela para evitar depender de assets/lang/pt-br.json.
+ * Returns the language selected for the current account.
  *
- * @param force Força a seleção de pt-br, ignorando a preferência salva.
- * @returns Uma promessa que resolve quando o idioma está pronto.
+ * @returns The account preference or the IFRN default.
+ */
+export function getIfrnCurrentLanguage(): IfrnSupportedLanguage {
+    return readIfrnPreferredLanguage() ?? 'pt-br';
+}
+
+/**
+ * Saves and applies the language for the current account.
+ *
+ * @param language The selected language.
+ */
+export async function setIfrnUserLanguage(language: IfrnSupportedLanguage): Promise<void> {
+    const key = getAccountLanguageKey();
+    if (!key) {
+        throw new Error('Não foi possível identificar a conta ativa para salvar o idioma.');
+    }
+
+    localStorage.setItem(key, language);
+    await useIfrnBrazilianPortuguese();
+}
+
+/**
+ * Preloads the current account's language for the Panel and course.
+ *
+ * @param force Forces Brazilian Portuguese without overwriting the account preference.
  */
 export async function useIfrnBrazilianPortuguese(force = false): Promise<void> {
-    const preferred = !force ? readIfrnPreferredLanguage() : null;
-    const target: IfrnSupportedLanguage = preferred ?? 'pt-br';
-
-    if (languageInitialized && !force && CoreLang.getCurrentLanguageSync() === target) {
-        return;
-    }
-    if (languageInitialization) {
-        return languageInitialization;
-    }
-
-    const initialization = (async (): Promise<void> => {
+    const applyLanguage = async (): Promise<void> => {
+        // Read after any pending change so a previous account cannot decide the next language.
+        const target = force ? 'pt-br' : getIfrnCurrentLanguage();
+        if (languageInitialized && !force && CoreLang.getCurrentLanguageSync() === target) {
+            return;
+        }
         if (target === 'pt-br') {
             Translate.setTranslation('pt-br', IFRN_PT_BR, true);
-            await CoreLang.changeCurrentLanguage('pt-br');
-            // Mantém as traduções IFRN após os eventos da mudança de idioma.
+        }
+        await CoreLang.changeCurrentLanguage(target, false);
+        if (target === 'pt-br') {
             Translate.setTranslation('pt-br', IFRN_PT_BR, true);
-        } else {
-            await CoreLang.changeCurrentLanguage(target);
         }
         languageInitialized = true;
-    })();
+    };
+    const previous = languageInitialization;
+    const initialization = previous ? previous.catch(() => undefined).then(applyLanguage) : applyLanguage();
     languageInitialization = initialization;
     try {
         await initialization;
@@ -3005,4 +3012,3 @@ export async function useIfrnBrazilianPortuguese(force = false): Promise<void> {
         }
     }
 }
-

@@ -16,10 +16,14 @@ function loadLanguageService() {
     let changeCalls = 0;
     const translations = [];
     const storage = new Map();
+    const session = new Map();
+    let oauthMode = true;
+    let profile = null;
     const module = { exports: {} };
     const CoreLang = {
         getCurrentLanguageSync: () => currentLanguage,
-        changeCurrentLanguage: async language => {
+        changeCurrentLanguage: async (language, saveSetting) => {
+            assert.equal(saveSetting, false);
             changeCalls++;
             if (resolveChange === 'immediate') {
                 currentLanguage = language;
@@ -39,9 +43,13 @@ function loadLanguageService() {
         module,
         exports: module.exports,
         localStorage,
+        sessionStorage: { getItem: key => session.get(key) ?? null },
         require: id => {
             if (id === '@services/lang') return { CoreLang };
             if (id === '@singletons') return { Translate };
+            if (id === '../mobilemoodle/core_mobile/oauth-profile') {
+                return { hasOAuthProfileMode: () => oauthMode, readOAuthProfile: () => profile };
+            }
             throw new Error(`Unexpected import: ${id}`);
         },
     }, { filename });
@@ -52,6 +60,16 @@ function loadLanguageService() {
         get translations() { return translations; },
         finishChange: () => resolveChange(),
         setImmediateMode: () => { resolveChange = 'immediate'; },
+        setAccount: (identity, owner = identity) => {
+            profile = identity ? { identity } : null;
+            session.set('ifrn_painel_owner', owner);
+        },
+        setLegacyAccount: (identity, owner = identity) => {
+            oauthMode = false;
+            session.set('ifrn_username', identity);
+            session.set('ifrn_painel_owner', owner);
+        },
+        storage,
         get currentLanguage() { return currentLanguage; },
     };
 }
@@ -75,6 +93,7 @@ test('Painel prewarm and first course click share one pending language change', 
 test('explicit user language preference persists and is respected by useIfrnBrazilianPortuguese', async () => {
     const harness = loadLanguageService();
     harness.setImmediateMode();
+    harness.setAccount('conta-a');
 
     await harness.service.useIfrnBrazilianPortuguese();
     assert.equal(harness.currentLanguage, 'pt-br');
@@ -90,4 +109,45 @@ test('explicit user language preference persists and is respected by useIfrnBraz
     await harness.service.setIfrnUserLanguage('pt-br');
     assert.equal(harness.currentLanguage, 'pt-br');
     assert.equal(harness.service.getIfrnCurrentLanguage(), 'pt-br');
+});
+
+test('each account restores its own language and ignores the old device preference', async () => {
+    const harness = loadLanguageService();
+    const language = harness.service;
+    harness.setImmediateMode();
+    harness.storage.set('ifrn_user_preferred_language', 'en');
+    harness.setAccount('conta-a');
+    assert.equal(language.getIfrnCurrentLanguage(), 'pt-br');
+    await language.setIfrnUserLanguage('en');
+
+    harness.setAccount('conta-b');
+    await language.useIfrnBrazilianPortuguese();
+    assert.equal(harness.currentLanguage, 'pt-br');
+    await language.setIfrnUserLanguage('pt-br');
+
+    harness.setAccount('conta-a');
+    await language.useIfrnBrazilianPortuguese();
+    assert.equal(harness.currentLanguage, 'en');
+    harness.setLegacyAccount('conta-b');
+    assert.equal(language.readIfrnPreferredLanguage(), 'pt-br');
+});
+
+test('reapplies the new account language after an earlier account change finishes', async () => {
+    const harness = loadLanguageService();
+    harness.setAccount('conta-a');
+    const earlier = harness.service.setIfrnUserLanguage('en');
+    harness.setAccount('conta-b');
+    const later = harness.service.useIfrnBrazilianPortuguese();
+    harness.finishChange();
+    harness.setImmediateMode();
+    await Promise.all([earlier, later]);
+    assert.equal(harness.currentLanguage, 'pt-br');
+});
+
+test('cannot read or save a preference when the active identity disagrees with the Panel owner', async () => {
+    const harness = loadLanguageService();
+    harness.setAccount('conta-a', 'conta-b');
+    assert.equal(harness.service.readIfrnPreferredLanguage(), null);
+    await assert.rejects(harness.service.setIfrnUserLanguage('en'), /identificar a conta ativa/);
+    assert.equal(harness.storage.size, 0);
 });

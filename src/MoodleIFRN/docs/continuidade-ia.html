@@ -15,6 +15,10 @@
   <div class="layout">
     <aside id="sidebar" class="sidebar" aria-label="Navegação da documentação"><nav><a href="index.html">Manual principal</a><a href="arquitetura-e-arquivos-criticos.html">Arquitetura e arquivos críticos</a><a href="android-celular-fisico.html">Android físico</a><a href="testes-e-validacao.html">Testes e fixtures</a><a href="problemas-conhecidos.html">Problemas conhecidos</a><a href="progresso-projeto.html">Progresso</a><a href="continuidade-ia.html">Continuidade entre IAs</a></nav><div class="sidebar-note">Leia o estado real antes de continuar.</div></aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="idioma-por-conta">
+        <h2>Preferência de idioma por conta</h2>
+        <p>A correção está em <code>services_mobile/ifrn-language.ts</code> e <code>painel/painel.ts</code>. A aplicação do idioma é serializada e a preferência é lida para a conta ativa após qualquer troca em andamento. As traduções IFRN continuam sendo carregadas. Foram aprovados 51 testes focados. Para validar no Android, selecione inglês na conta A, troque para a conta B e selecione português. Volte para A e confirme que o inglês foi mantido no curso.</p>
+      </section>
       <section class="doc-section searchable" id="eslint-decimo-sexto-lote">
         <h2>ESLint — Décimo sexto lote</h2>
         <p>Em <code>release/2.0.1</code>, HEAD <code>04c3c33d2</code>, <code>eslint.config.mjs</code> passou a desligar apenas <code>prefer-self-closing-tags</code> nos quatro HTMLs do navegador em <code>mobilemoodle/</code>. O parser, as verificações de acessibilidade e os templates Angular permaneceram iguais. A correção de escopo removeu 37 diagnósticos, com geral 519 → 482, IFRN 509 → 472 e nenhum diagnóstico novo. Sem mudança em arquivos de execução. TypeScript, Angular e 73 testes Node passaram. <a href="progresso-projeto.html#eslint-decimo-sexto-lote">Inventário, evidências e resultados</a>.</p>
