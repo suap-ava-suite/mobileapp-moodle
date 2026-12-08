@@ -330,6 +330,16 @@ function patchMainMenuNavigation() {
     const original = content;
     const importLine = "import { ifrnMainMenuGuard, provideIfrnNavigationShell } from '@/MoodleIFRN/navigation/navigation.guard';";
 
+    // The web/native app entry must land on the visible IFRN Marketplace. Going
+    // through Moodle's authenticated /main route first adds an unnecessary
+    // auth-guard redirect before the IFRN landing can activate.
+    const defaultMainRedirect = /(path:\s*'',\s*pathMatch:\s*'full',\s*redirectTo:\s*)'main'/;
+    if (defaultMainRedirect.test(content)) {
+        content = content.replace(defaultMainRedirect, "$1'login/marketplace-ifrn'");
+    } else if (!/path:\s*'',\s*pathMatch:\s*'full',\s*redirectTo:\s*'login\/marketplace-ifrn'/.test(content)) {
+        throw new Error('Não foi possível localizar a rota inicial para direcionar ao Marketplace IFRN.');
+    }
+
     if (!content.includes(importLine)) {
         const authImport = /import \{ authGuard \} from ['"]@features\/mainmenu\/guards\/auth['"];\r?\n/;
         if (!authImport.test(content)) {

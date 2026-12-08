@@ -13,10 +13,19 @@
 // limitations under the License.
 
 import { CoreFile } from '@services/file';
+import { CorePlatform } from '@services/platform';
 
 /**
  * Clears the temporary folder.
  */
 export default async function(): Promise<void> {
+    // The temporary folder is managed by Cordova's native filesystem. In a browser there is no
+    // device OS or Cordova file plugin, so skip this native-only cleanup.
+    await CorePlatform.ready();
+
+    if (!CorePlatform.isMobile()) {
+        return;
+    }
+
     await CoreFile.clearTmpFolder();
 }

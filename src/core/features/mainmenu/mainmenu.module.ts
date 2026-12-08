@@ -69,7 +69,10 @@ const appRoutes: Routes = [
     {
         path: '',
         pathMatch: 'full',
-        redirectTo: 'main',
+        // Enter through the IFRN shell directly. The `main` route is Moodle's
+        // authenticated area and its auth guard can otherwise start a second
+        // redirect before the institutional landing route is activated.
+        redirectTo: 'login/marketplace-ifrn',
     },
     {
         path: 'main',

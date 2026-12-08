@@ -166,3 +166,20 @@ test('patch-moodle-ifrn.js preserva todos os patches existentes e sua ordem de e
         cursor = index;
     }
 });
+
+test('patch-moodle-ifrn.js direciona a entrada do app ao Marketplace IFRN e é idempotente', t => {
+    const tempRoot = createDisposableCopy(t, getCleanTabsOutletBase().baseSource);
+    const mainMenuPath = path.join(tempRoot, 'src/core/features/mainmenu/mainmenu.module.ts');
+    let mainMenu = fs.readFileSync(mainMenuPath, 'utf8');
+    mainMenu = mainMenu.replace("redirectTo: 'login/marketplace-ifrn'", "redirectTo: 'main'");
+    fs.writeFileSync(mainMenuPath, mainMenu, 'utf8');
+
+    const firstRun = runPatchScript(tempRoot);
+    assert.equal(firstRun.status, 0, firstRun.stderr || firstRun.stdout);
+    mainMenu = fs.readFileSync(mainMenuPath, 'utf8');
+    assert.match(mainMenu, /path:\s*'',\s*pathMatch:\s*'full',\s*redirectTo:\s*'login\/marketplace-ifrn'/);
+
+    const secondRun = runPatchScript(tempRoot);
+    assert.equal(secondRun.status, 0, secondRun.stderr || secondRun.stdout);
+    assert.equal(fs.readFileSync(mainMenuPath, 'utf8'), mainMenu);
+});
