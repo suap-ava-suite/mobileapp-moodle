@@ -27,9 +27,15 @@
         <a href="progresso-projeto.html">Progresso</a>
         <a href="continuidade-ia.html">Continuidade entre IAs</a>
       </nav>
-      <div class="sidebar-note">Atualizado em 02/12/2026</div>
+      <div class="sidebar-note">Atualizado em 08/12/2026</div>
     </aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="conteudos-cabecalho-dsgov-exceto-provas-20261208">
+        <p class="eyebrow">CABEÇALHO NOS CONTEÚDOS DA DISCIPLINA · EXCETO PROVAS · 08/12/2026</p>
+        <h2>Cabeçalho DSGOV exibido nos conteúdos da disciplina, bloqueado em provas (mod_quiz)</h2>
+        <p><strong>Commit <code>21dd5ff78</code> em <code>release/2.0.1</code> (100% em <code>src/MoodleIFRN/</code>, sem alterar <code>src/core/</code> ou <code>src/addons/</code>):</strong> extraída a barra pura do breadcrumb em <code>moodle-course/course-breadcrumb-bar.{ts,html,scss}</code> (<code>ifrn-course-breadcrumb-bar</code>), adaptado <code>moodle-course/course-header.{ts,html,scss}</code> com <code>showBreadcrumb</code> e <code>moduleContext</code> (cabeçalho fixo no topo da atividade com <code>safe-area-top</code>, ocultação automática em <code>core-iframe-fullscreen</code> e botão <code>⋮</code> abrindo diretamente o menu <code>Outros</code> com <code>Calendário</code> e <code>Detalhes da disciplina</code>) e atualizado <code>moodle-course/course-breadcrumb.{ts,html,scss}</code> para renderizar <code>&lt;ifrn-course-header [moduleContext]="true" [showBreadcrumb]="false" /&gt;</code> acima da trilha em documentos e demais conteúdos (<code>mod_resource</code>, <code>mod_page</code>, <code>mod_folder</code>, <code>mod_book</code>, <code>mod_h5pactivity</code>, <code>mod_assign</code>, <code>mod_forum</code>, <code>mod_url</code> etc.), reutilizando o gancho já existente em <code>core-course-module-info</code>. Provas/questionários (<code>mod_quiz</code>) e páginas principais de curso são excluídos de forma fail-closed por <code>module.modname === 'quiz'</code>, rota <code>/mod_quiz</code>, ancestral DOM (<code>page-addon-mod-quiz-{index,player,review}</code>, <code>page-core-course-index</code>) e seletor <code>:not(...)</code> em <code>moodle-course/moodle-course.scss</code>, que também oculta a toolbar nativa e neutraliza o título flutuante do <code>collapsible-header</code> nas atividades elegíveis. Contratos atualizados em <code>tests/course-breadcrumb.test.cjs</code>, <code>tests/course-header.test.cjs</code> e <code>tests/course-banner-controls.test.cjs</code>.</p>
+        <p><strong>Verificação e pendências:</strong> 16/16 testes focados, 671/677 na suíte Node completa (apenas as 6 falhas pré-existentes da linha de base), <code>tsc -p tsconfig.app.json --noEmit</code>, <code>ngc -p tsconfig.app.json --noEmit</code> e <code>git diff --check</code> aprovados. <strong>Compilação de APK dispensada pelo usuário nesta rodada e validação visual em celular físico pendente</strong> (sem aparelho conectado). <a href="continuidade-ia.html#conteudos-cabecalho-dsgov-exceto-provas-20261208">Continuidade</a>.</p>
+      </section>
       <section class="doc-section searchable" id="curso-perfil2-tres-telas-20261208">
         <p class="eyebrow">PERFIL DO CURSO (PERFIL2) · PREFERÊNCIAS E IDIOMA · 08/12/2026</p>
         <h2>Layout das 3 telas da camada perfil2 aplicado ao perfil dentro dos cursos</h2>
