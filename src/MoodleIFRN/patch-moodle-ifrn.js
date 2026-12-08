@@ -25,8 +25,10 @@ const FILES = {
     loginModule: path.join(PROJECT_ROOT, 'src/core/features/login/login.module.ts'),
     mainMenuModule: path.join(PROJECT_ROOT, 'src/core/features/mainmenu/mainmenu.module.ts'),
     courseIndex: path.join(PROJECT_ROOT, 'src/core/features/course/pages/index/index.ts'),
+    courseContents: path.join(PROJECT_ROOT, 'src/core/features/course/pages/contents/contents.ts'),
     courseFormat: path.join(PROJECT_ROOT, 'src/core/features/course/components/course-format/course-format.ts'),
     courseIndexTemplate: path.join(PROJECT_ROOT, 'src/core/features/course/components/course-index/course-index.html'),
+    coreNavigator: path.join(PROJECT_ROOT, 'src/core/services/navigator.ts'),
     angularJson: path.join(PROJECT_ROOT, 'angular.json'),
     gulpfile: path.join(PROJECT_ROOT, 'gulpfile.js'),
     packageJson: path.join(PROJECT_ROOT, 'package.json'),
@@ -636,6 +638,138 @@ function patchIndexLogoutTransition() {
     console.log('✔ index.html — cobertura de transição de logout aplicada');
 }
 
+/**
+ * Corrige bug do núcleo Moodle Mobile em `CoreNavigatorService.getStoredParam`:
+ * `getRouteParam` passava `ActivatedRoute` (onde `queryParams` é um Observable)
+ * e apagava `this.storedParams['param-N']` na primeira leitura, fazendo uma 2ª leitura
+ * retornar a string literal `'param-N'` (causando `Cannot use 'in' operator to search
+ * for 'courseformatoptions' in param-13`).
+ *
+ * Mantém um `WeakMap<ActivatedRouteSnapshot, Map<string, unknown>>` vinculado ao snapshot
+ * exato da rota onde o parâmetro foi encontrado (sem vazamento de memória e sem depender
+ * de mutar `Observable` ou `queryParams` readonly).
+ */
+function patchNavigatorStoredParamsSource(content) {
+    const eol = content.includes('\r\n') ? '\r\n' : '\n';
+    let normalized = content.replace(/\r\n/g, '\n');
+
+    const alreadyHasCacheField = normalized.includes('// BEGIN MoodleIFRN stored-param snapshot cache field');
+    const alreadyHasSnapshotReturn = normalized.includes('// BEGIN MoodleIFRN stored-param snapshot origin');
+    const alreadyHasGetStoredRead = normalized.includes('// BEGIN MoodleIFRN stored-param snapshot cache read');
+    const alreadyHasGetStoredWrite = normalized.includes('// BEGIN MoodleIFRN stored-param snapshot cache write');
+
+    if (alreadyHasCacheField && alreadyHasSnapshotReturn && alreadyHasGetStoredRead && alreadyHasGetStoredWrite) {
+        return content;
+    }
+
+    if (!alreadyHasCacheField) {
+        const fieldAnchor = '    protected storedParams: Record<number, unknown> = {};';
+        if (!normalized.includes(fieldAnchor)) {
+            throw new Error('Não foi possível localizar `storedParams` em src/core/services/navigator.ts.');
+        }
+        normalized = normalized.replace(
+            fieldAnchor,
+            `${fieldAnchor}\n    // BEGIN MoodleIFRN stored-param snapshot cache field\n    protected resolvedSnapshotParams = new WeakMap<ActivatedRouteSnapshot, Map<string, unknown>>();\n    // END MoodleIFRN stored-param snapshot cache field`,
+        );
+    }
+
+    if (!alreadyHasSnapshotReturn) {
+        const snapshotBlock = `    protected getRouteSnapshotParam<T = unknown>(\n        name: string,\n        route?: ActivatedRoute,\n    ): { value: T; origin: 'query' | 'params' } | undefined {\n        if (!route) {\n            return;\n        }\n\n        let origin: 'query' | 'params' = 'query';\n\n        if (route.snapshot) {\n            let value = route.snapshot.queryParams[name];\n\n            if (value === undefined) {\n                value = route.snapshot.params[name];\n                origin = 'params';\n            }\n\n            if (value !== undefined) {\n                return { value, origin };\n            }\n        }\n\n        return this.getRouteSnapshotParam(name, route.parent || undefined);\n    }\n\n    /**\n     * Get a parameter for the current route.\n     *\n     * @param name Name of the parameter.\n     * @returns Value of the parameter, undefined if not found.\n     */\n    getRouteParam<T = string>(name: string): T | undefined {\n        const route = this.getCurrentRoute();\n\n        const valueOrigin = this.getRouteSnapshotParam<T>(name, route);\n        if (valueOrigin) {\n            let value = valueOrigin.value;\n\n            if (valueOrigin.origin === 'query') {\n                value = this.getStoredParam(name, value, route) as T;\n            }\n\n            return value;\n        }\n    }`;
+
+        const patchedSnapshotBlock = `    // BEGIN MoodleIFRN stored-param snapshot origin\n    protected getRouteSnapshotParam<T = unknown>(\n        name: string,\n        route?: ActivatedRoute,\n    ): { value: T; origin: 'query' | 'params'; snapshot: ActivatedRouteSnapshot } | undefined {\n        if (!route) {\n            return;\n        }\n\n        let origin: 'query' | 'params' = 'query';\n\n        if (route.snapshot) {\n            let value = route.snapshot.queryParams[name];\n\n            if (value === undefined) {\n                value = route.snapshot.params[name];\n                origin = 'params';\n            }\n\n            if (value !== undefined) {\n                return { value, origin, snapshot: route.snapshot };\n            }\n        }\n\n        return this.getRouteSnapshotParam(name, route.parent || undefined);\n    }\n\n    /**\n     * Get a parameter for the current route.\n     *\n     * @param name Name of the parameter.\n     * @returns Value of the parameter, undefined if not found.\n     */\n    getRouteParam<T = string>(name: string): T | undefined {\n        const route = this.getCurrentRoute();\n\n        const valueOrigin = this.getRouteSnapshotParam<T>(name, route);\n        if (valueOrigin) {\n            let value = valueOrigin.value;\n\n            if (valueOrigin.origin === 'query') {\n                value = this.getStoredParam(name, value, valueOrigin.snapshot) as T;\n            }\n\n            return value;\n        }\n    }\n    // END MoodleIFRN stored-param snapshot origin`;
+
+        if (!normalized.includes(snapshotBlock)) {
+            throw new Error('Não foi possível localizar `getRouteSnapshotParam`/`getRouteParam` em src/core/services/navigator.ts.');
+        }
+        normalized = normalized.replace(snapshotBlock, patchedSnapshotBlock);
+    }
+
+    if (!alreadyHasGetStoredRead) {
+        const readAnchor = '        if (typeof value !== \'string\' || !value.startsWith(CoreNavigatorService.STORED_PARAM_PREFIX)) {\n            return value;\n        }';
+        if (!normalized.includes(readAnchor)) {
+            throw new Error('Não foi possível localizar a validação inicial em `getStoredParam` de src/core/services/navigator.ts.');
+        }
+        const readBlock = `${readAnchor}\n\n        // BEGIN MoodleIFRN stored-param snapshot cache read\n        const snapshot: ActivatedRouteSnapshot | undefined = route instanceof ActivatedRoute ? route.snapshot : route;\n        const cachedForSnapshot = snapshot ? this.resolvedSnapshotParams.get(snapshot) : undefined;\n        if (cachedForSnapshot?.has(value)) {\n            return cachedForSnapshot.get(value);\n        }\n        // END MoodleIFRN stored-param snapshot cache read`;
+        normalized = normalized.replace(readAnchor, readBlock);
+    }
+
+    if (!alreadyHasGetStoredWrite) {
+        const writeAnchor = '        // Override the param in the route so it\'s not retrieved again.\n        route.queryParams[name] = storedParam ?? value;\n\n        return storedParam ?? value;';
+        if (!normalized.includes(writeAnchor)) {
+            throw new Error('Não foi possível localizar a escrita de `route.queryParams[name]` em `getStoredParam` de src/core/services/navigator.ts.');
+        }
+        const writeBlock = `        // BEGIN MoodleIFRN stored-param snapshot cache write\n        const resolved = storedParam ?? value;\n        if (snapshot && storedParam !== undefined) {\n            let map = this.resolvedSnapshotParams.get(snapshot);\n            if (!map) {\n                map = new Map<string, unknown>();\n                this.resolvedSnapshotParams.set(snapshot, map);\n            }\n            map.set(value, storedParam);\n        }\n        if (snapshot?.queryParams && Object.isExtensible(snapshot.queryParams)) {\n            try {\n                snapshot.queryParams[name] = resolved;\n            } catch {\n                // QueryParams pode ser readonly/frozen no Angular; o WeakMap preserva o valor.\n            }\n        }\n\n        return resolved;\n        // END MoodleIFRN stored-param snapshot cache write`;
+        normalized = normalized.replace(writeAnchor, writeBlock);
+    }
+
+    return eol === '\r\n' ? normalized.replace(/\n/g, '\r\n') : normalized;
+}
+
+/**
+ * Guarda defensiva em `CoreCourseContentsPage`: se `course` vier inválido/string (ex.: `param-N`),
+ * recarrega o curso pelo `:courseId` da rota via `CoreCourseHelper.getCourse` e protege o operador `in`
+ * em `loadCourseFormatOptions`.
+ */
+function patchCourseContentsGuardSource(content) {
+    const eol = content.includes('\r\n') ? '\r\n' : '\n';
+    let normalized = content.replace(/\r\n/g, '\n');
+
+    const hasInitGuard = normalized.includes('// BEGIN MoodleIFRN course-param-guard');
+    const hasFormatGuard = normalized.includes("typeof this.course === 'object' && 'courseformatoptions' in this.course");
+
+    if (hasInitGuard && hasFormatGuard) {
+        return content;
+    }
+
+    if (!hasInitGuard) {
+        const initAnchor = "            this.course = CoreNavigator.getRequiredRouteParam<CoreCourseAnyCourseData>('course');";
+        if (!normalized.includes(initAnchor)) {
+            throw new Error('Não foi possível localizar a leitura de `course` em src/core/features/course/pages/contents/contents.ts.');
+        }
+        const initGuard = `${initAnchor}\n            // BEGIN MoodleIFRN course-param-guard\n            if (!this.course || typeof this.course !== 'object' || !('id' in this.course) || !Number(this.course.id)) {\n                const routeCourseId = CoreNavigator.getRouteNumberParam('courseId');\n                if (routeCourseId && Number.isSafeInteger(routeCourseId) && routeCourseId > 0) {\n                    this.course = (await CoreCourseHelper.getCourse(routeCourseId)).course;\n                } else {\n                    throw new Error('Não foi possível carregar os dados desta disciplina. Volte ao Painel e tente novamente.');\n                }\n            }\n            // END MoodleIFRN course-param-guard`;
+        normalized = normalized.replace(initAnchor, initGuard);
+    }
+
+    if (!hasFormatGuard) {
+        const formatAnchor = "        if ('courseformatoptions' in this.course && this.course.courseformatoptions) {";
+        if (!normalized.includes(formatAnchor)) {
+            throw new Error('Não foi possível localizar `courseformatoptions in this.course` em src/core/features/course/pages/contents/contents.ts.');
+        }
+        normalized = normalized.replace(
+            formatAnchor,
+            "        if (this.course && typeof this.course === 'object' && 'courseformatoptions' in this.course && this.course.courseformatoptions) {",
+        );
+    }
+
+    return eol === '\r\n' ? normalized.replace(/\n/g, '\r\n') : normalized;
+}
+
+/** Aplica a correção de `storedParams` no `CoreNavigator` e a guarda defensiva em `contents.ts`. */
+function patchNavigatorStoredParams(projectRoot = PROJECT_ROOT) {
+    const navigatorPath = path.join(projectRoot, 'src/core/services/navigator.ts');
+    const contentsPath = path.join(projectRoot, 'src/core/features/course/pages/contents/contents.ts');
+
+    const prevNavigator = readFile(navigatorPath);
+    const nextNavigator = patchNavigatorStoredParamsSource(prevNavigator);
+    if (nextNavigator !== prevNavigator) {
+        writeFile(navigatorPath, nextNavigator);
+        console.log('✔ core navigator.ts — cache por ActivatedRouteSnapshot para storedParams (previne param-N)');
+    } else {
+        console.log('• core navigator.ts já possui cache por ActivatedRouteSnapshot para storedParams');
+    }
+
+    const prevContents = readFile(contentsPath);
+    const nextContents = patchCourseContentsGuardSource(prevContents);
+    if (nextContents !== prevContents) {
+        writeFile(contentsPath, nextContents);
+        console.log('✔ core course contents.ts — guarda defensiva de objeto course aplicada');
+    } else {
+        console.log('• core course contents.ts já possui guarda defensiva de objeto course');
+    }
+
+    return nextNavigator !== prevNavigator || nextContents !== prevContents;
+}
+
 /** Evita acessar outlet.component quando o IonRouterOutlet foi desativado antes de activateEvents. */
 function patchTabsOutletActivation(projectRoot = PROJECT_ROOT) {
     const manifestPath = path.join(
@@ -685,6 +819,7 @@ function main() {
     const menuChanged = patchCourseMenu(PROJECT_ROOT);
     patchLoadingAnimation(PROJECT_ROOT);
     console.log(menuChanged ? '✔ Menu IFRN registrado no curso nativo' : '• Menu IFRN do curso já estava atualizado');
+    patchNavigatorStoredParams(PROJECT_ROOT);
     patchTabsOutletActivation(PROJECT_ROOT);
     patchP04SessionQuarantine(PROJECT_ROOT);
 
@@ -711,25 +846,40 @@ function patchTabsOutletOnly() {
     patchTabsOutletActivation(PROJECT_ROOT);
 }
 
+function patchNavigatorParamsOnly() {
+    console.log('MoodleIFRN — aplicando somente a correção de storedParams do CoreNavigator e guarda em contents.ts...\n');
+    patchNavigatorStoredParams(PROJECT_ROOT);
+}
+
 function patchP04SessionOnly() {
     console.log('MoodleIFRN — aplicando somente o patch P0.4 de isolamento e quarentena de sessão...\n');
     patchMobileAuthCallback();
     patchP04SessionQuarantine(PROJECT_ROOT);
 }
 
-try {
-    if (process.argv.includes('--mobile-auth-callback-only')) {
-        patchMobileAuthCallbackOnly();
-    } else if (process.argv.includes('--course-menus-only')) {
-        patchCourseMenusOnly();
-    } else if (process.argv.includes('--tabs-outlet-only')) {
-        patchTabsOutletOnly();
-    } else if (process.argv.includes('--p04-session-only')) {
-        patchP04SessionOnly();
-    } else {
-        main();
+if (require.main === module) {
+    try {
+        if (process.argv.includes('--mobile-auth-callback-only')) {
+            patchMobileAuthCallbackOnly();
+        } else if (process.argv.includes('--course-menus-only')) {
+            patchCourseMenusOnly();
+        } else if (process.argv.includes('--navigator-params-only')) {
+            patchNavigatorParamsOnly();
+        } else if (process.argv.includes('--tabs-outlet-only')) {
+            patchTabsOutletOnly();
+        } else if (process.argv.includes('--p04-session-only')) {
+            patchP04SessionOnly();
+        } else {
+            main();
+        }
+    } catch (error) {
+        console.error(`\n✗ ${error.message}`);
+        process.exit(1);
     }
-} catch (error) {
-    console.error(`\n✗ ${error.message}`);
-    process.exit(1);
 }
+
+module.exports = {
+    patchNavigatorStoredParamsSource,
+    patchCourseContentsGuardSource,
+    patchNavigatorStoredParams,
+};

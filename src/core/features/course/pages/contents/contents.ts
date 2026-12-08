@@ -110,6 +110,16 @@ export default class CoreCourseContentsPage implements OnInit, OnDestroy, CoreRe
 
         try {
             this.course = CoreNavigator.getRequiredRouteParam<CoreCourseAnyCourseData>('course');
+            // BEGIN MoodleIFRN course-param-guard
+            if (!this.course || typeof this.course !== 'object' || !('id' in this.course) || !Number(this.course.id)) {
+                const routeCourseId = CoreNavigator.getRouteNumberParam('courseId');
+                if (routeCourseId && Number.isSafeInteger(routeCourseId) && routeCourseId > 0) {
+                    this.course = (await CoreCourseHelper.getCourse(routeCourseId)).course;
+                } else {
+                    throw new Error('Não foi possível carregar os dados desta disciplina. Volte ao Painel e tente novamente.');
+                }
+            }
+            // END MoodleIFRN course-param-guard
         } catch (error) {
             CoreAlerts.showError(error);
             CoreNavigator.back();
@@ -298,7 +308,7 @@ export default class CoreCourseContentsPage implements OnInit, OnDestroy, CoreRe
             return;
         }
 
-        if ('courseformatoptions' in this.course && this.course.courseformatoptions) {
+        if (this.course && typeof this.course === 'object' && 'courseformatoptions' in this.course && this.course.courseformatoptions) {
             // Already loaded.
             this.formatOptions = CoreObject.toKeyValueMap(this.course.courseformatoptions, 'name', 'value');
 

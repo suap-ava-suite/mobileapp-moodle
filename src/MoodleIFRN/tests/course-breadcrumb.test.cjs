@@ -250,10 +250,13 @@ test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, sub
     assert.equal(backCalls, 1);
     assert.deepEqual(JSON.parse(JSON.stringify(triggeredEvents.at(-1).data)), { selectedTab: '', pageParams: { sectionId: 101 } });
 
-    // Clicar no shortname sem o curso na pilha (ex.: veio de notificação/calendário): abre o curso na raiz
+    // Clicar no shortname sem o curso na pilha (ex.: veio de notificação/calendário): abre o curso na raiz preservando siteId
     courseInStack = false;
     await moduleCrumb.onItemClick(moduleCrumb.items[0]);
-    assert.deepEqual(JSON.parse(JSON.stringify(openedCourses.at(-1))), { course: { id: 42 }, opts: { params: { sectionId: -2 } } });
+    assert.deepEqual(
+        JSON.parse(JSON.stringify(openedCourses.at(-1))),
+        { course: { id: 42 }, opts: { siteId: 'site-ifrn', params: { sectionId: -2 } } },
+    );
 
     // Domínio fora do AVA IFRN permanece oculto
     currentSite = {

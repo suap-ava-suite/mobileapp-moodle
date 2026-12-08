@@ -32,6 +32,7 @@ page-core-course-index, page-core-course-contents { --ion-font-family: "Rawline"
  * ========================================================= */
 html.ifrn-course-opening page-core-mainmenu,
 html.ifrn-course-context page-core-mainmenu,
+html.ifrn-ava-site page-core-mainmenu,
 page-core-course-index.ion-page,
 page-core-course-index {
     --ifrn-ava: var(--ifrn-primary, #1351b4);
@@ -1956,6 +1957,35 @@ ion-modal.ifrn-course-block-modal core-block-side-blocks ion-list {
     background: transparent;
 }
 
+/* Perfil de participante / usuário (page-core-user-profile e page-core-user-about):
+ * garante botões sólidos (Mensagem, E-mail) em azul DSGOV com texto e ícones brancos,
+ * impedindo retorno ao laranja padrão do Moodle (#f98012) mesmo fora de ifrn-course-context. */
+html.ifrn-ava-site page-core-user-profile,
+html.ifrn-ava-site page-core-user-about,
+html.ifrn-course-context page-core-user-profile,
+html.ifrn-course-context page-core-user-about {
+    --primary: var(--ifrn-primary, #1351b4);
+    --primary-shade: var(--ifrn-active, #0c326f);
+    --primary-tint: var(--ifrn-selected, #eaeff8);
+    --primary-contrast: var(--ifrn-primary-contrast, #ffffff);
+    --ion-color-primary: var(--ifrn-primary, #1351b4);
+    --ion-color-primary-rgb: var(--ifrn-primary-rgb, 19, 81, 180);
+    --ion-color-primary-contrast: var(--ifrn-primary-contrast, #ffffff);
+    --ion-color-primary-contrast-rgb: var(--ifrn-primary-contrast-rgb, 255, 255, 255);
+    --ion-color-primary-shade: var(--ifrn-active, #0c326f);
+    --ion-color-primary-tint: var(--ifrn-selected-mid, #155bcb);
+
+    ion-button.button-solid:not(.ion-color) {
+        --background: var(--ifrn-primary, #1351b4);
+        --background-activated: var(--ifrn-active, #0c326f);
+        --background-focused: var(--ifrn-active, #0c326f);
+        --background-hover: var(--ifrn-active, #0c326f);
+        --color: var(--ifrn-primary-contrast, #ffffff);
+        --border-radius: var(--ifrn-radius-lg, 8px);
+        font-weight: 600;
+    }
+}
+
 /* =========================================================
  * Questionário / Prova (mod_quiz): capa, execução, resumo, revisão e modais
  * Paleta azul DSGOV (tokens centralizados em ifrn-dsgov-tokens.scss),
@@ -1968,6 +1998,7 @@ addon-mod-quiz-navigation-modal,
 page-addon-mod-quiz-preflight-modal,
 ion-modal:has(addon-mod-quiz-navigation-modal),
 ion-modal:has(page-addon-mod-quiz-preflight-modal),
+html.ifrn-ava-site ion-alert,
 html.ifrn-course-context ion-alert {
     --ifrn-quiz-primary: var(--ifrn-primary, #1351b4);
     --ifrn-quiz-dark: var(--ifrn-active, #0c326f);
@@ -2304,6 +2335,7 @@ addon-mod-quiz-navigation-modal ion-footer ion-button {
 }
 
 /* Alertas de confirmação no contexto do curso/prova (ex.: Enviar tudo e terminar). */
+html.ifrn-ava-site ion-alert .alert-wrapper button.alert-button:not(.alert-button-role-destructive):not(.alert-button-role-cancel),
 html.ifrn-course-context ion-alert .alert-wrapper button.alert-button:not(.alert-button-role-destructive):not(.alert-button-role-cancel) {
     color: var(--ifrn-quiz-primary);
     font-weight: 700;

@@ -289,7 +289,9 @@ export class IfrnCourseBreadcrumbBarComponent implements OnInit, OnChanges, OnDe
             return;
         }
 
+        const siteId = CoreSites.getCurrentSiteId() || undefined;
         await CoreCourseHelper.openCourse({ id: courseId }, {
+            siteId,
             params: { sectionId },
         });
     }
