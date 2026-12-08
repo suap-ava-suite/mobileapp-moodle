@@ -190,7 +190,20 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     }
 
     get currentLanguageLabel(): string {
-        return this.supportedLanguages.find((lang) => lang.code === this.currentLanguage)?.label ?? 'Português - Brasil';
+        const current = this.supportedLanguages.find((lang) => lang.code === this.currentLanguage);
+
+        return this.formatLanguageOptionLabel(this.currentLanguage, current?.label ?? 'Português (Brasil)');
+    }
+
+    formatLanguageOptionLabel(code: IfrnSupportedLanguage, fallback: string): string {
+        if (code === 'pt-br') {
+            return 'Português (Brasil)';
+        }
+        if (code === 'en') {
+            return 'English (USA)';
+        }
+
+        return fallback;
     }
 
     get zoomLabel(): string {

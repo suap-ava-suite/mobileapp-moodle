@@ -230,13 +230,6 @@
                     <div class="ifrn-course-profile-drawer__body">
                         <nav class="ifrn-course-profile-drawer__topics" aria-label="Opções do perfil">
                             <button type="button" class="ifrn-course-profile-drawer__topic"
-                                [disabled]="busy || !calendarEnabled" (click)="openCourseCalendar()">
-                                <span class="ifrn-course-profile-drawer__topic-icon" aria-hidden="true">
-                                    <ion-icon name="fas-calendar-days" />
-                                </span>
-                                <span class="ifrn-course-profile-drawer__topic-label">Calendário</span>
-                            </button>
-                            <button type="button" class="ifrn-course-profile-drawer__topic"
                                 [disabled]="busy" (click)="openUserPreferences()">
                                 <span class="ifrn-course-profile-drawer__topic-icon" aria-hidden="true">
                                     <ion-icon name="fas-user-gear" />
@@ -254,15 +247,11 @@
                                 [disabled]="busy" (click)="openSuapProfile()">
                                 <span class="ifrn-course-profile-drawer__topic-icon ifrn-course-profile-drawer__topic-icon--sm"
                                     aria-hidden="true">
-                                    <ion-icon name="fas-user" />
+                                    <ion-icon name="fas-arrow-up-right-from-square" />
                                 </span>
                                 <span class="ifrn-course-profile-drawer__topic-label">Perfil no SUAP</span>
                             </button>
                         </nav>
-                    </div>
-                    <div class="ifrn-course-profile-drawer__footer">
-                        <button type="button" class="ifrn-course-profile-drawer__logout" [disabled]="busy"
-                            (click)="logout()">Sair da conta</button>
                     </div>
                 } @else if (profileView === 'preferences') {
                     <div class="ifrn-course-profile-drawer__top">
@@ -280,30 +269,27 @@
                         <h2 class="ifrn-course-profile-drawer__name">Preferências do usuário</h2>
                     </div>
                     <div class="ifrn-course-profile-drawer__divider" aria-hidden="true"></div>
-                    <div class="ifrn-course-profile-drawer__body ifrn-course-profile-drawer__body--prefs">
+                    <div class="ifrn-course-profile-drawer__body">
                         <nav class="ifrn-course-profile-drawer__prefs-list" aria-label="Preferências do usuário">
                             <button type="button" class="ifrn-course-profile-drawer__pref-item"
                                 [disabled]="busy || !notificationsEnabled" (click)="openNotificationPreferences()">
                                 <ion-icon name="fas-bell" aria-hidden="true" />
-                                <span>Preferências de notificação</span>
+                                <span class="ifrn-course-profile-drawer__pref-text">Preferências de notificação</span>
                             </button>
                             <button type="button" class="ifrn-course-profile-drawer__pref-item"
                                 [disabled]="busy || !messagesAvailable" (click)="openMessagePreferences()">
                                 <ion-icon name="fas-comments" aria-hidden="true" />
-                                <span>Preferências de mensagens</span>
+                                <span class="ifrn-course-profile-drawer__pref-text">Preferência de mensagens</span>
                             </button>
                             <button type="button" class="ifrn-course-profile-drawer__pref-item"
                                 [disabled]="busy || !badgesAvailable" (click)="openBadges()">
-                                <ion-icon name="fas-trophy" aria-hidden="true" />
-                                <span>Gerenciar emblemas</span>
+                                <ion-icon name="fas-award" aria-hidden="true" />
+                                <span class="ifrn-course-profile-drawer__pref-text">Gerenciar emblemas</span>
                             </button>
                             <button type="button" class="ifrn-course-profile-drawer__pref-item"
                                 [disabled]="busy" (click)="openLanguagePreferences()">
-                                <ion-icon name="fas-globe" aria-hidden="true" />
-                                <span class="ifrn-course-profile-drawer__pref-text">
-                                    Preferência de idioma
-                                    <small class="ifrn-course-profile-drawer__pref-value">{{ currentLanguageLabel }}</small>
-                                </span>
+                                <ion-icon name="fas-language" aria-hidden="true" />
+                                <span class="ifrn-course-profile-drawer__pref-text">Preferências de idioma</span>
                                 <ion-icon class="ifrn-course-profile-drawer__pref-trailing"
                                     name="chevron-forward-outline" aria-hidden="true" />
                             </button>
@@ -322,27 +308,28 @@
                                 <ion-icon name="close-outline" aria-hidden="true" />
                             </button>
                         </div>
-                        <h2 class="ifrn-course-profile-drawer__name">Preferência de idioma</h2>
+                        <h2 class="ifrn-course-profile-drawer__name">Preferências de idioma</h2>
                     </div>
                     <div class="ifrn-course-profile-drawer__divider" aria-hidden="true"></div>
-                    <div class="ifrn-course-profile-drawer__body ifrn-course-profile-drawer__body--prefs">
+                    <div class="ifrn-course-profile-drawer__body">
                         <div class="ifrn-course-profile-drawer__prefs-list" role="radiogroup"
                             aria-label="Selecionar idioma">
                             @for (lang of supportedLanguages; track lang.code) {
-                                <button type="button" class="ifrn-course-profile-drawer__pref-item"
+                                <button type="button" class="ifrn-course-profile-drawer__lang-item"
                                     role="radio" [attr.aria-checked]="currentLanguage === lang.code"
                                     [class.is-on]="currentLanguage === lang.code"
                                     [disabled]="busy" (click)="selectLanguage(lang.code)">
-                                    <span class="ifrn-course-profile-drawer__pref-text">{{ lang.label }}</span>
-                                    @if (currentLanguage === lang.code) {
-                                        <ion-icon class="ifrn-course-profile-drawer__pref-trailing"
-                                            name="checkmark-outline" aria-hidden="true" />
-                                    }
+                                    <span class="ifrn-course-profile-drawer__radio" aria-hidden="true"></span>
+                                    <span class="ifrn-course-profile-drawer__pref-text">{{ formatLanguageOptionLabel(lang.code, lang.label) }}</span>
                                 </button>
                             }
                         </div>
                     </div>
                 }
+                <div class="ifrn-course-profile-drawer__footer">
+                    <button type="button" class="ifrn-course-profile-drawer__logout" [disabled]="busy"
+                        (click)="logout()">Sair da conta</button>
+                </div>
             </div>
         </ng-template>
     </ion-modal>
