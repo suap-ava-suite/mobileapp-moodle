@@ -885,7 +885,10 @@ page-core-course-index .core-tabs-bar ion-button.arrow-button {
 
 /* Ao rolar o conteúdo do curso para baixo (CoreCollapsibleHeaderDirective),
  * recolhe também a barra de abas (Course/Conteúdos, Participantes, Notas)
- * e o respiro do banner para deixar o centro da tela livre para o conteúdo. */
+ * e o respiro do banner para deixar o centro da tela livre para o conteúdo.
+ * Nas demais abas (Participantes, Notas, Competências), o Moodle desabilita
+ * o collapsible (`.collapsible-header-page-is-disabled` + `is-collapsed`)
+ * apenas para ocultar o banner — a barra de abas deve permanecer visível. */
 html.ifrn-course-context page-core-course-index > .core-course-header {
     transition: padding 180ms ease, border-color 180ms ease;
 }
@@ -899,13 +902,13 @@ html.ifrn-course-context page-core-course-index .core-tabs-bar {
     transition: height 180ms ease, opacity 140ms ease, border-color 180ms ease;
 }
 
-html.ifrn-course-context page-core-course-index.collapsible-header-page-is-collapsed {
-    > .core-course-header {
-        padding-top: 0;
-        padding-bottom: 0;
-        border-bottom-width: 0;
-    }
+html.ifrn-course-context page-core-course-index.collapsible-header-page-is-collapsed > .core-course-header {
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom-width: 0;
+}
 
+html.ifrn-course-context page-core-course-index.collapsible-header-page-is-collapsed:not(.collapsible-header-page-is-disabled) {
     core-tabs-outlet {
         --height: 0px;
         padding-top: 0;
