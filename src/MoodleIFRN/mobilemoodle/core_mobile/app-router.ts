@@ -88,15 +88,17 @@ async function loadTemplates(): Promise<void> {
     return templatesReady;
 }
 
-async function loadDashboard(force: boolean): Promise<DashboardData> {
+async function loadDashboard(force: boolean, seq: number): Promise<DashboardData> {
     if (!force && App.dashboardCache) {
         return App.dashboardCache;
     }
 
-    App.dashboardCache =
-        await window.MobileMoodleApi.getDashboard(force);
+    const dashboard = await window.MobileMoodleApi.getDashboard(force);
+    if (seq === routeSeq) {
+        App.dashboardCache = dashboard;
+    }
 
-    return App.dashboardCache;
+    return dashboard;
 }
 
 /**
@@ -176,7 +178,11 @@ async function loadRoute(force: boolean): Promise<void> {
              * ou diário SUAP.
              */
             App.showLoading?.('Localizando a disciplina…');
-            const dashboard = await loadDashboard(force);
+            const dashboard = await loadDashboard(force, seq);
+
+            if (seq !== routeSeq) {
+                return;
+            }
 
             App.showLoading?.('Abrindo o conteúdo do curso…');
 
@@ -198,7 +204,7 @@ async function loadRoute(force: boolean): Promise<void> {
 
         const dashboardStartedAt = performance.now();
         App.showLoading?.('Carregando seus cursos do Painel AVA…');
-        const dashboard = await loadDashboard(force);
+        const dashboard = await loadDashboard(force, seq);
         reportSuapDuration('panel-dashboard-ready', performance.now() - dashboardStartedAt);
 
         if (seq !== routeSeq) {

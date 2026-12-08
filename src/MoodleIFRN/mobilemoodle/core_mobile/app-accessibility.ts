@@ -1,4 +1,4 @@
-/*!
+/* !
  * app-accessibility.ts
  * ----------------------------------------------------------------------------
  * Preferências de acessibilidade espelhando o Painel AVA / theme_ifrn25.
@@ -41,10 +41,17 @@ import { App } from './namespace';
         color_mode: 'default',
     };
 
+    /**
+     * Procura um controle de acessibilidade no documento.
+     *
+     * @param id ID do controle.
+     * @returns Elemento encontrado ou nulo se ainda estiver fora do DOM.
+     */
     function getEl(id: string): HTMLElement | null {
         return document.getElementById(id);
     }
 
+    /** Restaura as preferências válidas do armazenamento local e tolera falhas de leitura. */
     function loadState(): void {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -73,6 +80,7 @@ import { App } from './namespace';
         }
     }
 
+    /** Persiste as preferências atuais quando o armazenamento local está disponível. */
     function saveState(): void {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -109,6 +117,12 @@ import { App } from './namespace';
 
     }
 
+    /**
+     * Atualiza uma preferência booleana reconhecida, salva a escolha e aplica as classes do Painel.
+     *
+     * @param key Chave da preferência a alterar.
+     * @param value Novo estado do controle.
+     */
     function setBool(key: A11yBoolKey, value: boolean): void {
         if (BOOL_KEYS.indexOf(key) === -1) {
             return;
@@ -130,6 +144,7 @@ import { App } from './namespace';
         syncPanelControls();
     }
 
+    /** Avança para o próximo modo de cores, salva a escolha e sincroniza o Painel e seus controles. */
     function cycleColorMode(): void {
         const idx = COLOR_MODE_OPTIONS.indexOf(state.color_mode);
         const next = COLOR_MODE_OPTIONS[(idx + 1) % COLOR_MODE_OPTIONS.length];
@@ -140,6 +155,12 @@ import { App } from './namespace';
         syncPanelControls();
     }
 
+    /**
+     * Recria os indicadores de zoom ou de modo de cores e marca as opções ativas.
+     *
+     * @param container Elemento que recebe os indicadores. Pode ser nulo.
+     * @param mode Define o conjunto de opções exibido.
+     */
     function renderIndicators(container: HTMLElement | null, mode: 'zoom' | 'color'): void {
         if (!container) {
             return;

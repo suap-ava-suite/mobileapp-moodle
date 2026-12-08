@@ -73,10 +73,8 @@ export function findSectionTrail(
         Array.isArray(items) && items.some((entry) => sectionContentIsModule(entry) && entry.id === moduleId);
 
     const searchSection = (section: CoreCourseWSSection): CoreCourseWSSection[] | null => {
-        if (target.moduleId !== undefined) {
-            if (matchesModule(section.contents, target.moduleId) || matchesModule(section.modules, target.moduleId)) {
-                return [section];
-            }
+        if (target.moduleId !== undefined && matchesModule(section.contents, target.moduleId)) {
+            return [section];
         }
         if (Array.isArray(section.contents)) {
             for (const entry of section.contents) {
@@ -88,6 +86,12 @@ export function findSectionTrail(
                 }
             }
         }
+
+        // A árvore em contents tem prioridade sobre a lista legada, que não representa subseções.
+        if (target.moduleId !== undefined && matchesModule(section.modules, target.moduleId)) {
+            return [section];
+        }
+
         if (target.sectionId !== undefined && section.id === target.sectionId) {
             return [section];
         }

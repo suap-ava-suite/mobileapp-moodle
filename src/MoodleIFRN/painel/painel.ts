@@ -52,6 +52,7 @@ export interface MoodleIfrnBridgeApi {
 
 interface MoodleTeacherRequest {
     key: string;
+    dashboard: NativePainelModel;
     pending: boolean;
     result: Promise<ReadonlyMap<string, string>>;
 }
@@ -186,28 +187,32 @@ export class PainelPage implements OnInit, OnDestroy {
             return current?.identity === oauth.identity && current.expiresAt === oauth.expiresAt;
         };
         const previousRequest = this.teacherRequest;
-        let request: MoodleTeacherRequest;
-        if (previousRequest && previousRequest.key === key) {
-            request = previousRequest;
-        } else {
-            this.clearMoodleTeacherNames();
-            const next: MoodleTeacherRequest = {
-                key,
-                pending: true,
-                result: Promise.resolve().then(() => loadMoodleTeacherNames(
-                    courses,
-                    oauth.identity,
-                    () => this.teacherRequest === next && sameAccount(),
-                )).catch(() => new Map<string, string>()),
-            };
-            this.teacherRequest = next;
-            request = next;
-            void next.result.then(() => { next.pending = false; });
+        if (previousRequest?.key === key) {
+            // The pending result belongs to the latest dashboard built for this request.
+            previousRequest.dashboard = dashboard;
+
+            return;
         }
+
+        this.clearMoodleTeacherNames();
+        const request: MoodleTeacherRequest = {
+            key,
+            dashboard,
+            pending: true,
+            result: Promise.resolve().then(() => loadMoodleTeacherNames(
+                courses,
+                oauth.identity,
+                () => this.teacherRequest === request && sameAccount(),
+            )).catch(() => new Map<string, string>()),
+        };
+        this.teacherRequest = request;
         void request.result.then(names => {
-            if (names.size && this.teacherRequest === request && this.nativeDashboard === dashboard && sameAccount()) {
-                this.ngZone.run(() => { this.moodleTeacherNames = names; });
+            request.pending = false;
+            if (!names.size || this.teacherRequest !== request || this.nativeDashboard !== request.dashboard || !sameAccount()) {
+                return;
             }
+
+            return this.ngZone.run(() => { this.moodleTeacherNames = names; });
         });
     }
 

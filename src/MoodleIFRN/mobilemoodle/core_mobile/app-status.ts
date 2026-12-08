@@ -1,4 +1,4 @@
-/*!
+/* !
  * app-status.ts
  * ----------------------------------------------------------------------------
  * Estados visuais enquanto a rota carrega ou falha:
@@ -27,6 +27,12 @@ import { App, MM } from './namespace';
             '</svg>' +
         '</div>';
 
+    /**
+     * Monta a marca do splash com o anel animado e a imagem institucional.
+     *
+     * @param logoSrc Caminho da imagem construído a partir dos assets do Painel.
+     * @returns Fragmento HTML com a marca e o texto alternativo da imagem.
+     */
     function buildSplashBrand(logoSrc: string): string {
         return (
             '<div class="ava-splash__brand">' +
@@ -36,6 +42,11 @@ import { App, MM } from './namespace';
         );
     }
 
+    /**
+     * Substitui o conteúdo do Painel pelo indicador de carregamento quando o contêiner existe.
+     *
+     * @param [message] Mensagem exibida como texto. Quando ausente ou vazia, usa "Carregando...".
+     */
     function showLoading(message?: string): void {
         const logoSrc = (App.ASSET_BASE || '') + 'static/theme/ifrn/img/splash-logo.png';
 
@@ -50,6 +61,11 @@ import { App, MM } from './namespace';
             '</div>';
     }
 
+    /**
+     * Solicita a recarga forçada da rota ao clicar em "Tentar novamente".
+     *
+     * @param button Botão de nova tentativa, se estiver presente.
+     */
     function bindRetry(button: HTMLElement | null): void {
         if (!button) {
             return;
@@ -60,6 +76,13 @@ import { App, MM } from './namespace';
         });
     }
 
+    /**
+     * Exibe uma tela de erro mínima quando o template de erro não está disponível.
+     *
+     * @param message Texto que explica a falha.
+     * @param canRetry Indica se a tela deve oferecer uma nova tentativa.
+     * @param [title] Título alternativo. Por padrão, informa que não foi possível abrir o Painel.
+     */
     function showErrorFallback(message: string, canRetry: boolean, title = 'Não foi possível abrir o painel'): void {
         if (!App.content) {
             return;
@@ -77,6 +100,7 @@ import { App, MM } from './namespace';
         bindRetry(document.getElementById('retry-load'));
     }
 
+    /** Atualiza o cabeçalho e exibe a página de endereço não encontrado ou sua versão mínima. */
     function showNotFound(): void {
         if (App.title) {
             App.title.textContent = 'Não encontrada';
@@ -99,7 +123,11 @@ import { App, MM } from './namespace';
         App.content.appendChild(page);
     }
 
-    /** Tela de erro completa (template) ou HTML mínimo se o template falhar. */
+    /**
+     * Exibe a tela de erro completa ou, se o template faltar, a versão em HTML mínimo.
+     *
+     * @param error Falha recebida pela rota. Erros da API usam mensagens locais por status.
+     */
     function showStatusError(error: unknown): void {
         const isApiError = error instanceof MM.ApiError;
         const status = isApiError ? error.status : 0;
