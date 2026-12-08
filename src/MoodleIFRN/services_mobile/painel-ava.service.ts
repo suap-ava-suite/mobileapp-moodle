@@ -131,26 +131,86 @@ body::before {
 }
 `;
 
-/** O SUAP pode exigir login, MFA ou consentimento em rotas diferentes. */
-function needsSuapUserInteraction(url: string): boolean {
+/** O SUAP (e o Gov.br iniciado a partir dele) pode exigir login, MFA ou consentimento. */
+function needsSuapUserInteraction(url: string, allowGovBr = false): boolean {
     try {
-        return new URL(url).origin === SUAP_ORIGIN;
+        if (new URL(url).origin === SUAP_ORIGIN) {
+            return true;
+        }
     } catch {
         return false;
     }
+
+    return allowGovBr && isGovBrAuthenticationUrl(url);
 }
 
-/** Esconde chrome web + imagens Moodle/AVA nos passos sem interação SUAP. */
+/** Esconde chrome web + imagens Moodle/AVA nos passos sem interação SUAP/Gov.br. */
 function maskIntermediateWebPage(
     browser: { insertCSS: (css: { code: string }) => Promise<unknown> },
     url: string,
+    allowGovBr = false,
 ): void {
-    if (!url || needsSuapUserInteraction(url)) {
+    if (!url || needsSuapUserInteraction(url, allowGovBr)) {
         return;
     }
     browser.insertCSS({ code: IAB_MASK_INTERMEDIATE_CSS }).catch(() => {
         // Plataforma sem insertCSS: hide() + overlay Ionic já cobrem o retorno.
     });
+}
+
+/** Localiza e aciona uma única vez o botão/link Gov.br dentro da página de login do SUAP. */
+async function triggerGovBrOnSuapPage(
+    browser: { executeScript: (details: { code: string }) => Promise<unknown> },
+    onTriggered: () => void,
+): Promise<void> {
+    const script = `
+        (function () {
+            if (window.__ifrnGovBrTriggered) {
+                return 'already';
+            }
+            var candidates = Array.prototype.slice.call(
+                document.querySelectorAll('a[href], button, input[type="submit"], input[type="button"]')
+            );
+            function isHelpOrFooter(el) {
+                var href = (el.getAttribute('href') || '').toLowerCase();
+                var text = (el.textContent || el.value || '').toLowerCase();
+                return /ajuda|help|faq|duvida|dúvida|sobre|manual|privacidade|termos/.test(href + ' ' + text);
+            }
+            function isGovBrTrigger(el) {
+                if (isHelpOrFooter(el)) return false;
+                var href = (el.getAttribute('href') || '').toLowerCase();
+                var formAction = (el.getAttribute('formaction') || (el.form && el.form.getAttribute('action')) || '').toLowerCase();
+                var cls = (typeof el.className === 'string' ? el.className : '').toLowerCase();
+                var id = (el.id || '').toLowerCase();
+                var text = (el.textContent || el.value || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+                if (/(?:^|[\\/_-])govbr(?:[\\/_?&#-]|$)|acesso\\.gov\\.br|gov\\.br\\/login|login\\/govbr/.test(href + ' ' + formAction)) {
+                    return true;
+                }
+                if ((cls.indexOf('govbr') !== -1 || id.indexOf('govbr') !== -1)
+                    && (el.tagName === 'A' || el.tagName === 'BUTTON' || el.tagName === 'INPUT')) {
+                    return true;
+                }
+                return /(?:entrar|acessar|login)\\s+com\\s+(?:o\\s+)?gov\\.?br/.test(text)
+                    || /^gov\\.?br$/.test(text);
+            }
+            var target = candidates.find(isGovBrTrigger);
+            if (!target) {
+                return 'not-found';
+            }
+            window.__ifrnGovBrTriggered = true;
+            target.click();
+            return 'clicked';
+        })();
+    `;
+    try {
+        const result = await browser.executeScript({ code: script });
+        const status = Array.isArray(result) ? result[0] : result;
+        if (status === 'clicked' || status === 'already') {
+            onTriggered();
+        }
+    } catch {
+        // Se a página navegou antes da injeção, a tela SUAP visível continua utilizável.
+    }
 }
 
 /** Campos que o time quer inspecionar — só entram no resumo se existirem. */
@@ -581,6 +641,7 @@ export class PainelAvaService {
         reuseSession?: boolean;
         readOnly?: boolean;
         verifySuapDisplayName?: boolean;
+        preferGovBr?: boolean;
     } = {}): Observable<PainelAvaV1Result> {
         return new Observable<PainelAvaV1Result>((subscriber) => {
             this.govBrRedirectHandoff.clear();
@@ -594,6 +655,7 @@ export class PainelAvaService {
             let probing = false;
             let painelHidden = true;
             let hasEnteredSuapAuthentication = false;
+            let govBrAutoTriggered = false;
             /** Após diários OK sem matrícula: consulta identidade no SUAP com a mesma sessão do IAB. */
             let awaitingSuapIdentity = false;
             let probingSuapIdentity = false;
@@ -606,11 +668,14 @@ export class PainelAvaService {
             const onTiming = (stage: string, durationMs: number): void => {
                 reportSuapDuration(stage, durationMs);
             };
-            const stageForUrl = (url: string): 'suap' | 'painel' | 'other' => {
+            const stageForUrl = (url: string): 'suap' | 'govbr' | 'painel' | 'other' => {
                 try {
                     const origin = new URL(url).origin;
                     if (origin === suapOrigin) {
                         return 'suap';
+                    }
+                    if (isGovBrAuthenticationUrl(url)) {
+                        return 'govbr';
                     }
                     if (origin === baseUrl || origin === 'https://painel.ead.ifrn.edu.br') {
                         return 'painel';
@@ -674,8 +739,6 @@ export class PainelAvaService {
             // Sem chrome do InAppBrowser; a tela SUAP ocupa também o inset superior.
             const browser = CoreOpener.openInApp(`${baseUrl}/`, {
                 ...PAINEL_IAB_CHROME,
-                // Intercepta o redirecionamento Gov.br antes de a URL ser
-                // carregada na WebView. As demais navegações continuam iguais.
                 beforeload: 'get',
                 clearcache: options.reuseSession ? 'no' : 'yes',
                 clearsessioncache: options.reuseSession ? 'no' : 'yes',
@@ -695,6 +758,30 @@ export class PainelAvaService {
                 subscriber.error(new Error(message));
             };
 
+            const hasCordova = typeof window !== 'undefined'
+                && Boolean((window as unknown as { cordova?: unknown }).cordova);
+            const isEmulatorMock = !hasCordova && browser?.constructor?.name === 'InAppBrowserObjectMock';
+            if (isEmulatorMock) {
+                try {
+                    browser.close();
+                } catch {
+                    // Mock de navegador pode não precisar de fechamento nativo.
+                }
+                const opened = typeof window.open === 'function'
+                    ? window.open(`${baseUrl}/`, '_blank', 'noopener,noreferrer')
+                    : null;
+                finishWithError(
+                    opened
+                        ? 'O fluxo de autenticação SUAP foi aberto em uma nova aba do navegador. '
+                            + 'No modo navegador (ionic serve), o retorno automático de sessão ocorre na WebView nativa (Android/iOS) ou via callback PKCE.'
+                        : 'Não foi possível abrir o navegador para autenticar no SUAP. Libere pop-ups e tente novamente.',
+                );
+
+                return () => {
+                    finished = true;
+                };
+            }
+
             const beforeLoadSubscription = browser.on('beforeload').subscribe((event) => {
                 const url = event.url || '';
                 if (!url || finished) {
@@ -710,15 +797,8 @@ export class PainelAvaService {
                     hasEnteredSuapAuthentication = true;
                 }
 
-                if (hasEnteredSuapAuthentication && isGovBrAuthenticationUrl(url)) {
-                    this.govBrRedirectHandoff.capture(url);
-                    finishWithError(GOVBR_MOBILE_UNAVAILABLE_MESSAGE);
-
-                    return;
-                }
-
                 // O InAppBrowser pausa cada GET enquanto beforeload está ativo;
-                // libera os destinos normais sem alterar os redirecionamentos.
+                // libera também o fluxo Gov.br iniciado pelo SUAP na mesma sessão.
                 browser._loadAfterBeforeload(url);
             });
 
@@ -823,13 +903,6 @@ export class PainelAvaService {
                 const url = event.url || '';
                 navigationStartedAt.set(stageForUrl(url), performance.now());
 
-                if (hasEnteredSuapAuthentication && isGovBrAuthenticationUrl(url)) {
-                    this.govBrRedirectHandoff.capture(url);
-                    finishWithError(GOVBR_MOBILE_UNAVAILABLE_MESSAGE);
-
-                    return;
-                }
-
                 if (url.startsWith(`${suapOrigin}/`)) {
                     hasEnteredSuapAuthentication = true;
                     hideBrowser();
@@ -838,9 +911,15 @@ export class PainelAvaService {
                     return;
                 }
 
-                // Qualquer saída do SUAP (callback OAuth, AVA/Moodle, etc.): esconde antes do paint.
+                if (hasEnteredSuapAuthentication && isGovBrAuthenticationUrl(url)) {
+                    hideBrowser();
+
+                    return;
+                }
+
+                // Qualquer saída do SUAP/Gov.br (callback OAuth, AVA/Moodle, etc.): esconde antes do paint.
                 hideBrowser();
-                maskIntermediateWebPage(browser, url);
+                maskIntermediateWebPage(browser, url, hasEnteredSuapAuthentication);
             });
 
             const loadStopSubscription = browser.on('loadstop').subscribe((event) => {
@@ -951,22 +1030,28 @@ export class PainelAvaService {
 
                 // Mostrar só login/autorização; redirects intermediários ficam ocultos.
                 // Com cookies válidos, o Painel permanece oculto desde a criação.
-                // SUAP login: sem máscara de imagens — UI intacta para o usuário.
-                if (!finished && !awaitingSuapIdentity && needsSuapUserInteraction(url)) {
+                // SUAP/Gov.br: sem máscara de imagens — UI intacta para o usuário.
+                if (!finished && !awaitingSuapIdentity && needsSuapUserInteraction(url, hasEnteredSuapAuthentication)) {
                     showBrowserForLogin();
+                    if (options.preferGovBr && !govBrAutoTriggered && url.startsWith(`${suapOrigin}/`)) {
+                        void triggerGovBrOnSuapPage(browser, () => {
+                            govBrAutoTriggered = true;
+                        });
+                    }
+
                     return;
                 }
 
                 if (!finished && url.startsWith(`${suapOrigin}/`)) {
                     hideBrowser();
-                    maskIntermediateWebPage(browser, url);
+                    maskIntermediateWebPage(browser, url, hasEnteredSuapAuthentication);
                     return;
                 }
 
                 // AVA/Moodle/web intermediário: sem URL visível e sem logos antigos.
                 if (!finished) {
                     hideBrowser();
-                    maskIntermediateWebPage(browser, url);
+                    maskIntermediateWebPage(browser, url, hasEnteredSuapAuthentication);
                 }
 
                 if (finished || probing || awaitingSuapIdentity || !isPainelAvaBrowserUrl(url)) {
@@ -1306,7 +1391,7 @@ export class PainelAvaService {
                 CoreOpener.closeInAppBrowser();
             };
         }).pipe(timeout({
-            each: 120000,
+            each: 300000,
             with: () => throwError(() => new Error(
                 'O tempo limite da autenticação esgotou. Verifique sua conexão e tente novamente.',
             )),
