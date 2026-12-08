@@ -573,6 +573,10 @@ Commit(s):</code></pre><p>Acrescente um registro cronológico conciso nesta pág
         <h2>Triagem de diagnósticos ESLint com possível impacto no app</h2>
         <p>Revisão interrompida a pedido do usuário. Pendências de triagem: resposta tardia do dashboard no roteador web legado e escape do regex que normaliza nomes no script do Painel. Ainda faltam testes reproduzíveis. A rodada de triagem ficou restrita à documentação. <a href="progresso-projeto.html#triagem-eslint-fluxo-interrompida">Evidências e cenários pendentes</a>.</p>
       </section>
+      <section class="doc-section searchable" id="eslint-vigesimo-quarto-lote">
+        <h2>ESLint — Vigésimo quarto lote: encerramento da rodada</h2>
+        <p>Base <code>f2d246e1a34ab30a60dfa18caaaa167912e0b16b</code> em clone isolado. O retorno do Router ao Painel durante o aceite do SSO agora aciona o cancelamento existente quando ainda não há abertura nativa que o trate. Os dois testes de resposta tardia falharam antes e passaram depois, com a tentativa seguinte concluindo uma única abertura. As sete suítes terminaram em 112/112 após corrigir a ausência de <code>classList.toggle</code> no mock da recuperação. TypeScript, Angular e diff passaram. Lint estável: 471 erros gerais, 460 erros e 449 avisos no IFRN. Ver <a href="progresso-projeto.html#eslint-vigesimo-quarto-lote">causa, evidências e roteiro físico</a>.</p>
+      </section>
       <section class="doc-section searchable" id="eslint-vigesimo-quinto-lote">
         <h2>ESLint — Vigésimo quinto lote: encerramento oficial</h2>
         <p>Na base <code>f2d246e1a</code>, as abas do Painel Angular passaram a responder às setas horizontais. O teste reproduziu a falha de foco antes da correção e passou depois. Validação: 40 testes do Painel, TypeScript, Angular e diff. O lint permaneceu em 471 erros gerais, 460 erros e 449 avisos no IFRN. O lote 24 segue separado, com 112 testes repetidos com sucesso. A próxima validação no Android deve usar uma APK que identifique a inclusão dos dois lotes. <a href="progresso-projeto.html#eslint-vigesimo-quinto-lote">Evidências e roteiro físico</a>.</p>

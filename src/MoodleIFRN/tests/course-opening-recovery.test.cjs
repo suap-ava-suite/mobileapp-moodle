@@ -24,6 +24,7 @@ const scripts = Object.fromEntries([
     'navigation/navigation-policy',
     'navigation/open-native-course',
     'services_mobile/moodle-site.service',
+    'services_mobile/course-sso-browser',
     'moodle-open-course/moodle-open-course',
     'mobilemoodle/core_mobile/course-target',
     'painel/painel-filters',
@@ -64,11 +65,12 @@ function observe(promise) {
     return result;
 }
 
-function setup({ saved = true, navigationShell = false } = {}) {
+function setup({ saved = true, navigationShell = false, acceptCourseToken } = {}) {
     const values = new Map([['ifrn_painel_owner', 'student-a'], ['ifrn_username', 'student-a'], [epochKey, '1']]);
     const timers = new Map();
     const routeListeners = new Set();
     const routes = [];
+    const browsers = [];
     const loads = [];
     const overlay = { visible: false, messages: [] };
     const classes = new Set();
@@ -201,7 +203,20 @@ function setup({ saved = true, navigationShell = false } = {}) {
             addEventListener() {},
             removeEventListener() {},
             documentElement: {
-                classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+                classList: {
+                    add: name => classes.add(name),
+                    remove: name => classes.delete(name),
+                    toggle(name, force) {
+                        const on = force ?? !classes.has(name);
+                        if (on) {
+                            classes.add(name);
+                        } else {
+                            classes.delete(name);
+                        }
+
+                        return on;
+                    },
+                },
             },
             querySelectorAll: () => [],
         },
@@ -225,7 +240,36 @@ function setup({ saved = true, navigationShell = false } = {}) {
     const module = load('services_mobile/moodle-site.service', {
         '@angular/core': { Injectable: () => type => type },
         '@angular/router': { NavigationStart, NavigationEnd, NavigationError, NavigationCancel, NavigationSkipped },
-        '@static/url': { CoreUrl: { sameDomainAndPath: (a, b) => a === b } },
+        '@static/url': { CoreUrl: {
+            sameDomainAndPath: (a, b) => a === b,
+            extractUrlParams: url => Object.fromEntries(new URL(url).searchParams),
+        } },
+        '@features/mainmenu/constants': { MAIN_MENU_HOME_PAGE_NAME: 'home' },
+        '@features/login/services/login-helper': { CoreLoginHelper: {
+            prepareForSSOLogin: async environment => environment + '/admin/tool/mobile/launch.php',
+        } },
+        '@services/urlschemes': { CoreCustomURLSchemes: {
+            isCustomURLToken: url => url.startsWith('moodlemobile://token='),
+            handleCustomURL: acceptCourseToken,
+        } },
+        '@singletons': { InAppBrowser: { create() {
+            const listeners = new Map();
+            const browser = {
+                listeners,
+                closed: 0,
+                close() { this.closed++; },
+                on: name => ({ subscribe: listener => {
+                    listeners.set(name, listener);
+
+                    return { unsubscribe: () => listeners.delete(name) };
+                } }),
+                emit: (name, url) => listeners.get(name)?.({ url }),
+            };
+            browsers.push(browser);
+
+            return browser;
+        } } },
+        './course-sso-browser': load('services_mobile/course-sso-browser'),
         '@services/sites': { CoreSites: sites },
         '@services/navigator': { CoreNavigator: navigator },
         '@services/config': { CoreConfig: { delete: async () => {} } },
@@ -266,8 +310,15 @@ function setup({ saved = true, navigationShell = false } = {}) {
         '@/MoodleIFRN/services_mobile/moodle-site.service': module,
         '@services/navigator': { CoreNavigator: navigator },
     });
-    const page = new MoodleOpenCoursePage();
-    Object.assign(page, { courseId, moodleSiteUrl: siteUrl });
+    function createBridge(id = courseId) {
+        return Object.assign(new MoodleOpenCoursePage(), { courseId: id, moodleSiteUrl: siteUrl });
+    }
+    const page = createBridge();
+    if (acceptCourseToken) {
+        service.checkPresencialSite = async () => ({ siteUrl, config: {} });
+        service.findSuapProvider = async () => ({ url: siteUrl + '/oauth2/login.php?id=42' });
+        service.painelAva.acquireCourseSsoBrowserLease = async () => () => {};
+    }
     const routerToken = Symbol();
     const painelFilters = load('painel/painel-filters');
     const painelNativeModel = load('painel/painel-native-model', {
@@ -305,6 +356,7 @@ function setup({ saved = true, navigationShell = false } = {}) {
 
     return {
         service, page, panel, sites, courses, values, routes, loads, overlay, classes, routeListeners, timers, navigator,
+        createBridge, browsers,
         panelPlatformReady,
         landingGuard: (url = '/main/home') => ifrnMainMenuGuard({}, { url }),
         open: (id = courseId, environment = siteUrl) => service.ensureSessionAndOpenCourse(id, environment),
@@ -695,6 +747,78 @@ test('a route that ends at the recovery page reports the failure without waiting
     assert.equal(s.timers.size, 0);
     assert.equal(s.routeListeners.size, 0);
 });
+
+for (const rejectLate of [false, true]) {
+    test(`retorno ao Painel cancela a validação A antes de iniciar B (${rejectLate ? 'rejeição' : 'resolução'} tardia)`, async () => {
+        const first = deferred();
+        const second = deferred();
+        const accepted = [];
+        const s = setup({ navigationShell: true, acceptCourseToken: url => {
+            accepted.push(url);
+
+            return accepted.length === 1 ? first.promise : second.promise;
+        } });
+        try {
+            await s.navigator.navigate(bridge);
+            const openingA = observe(s.page.startOAuthFlow({ resumeAfterSwitch: true }));
+            await tick();
+            assert.equal(s.browsers.length, 1);
+            s.browsers[0].emit('customscheme', 'moodlemobile://token=synthetic-a');
+            await tick();
+            assert.equal(accepted.length, 1);
+            assert.ok(s.service.cancelSilentCourseSso);
+            assert.equal(s.timers.size, 1, 'a validação no navegador possui um prazo');
+
+            s.page.ionViewWillLeave();
+            await s.navigator.navigate(painel);
+            await tick();
+            assert.ok('value' in openingA && !openingA.error, 'a tela abandonada ignora o cancelamento');
+            assert.equal(s.service.cancelSilentCourseSso, undefined, 'a saída deve encerrar o SSO pendente de A');
+            assert.equal(s.timers.size, 0);
+            assert.equal(s.browsers[0].listeners.size, 0);
+            assert.equal(s.browsers[0].closed, 1);
+            assert.equal(s.service.getPendingOpenCourse(), null);
+
+            await s.navigator.navigate(bridge);
+            const pageB = s.createBridge(otherCourseId);
+            const openingB = pageB.startOAuthFlow({ resumeAfterSwitch: true });
+            await tick();
+            assert.equal(s.overlay.visible, true);
+            if (rejectLate) {
+                first.reject(new Error('falha sintética tardia'));
+            } else {
+                first.resolve();
+            }
+            await tick();
+            assert.equal(s.overlay.visible, true);
+            assert.equal(s.navigator.getCurrentPath(), bridge);
+            assert.equal(pageB.formError, '');
+            assert.equal(s.page.formError, '');
+            assert.equal(s.routes.length, 0);
+            assert.equal(s.service.getPendingOpenCourse().courseId, otherCourseId);
+            assert.equal(s.browsers.length, 2);
+
+            s.browsers[1].emit('customscheme', 'moodlemobile://token=synthetic-b');
+            await tick();
+            second.resolve();
+            await openingB;
+            const resumed = s.service.resumePendingOAuthCourse();
+            await tick();
+            assert.equal(s.routes.length, 1);
+            s.routes[0].finish();
+            assert.equal(await resumed, true);
+            assert.equal(s.navigator.getCurrentPath(), `/main/home/course/${otherCourseId}`);
+            assert.equal(accepted.length, 2);
+            pageB.ngOnDestroy();
+            assert.equal(s.timers.size, 0);
+        } finally {
+            first.resolve();
+            second.resolve();
+            s.service.dismissCourseRecovery();
+            await tick();
+        }
+    });
+}
 
 test('a confirmed return to the panel retires the previous course even if its content is pending', async () => {
     const s = setup({ navigationShell: true });

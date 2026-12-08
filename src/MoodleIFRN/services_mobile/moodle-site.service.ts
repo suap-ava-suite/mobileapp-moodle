@@ -885,7 +885,11 @@ export class MoodleSiteService {
                 const returnedToPanel = normalizeAppPath(path) === '/login/painel';
                 if (returnedToPanel) {
                     // Keep the shared cover until the destination Panel has prepared its view.
-                    this.cancelCourseOpeningForPanelExit(false, true);
+                    const cancelledOpening = this.cancelCourseOpeningForPanelExit(false, true);
+                    if (!cancelledOpening && this.cancelSilentCourseSso) {
+                        // A validação no InAppBrowser pode estar pendente antes de existir uma abertura nativa.
+                        this.dismissCourseRecovery();
+                    }
                 } else {
                     this.hideNativeCourseHandoff();
                 }
