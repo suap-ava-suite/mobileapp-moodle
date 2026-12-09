@@ -1092,7 +1092,7 @@ export class PainelAvaService {
                             // A identidade confiável vem de /api/v2/usuario/info/ (sessão web).
                             // O HTML só complementa nome/foto quando a API não estiver disponível.
                             function cleanName(value) {
-                                value = (value || '').replace(/\s+/g, ' ').trim();
+                                value = (value || '').replace(/\\s+/g, ' ').trim();
                                 if (!value || value.length < 2 || value.length > 120) return '';
                                 if (/^(usuário|usuario|perfil|avatar|imagem de perfil|minha foto)$/i.test(value)) return '';
                                 return value;

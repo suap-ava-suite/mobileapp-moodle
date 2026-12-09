@@ -32,6 +32,7 @@ function setup(open = async () => 'opened') {
     };
     const service = {
         showNativeCourseHandoff() {},
+        hideNativeCourseHandoff() {},
         ensureSessionAndOpenCourse: async (...args) => {
             calls.push(args);
             return open(...args);
@@ -120,6 +121,7 @@ test('destroying an old Ionic panel does not unregister the active panel bridge'
     s.page.registerBridge();
     s.document.addEventListener('resume', s.page.onAppResume);
     const current = new s.Page();
+    current.loadNativeDashboard = () => {};
     current.ionViewDidEnter();
     s.document.addEventListener('resume', current.onAppResume);
     const active = s.win.MoodleIfrnBridge;

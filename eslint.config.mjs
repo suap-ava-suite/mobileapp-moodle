@@ -357,6 +357,8 @@ const testsConfig = {
     ],
 };
 
+const ifrnNodeTests = 'src/MoodleIFRN/tests/**/*.{cjs,mjs}';
+
 export default defineConfig([
     Object.assign({
         files: ['src/**/*.ts'],
@@ -375,9 +377,20 @@ export default defineConfig([
             'src/testing/**',
             'src/**/tests/**',
         ],
+        ignores: ['**/*.html', ifrnNodeTests],
     }, testsConfig),
     {
+        files: [ifrnNodeTests],
+        extends: [eslint.configs.recommended],
+        languageOptions: { globals: globals.nodeBuiltin },
+    },
+    {
+        files: ['src/MoodleIFRN/tests/**/*.cjs'],
+        languageOptions: { globals: globals.node },
+    },
+    {
         files: ['src/**/*.html'],
+        ignores: ['src/MoodleIFRN/docs/**/*.html'],
         extends: [...angular.configs.templateRecommended,],
         rules: {
             '@angular-eslint/template/alt-text': 'error',
@@ -390,6 +403,18 @@ export default defineConfig([
             '@angular-eslint/template/valid-aria': 'error',
             '@angular-eslint/template/prefer-control-flow': 'warn',
             'max-len': ['error', { code: 140 }],
+        },
+    },
+    {
+        files: [
+            'src/MoodleIFRN/mobilemoodle/index.html',
+            'src/MoodleIFRN/mobilemoodle/pages/curso.html',
+            'src/MoodleIFRN/mobilemoodle/pages/erros.html',
+            'src/MoodleIFRN/mobilemoodle/pages/painel.html',
+        ],
+        rules: {
+            // O navegador ignora a barra de fechamento em elementos HTML como ion-icon.
+            '@angular-eslint/template/prefer-self-closing-tags': 'off',
         },
     },
     {

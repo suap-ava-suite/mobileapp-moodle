@@ -389,6 +389,90 @@ ion-content { --background: var(--dsgov-bg-gray); }
     }
 }
 
+/* Gaveta de Ajuda do Painel (camada Figma Frame 93 · node 17133:22444) */
+.sidebar-modal.sidebar-modal--help-drawer {
+    .a11y-drawer__top {
+        gap: 20px;
+        padding: 12px 15px 26px 15px;
+        border-bottom: 1px solid var(--dsgov-border-outer, #cccccc);
+    }
+
+    .a11y-drawer__heading {
+        gap: 10px;
+        color: var(--dsgov-text-darkest, #000000);
+        font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+        font-size: 21px;
+        font-weight: 400;
+        line-height: 1.25;
+        font-feature-settings: 'lnum' 1, 'pnum' 1;
+
+        ion-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            font-size: 20px;
+            color: var(--dsgov-text-dark, #333333);
+        }
+    }
+
+    .a11y-drawer__body {
+        padding: 26px 15px 20px 15px !important;
+    }
+
+    .help-drawer__list {
+        gap: 20px;
+    }
+
+    .help-drawer__section-title {
+        margin: 0;
+        color: var(--dsgov-text-medium, #555555);
+        font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+        font-size: 16px;
+        font-weight: 400;
+        line-height: 1.25;
+        text-transform: uppercase;
+    }
+
+    .a11y-drawer__help-link {
+        gap: 8px;
+        min-height: 36px;
+        padding: 3px 0;
+        align-items: center;
+        font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+        font-size: 18px;
+        font-weight: 400;
+        line-height: 1.25;
+        color: var(--dsgov-blue-70, #1351b4) !important;
+    }
+
+    .help-drawer__icon-box {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 30px;
+        width: 30px;
+        height: 30px;
+        color: var(--dsgov-blue-70, #1351b4);
+
+        ion-icon {
+            flex: 0 0 auto;
+            width: 16px;
+            height: 16px;
+            font-size: 16px;
+            color: currentColor;
+        }
+    }
+
+    .help-drawer__label {
+        display: block;
+        flex: 1 1 0;
+        min-width: 0;
+        overflow-wrap: break-word;
+    }
+}
+
 /* Gaveta parcial de Perfil pela direita (tela perfil2 do Figma):
  * mantém logo + "Painel" + Acessibilidade + Ajuda visíveis à esquerda (~110px) em qualquer celular. */
 .sidebar-modal.sidebar-modal--profile-drawer {
@@ -580,8 +664,11 @@ ion-content { --background: var(--dsgov-bg-gray); }
     .a11y-drawer__heading,
     .a11y-drawer__heading ion-icon,
     .a11y-drawer__item,
+    .a11y-drawer__section-title,
+    .a11y-drawer__help-link,
+    .help-drawer__icon-box,
     .a11y-drawer__value {
-        color: #ffffff;
+        color: #ffffff !important;
     }
 
     .a11y-drawer__item.is-on {
@@ -835,21 +922,10 @@ ion-content { --background: var(--dsgov-bg-gray); }
 .painel-card-topline {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    justify-content: flex-end;
     width: 100%;
     min-width: 0;
     min-height: 44px;
-}
-
-.painel-card-program {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding-block: 7px;
-    color: var(--dsgov-text-secondary, var(--dsgov-text-muted, #555));
-    font-size: 0.8rem;
-    font-weight: 400;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
 }
 
 .painel-card-topline .painel-card-favourite {
@@ -1123,7 +1199,7 @@ ion-content.diarios-content {
 
     .painel-card {
         max-width: 359px;
-        min-height: 235px;
+        min-height: 0;
         color: var(--diarios-text);
         border-color: var(--dsgov-border-outer, #ccc);
     }
@@ -1134,14 +1210,6 @@ ion-content.diarios-content {
     }
 
     .painel-card-topline { min-height: 0; }
-
-    .painel-card-program {
-        padding: 0 34px 10px 0;
-        color: var(--diarios-text);
-        font-size: 0.75rem;
-        line-height: 1;
-        letter-spacing: 0.15px;
-    }
 
     .painel-card-topline .painel-card-favourite {
         position: absolute;
@@ -1199,10 +1267,10 @@ ion-content.diarios-content {
         --academic-compact-percentage-size: 0.75rem;
         --academic-compact-percentage-weight: 400;
 
-        margin-block-start: 25px;
+        margin-block-start: 14px;
     }
 
-    .painel-card-details { margin-block-start: 25px; }
+    .painel-card-details { margin-block-start: 14px; }
     .painel-card-details-info { gap: 5px; }
 
     .painel-card-info-icon,
@@ -1253,28 +1321,23 @@ ion-content.diarios-content {
 }
 
 .native-panel-frame--diarios .diarios-page {
-    .painel-card-teacher-name { font-weight: 600; }
-
     .painel-card .painel-card-open + ifrn-academic-progress {
         --academic-compact-meter-gap: 13px;
 
-        margin-block-start: 25px;
+        margin-block-start: 14px;
     }
 }
 
 .painel-page.diarios-page {
     .painel-card--coordenacao,
     .painel-card--autoinscricao {
-        .painel-card-program { padding-inline-end: 0; }
-
         min-height: 0;
     }
 
     .painel-card--coordenacao {
         .painel-card-topline { min-height: 0; }
-        .painel-card-program { padding-block-end: 10px; }
         .painel-card-open .painel-card-title { max-inline-size: 270px; }
-        .painel-card-details { margin-block-start: 25px; }
+        .painel-card-details { margin-block-start: 14px; }
     }
 
     .painel-card--autoinscricao {
@@ -1287,7 +1350,7 @@ ion-content.diarios-content {
             --academic-compact-fill-complete: linear-gradient(to right, #dfeacd, #168821);
             --academic-compact-meter-gap: 13px;
 
-            margin-block-start: 25px;
+            margin-block-start: 14px;
         }
 
         .painel-card-enrolment-status {

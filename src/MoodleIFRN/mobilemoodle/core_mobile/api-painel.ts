@@ -335,7 +335,6 @@ async function fetchPainelDashboard(): Promise<DashboardData> {
     };
 }
 
-
 function hasPainelSession(): boolean {
     return readPainelDashboard() !== null;
 }

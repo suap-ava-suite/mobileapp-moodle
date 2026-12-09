@@ -1,4 +1,4 @@
-/*!
+/* !
  * app-utils.ts
  * ----------------------------------------------------------------------------
  * Utilitários de UI compartilhados pelo App:
@@ -12,7 +12,9 @@ import { App, postIfrnHostMessage } from './namespace';
 
     /**
      * Base onde estão pages/, static/, etc.
-     * Preferência: pasta do script mobilemoodle.js; fallback: URL atual.
+     * Usa a pasta do script mobilemoodle.js quando o encontra.
+     *
+     * @returns URL base do script ou da página. Se a URL não puder ser resolvida, retorna /mobilemoodle/.
      */
     function resolveAssetBase(): string {
         const scripts = document.getElementsByTagName('script');
@@ -32,7 +34,12 @@ import { App, postIfrnHostMessage } from './namespace';
         }
     }
 
-    /** Sempre use antes de innerHTML com texto da API. */
+    /**
+     * Converte o valor em texto e escapa &, <, > e aspas duplas para inserção de texto em HTML.
+     *
+     * @param value Valor a converter. null e undefined produzem uma string vazia.
+     * @returns Texto com os caracteres escapados.
+     */
     function escapeHtml(value: unknown): string {
         return String(value ?? '')
             .replace(/&/g, '&amp;')
@@ -41,14 +48,24 @@ import { App, postIfrnHostMessage } from './namespace';
             .replace(/"/g, '&quot;');
     }
 
-    /** Primeira letra do nome para avatar sem foto. */
+    /**
+     * Gera a inicial exibida no avatar quando não há foto.
+     *
+     * @param name Nome a converter em texto e aparar.
+     * @returns Primeiro caractere em maiúscula ou U se o valor for falso ou o texto estiver vazio.
+     */
     function initials(name: unknown): string {
         const letters = String(name || 'U').trim().charAt(0).toUpperCase();
 
         return letters || 'U';
     }
 
-    /** Clona o conteúdo de um <template> do index.html / pages/*.html. */
+    /**
+     * Clona o conteúdo de um <template> da página ou de um parcial.
+     *
+     * @param id Identificador do template no DOM.
+     * @returns Cópia do fragmento, ou null se o elemento não for encontrado.
+     */
     function cloneTemplate(id: string): DocumentFragment | null {
         const tpl = document.getElementById(id) as HTMLTemplateElement | null;
 
@@ -59,7 +76,13 @@ import { App, postIfrnHostMessage } from './namespace';
         return tpl.content.cloneNode(true) as DocumentFragment;
     }
 
-    /** Carrega HTML de partial (painel, curso, erros) com timeout de 10s. */
+    /**
+     * Busca o HTML de um parcial sem enviar credenciais, com abortamento da requisição após 10 segundos.
+     * A promessa rejeita em caso de falha da requisição, status HTTP sem sucesso ou falha na leitura do corpo.
+     *
+     * @param url Endereço do parcial a carregar.
+     * @returns Promessa com o corpo da resposta em texto.
+     */
     async function fetchText(url: string): Promise<string> {
         const controller = new AbortController();
         const timer = window.setTimeout(() => {
@@ -220,9 +243,12 @@ import { App, postIfrnHostMessage } from './namespace';
             }
         }
 
-        const bridge = (window.parent as unknown as { MoodleIfrnBridge?: { openEnrol?: (id: number, env: number) => void } })?.MoodleIfrnBridge;
+        const bridge = (window.parent as unknown as {
+            MoodleIfrnBridge?: { openEnrol?: (id: number, env: number) => void };
+        })?.MoodleIfrnBridge;
         if (window.parent && window.parent !== window && bridge?.openEnrol) {
             bridge.openEnrol(id, envId);
+
             return;
         }
 
@@ -232,6 +258,7 @@ import { App, postIfrnHostMessage } from './namespace';
                 courseId: id,
                 ambienteId: envId,
             });
+
             return;
         }
 

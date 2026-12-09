@@ -51,7 +51,7 @@ function loadCourseMenuModule(currentSite) {
 
 test('banner da disciplina (camada disciplina-participantes) aplica progresso amarelo <100% e verde =100% abaixo do breadcrumb', () => {
     const sass = require('sass');
-    const breadcrumbCss = sass.compile(path.join(courseDir, 'course-breadcrumb.scss')).css;
+    const breadcrumbCss = sass.compile(path.join(courseDir, 'course-breadcrumb-bar.scss')).css;
     const courseCss = sass.compile(path.join(courseDir, 'moodle-course.scss')).css;
     const menuCss = sass.compile(path.join(courseDir, 'course-menu.scss')).css;
     const menuHtml = fs.readFileSync(path.join(courseDir, 'course-menu.html'), 'utf8');
@@ -77,6 +77,19 @@ test('banner da disciplina (camada disciplina-participantes) aplica progresso am
     assert.doesNotMatch(menuHtml, /\[sections\]\s*=/, 'mantém proteção contra NG0100');
     assert.match(menuCss, /\.ifrn-course-controls__expand-btn[\s\S]*?border-radius:\s*999px/);
     assert.match(menuCss, /@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)/, 'evita hover preso em telas touch');
+
+    // Ao rolar para baixo em Conteúdo, recolhe a barra de abas; nas demais abas
+    // (Participantes, Notas, Competências), onde collapsible é desabilitado, a barra permanece visível.
+    assert.match(
+        courseCss,
+        /page-core-course-index\.collapsible-header-page-is-collapsed:not\(\.collapsible-header-page-is-disabled\)[\s\S]*?\.core-tabs-bar[\s\S]*?height:\s*0/,
+        'recolhe barra de abas somente na rolagem de Conteúdo, mantendo-a visível em Participantes/Notas/Competências',
+    );
+    assert.doesNotMatch(
+        courseCss,
+        /page-core-course-index\.collapsible-header-page-is-collapsed\s+\.core-tabs-bar/,
+        'não deve ocultar .core-tabs-bar quando collapsible-header-page-is-disabled estiver ativo',
+    );
 });
 
 test('Expandir tudo / Recolher tudo alterna todas as seções (e subseções) usando CoreCourseFormatComponent', () => {

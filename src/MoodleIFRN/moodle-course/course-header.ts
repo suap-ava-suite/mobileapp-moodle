@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
-import { createAnimation } from '@ionic/core';
-import type { Animation } from '@ionic/core';
+import { createAnimation, type Animation } from '@ionic/core';
+
 import { CoreSharedModule } from '@/core/shared.module';
 import { CoreSites } from '@services/sites';
 import { CoreNavigator } from '@services/navigator';
@@ -31,7 +31,7 @@ import {
     setIfrnUserLanguage,
 } from '../services_mobile/ifrn-language';
 import { IfrnA11yBoolKey, IfrnCourseAccessibilityService } from './course-accessibility';
-import { IfrnCourseBreadcrumbComponent } from './course-breadcrumb';
+import { IfrnCourseBreadcrumbBarComponent } from './course-breadcrumb-bar';
 
 export const IFRN_OPEN_COURSE_MENU_EVENT = 'ifrn:course-menu-open';
 export const IFRN_OPEN_COURSE_SUMMARY_EVENT = 'ifrn:course-open-summary';
@@ -50,18 +50,21 @@ interface A11yToggle {
 @Component({
     selector: 'ifrn-course-header',
     standalone: true,
-    imports: [CoreSharedModule, IfrnCourseBreadcrumbComponent],
+    imports: [CoreSharedModule, IfrnCourseBreadcrumbBarComponent],
     providers: [IfrnCalendarNavigationService],
     templateUrl: './course-header.html',
     styleUrls: ['./course-header.scss'],
     host: {
         '[attr.data-header-ready]': 'visible ? "true" : null',
+        '[attr.data-module-context]': 'moduleContext ? "true" : null',
     },
 })
 export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
     @Input() courseId = 0;
     @Input() courseTitle = '';
+    @Input() showBreadcrumb = true;
+    @Input() moduleContext = false;
     @Output() readonly openSummary = new EventEmitter<void>();
 
     profileOpen = false;
@@ -103,7 +106,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     private readonly calendar = inject(IfrnCalendarNavigationService);
     private readonly onSummaryRequest = (event: Event): void => {
         const detail = (event as CustomEvent<{ courseId?: number }>).detail;
-        if (detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
+        if (this.moduleContext || event.defaultPrevented || detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
             return;
         }
         event.preventDefault();
@@ -112,7 +115,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
     private readonly onHelpRequest = (event: Event): void => {
         const detail = (event as CustomEvent<{ courseId?: number }>).detail;
-        if (detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
+        if (this.moduleContext || event.defaultPrevented || detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
             return;
         }
         event.preventDefault();
@@ -190,7 +193,20 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     }
 
     get currentLanguageLabel(): string {
-        return this.supportedLanguages.find((lang) => lang.code === this.currentLanguage)?.label ?? 'Português - Brasil';
+        const current = this.supportedLanguages.find((lang) => lang.code === this.currentLanguage);
+
+        return this.formatLanguageOptionLabel(this.currentLanguage, current?.label ?? 'Português (Brasil)');
+    }
+
+    formatLanguageOptionLabel(code: IfrnSupportedLanguage, fallback: string): string {
+        if (code === 'pt-br') {
+            return 'Português (Brasil)';
+        }
+        if (code === 'en') {
+            return 'English (USA)';
+        }
+
+        return fallback;
     }
 
     get zoomLabel(): string {
@@ -238,7 +254,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
             return;
         }
 
-        if (typeof window !== 'undefined' && typeof CustomEvent === 'function' && this.courseId > 0) {
+        if (!this.moduleContext && typeof window !== 'undefined' && typeof CustomEvent === 'function' && this.courseId > 0) {
             const event = new CustomEvent(IFRN_OPEN_COURSE_MENU_EVENT, {
                 detail: { courseId: this.courseId },
                 cancelable: true,
@@ -723,10 +739,12 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
             source['name'],
             source['display_name'],
         ];
-        const name = nameCandidates.find((value): value is string => typeof value === 'string' && value.trim().length > 0)?.trim() || '';
+        const name = nameCandidates.find((value): value is string =>
+            typeof value === 'string' && value.trim().length > 0)?.trim() || '';
 
         const photoCandidates = [source['url_foto_150x200'], source['url_foto_75x100'], source['foto']];
-        const rawPhoto = photoCandidates.find((value): value is string => typeof value === 'string' && value.trim().length > 0) || '';
+        const rawPhoto = photoCandidates.find((value): value is string =>
+            typeof value === 'string' && value.trim().length > 0) || '';
 
         return {
             name,
@@ -768,8 +786,11 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         }
         if (backdrop) {
             animation.addAnimation(createAnimation().addElement(backdrop)
-                .fromTo('opacity', entering ? '0' : 'var(--backdrop-opacity)',
-                    entering ? 'var(--backdrop-opacity)' : '0'));
+                .fromTo(
+                    'opacity',
+                    entering ? '0' : 'var(--backdrop-opacity)',
+                    entering ? 'var(--backdrop-opacity)' : '0',
+                ));
         }
 
         return animation;

@@ -91,6 +91,9 @@ export class CoreNavigatorService {
 
     protected routesDepth: Record<string, number> = {};
     protected storedParams: Record<number, unknown> = {};
+    // BEGIN MoodleIFRN stored-param snapshot cache field
+    protected resolvedSnapshotParams = new WeakMap<ActivatedRouteSnapshot, Map<string, unknown>>();
+    // END MoodleIFRN stored-param snapshot cache field
     protected lastParamId = 0;
     protected static readonly STORED_PARAM_PREFIX = 'param-';
 
@@ -327,10 +330,11 @@ export class CoreNavigatorService {
      * @param route Current route.
      * @returns Value of the parameter, undefined if not found.
      */
+    // BEGIN MoodleIFRN stored-param snapshot origin
     protected getRouteSnapshotParam<T = unknown>(
         name: string,
         route?: ActivatedRoute,
-    ): { value: T; origin: 'query' | 'params' } | undefined {
+    ): { value: T; origin: 'query' | 'params'; snapshot: ActivatedRouteSnapshot } | undefined {
         if (!route) {
             return;
         }
@@ -346,7 +350,7 @@ export class CoreNavigatorService {
             }
 
             if (value !== undefined) {
-                return { value, origin };
+                return { value, origin, snapshot: route.snapshot };
             }
         }
 
@@ -367,12 +371,13 @@ export class CoreNavigatorService {
             let value = valueOrigin.value;
 
             if (valueOrigin.origin === 'query') {
-                value = this.getStoredParam(name, value, route) as T;
+                value = this.getStoredParam(name, value, valueOrigin.snapshot) as T;
             }
 
             return value;
         }
     }
+    // END MoodleIFRN stored-param snapshot origin
 
     /**
      * Get a number route param.
@@ -790,6 +795,14 @@ export class CoreNavigatorService {
             return value;
         }
 
+        // BEGIN MoodleIFRN stored-param snapshot cache read
+        const snapshot: ActivatedRouteSnapshot | undefined = route instanceof ActivatedRoute ? route.snapshot : route;
+        const cachedForSnapshot = snapshot ? this.resolvedSnapshotParams.get(snapshot) : undefined;
+        if (cachedForSnapshot?.has(value)) {
+            return cachedForSnapshot.get(value);
+        }
+        // END MoodleIFRN stored-param snapshot cache read
+
         let storedParam = this.storedParams[value];
 
         // Remove the parameter from our map if it's in there.
@@ -803,10 +816,26 @@ export class CoreNavigatorService {
             }
         }
 
-        // Override the param in the route so it's not retrieved again.
-        route.queryParams[name] = storedParam ?? value;
+        // BEGIN MoodleIFRN stored-param snapshot cache write
+        const resolved = storedParam ?? value;
+        if (snapshot && storedParam !== undefined) {
+            let map = this.resolvedSnapshotParams.get(snapshot);
+            if (!map) {
+                map = new Map<string, unknown>();
+                this.resolvedSnapshotParams.set(snapshot, map);
+            }
+            map.set(value, storedParam);
+        }
+        if (snapshot?.queryParams && Object.isExtensible(snapshot.queryParams)) {
+            try {
+                snapshot.queryParams[name] = resolved;
+            } catch {
+                // QueryParams pode ser readonly/frozen no Angular; o WeakMap preserva o valor.
+            }
+        }
 
-        return storedParam ?? value;
+        return resolved;
+        // END MoodleIFRN stored-param snapshot cache write
     }
 
     /**

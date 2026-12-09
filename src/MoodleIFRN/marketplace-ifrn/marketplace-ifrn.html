@@ -2,7 +2,7 @@
     @if (showTransition && !govBrUnavailable) {
         <ifrn-course-loading [message]="transitionCaption"
             [hint]="waitingBrowser ? 'Após autenticar no SUAP, volte ao app automaticamente.' : ''"
-            [logoUrl]="transitionLogoSrc" cancelLabel="Cancelar" [onCancel]="cancelTransition" />
+            [logoUrl]="transitionLogoSrc" [showCancel]="false" />
     }
 
     @if (accountIssue; as issue) {

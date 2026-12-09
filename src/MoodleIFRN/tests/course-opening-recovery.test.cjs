@@ -24,8 +24,11 @@ const scripts = Object.fromEntries([
     'navigation/navigation-policy',
     'navigation/open-native-course',
     'services_mobile/moodle-site.service',
+    'services_mobile/course-sso-browser',
     'moodle-open-course/moodle-open-course',
     'mobilemoodle/core_mobile/course-target',
+    'painel/painel-filters',
+    'painel/painel-native-model',
     'painel/painel',
 ].map(file => [file, compile(file)]));
 
@@ -39,6 +42,21 @@ function deferred() {
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+function enterReadyPanel(s, onDashboardReady = () => {}) {
+    Object.assign(s.panel, {
+        authService: { isAuthenticated: () => true },
+        painelAva: { stopProfileRefresh() {} },
+        suapProfileBrowser: { close() {} },
+        registerBridge() {},
+        clearMoodleTeacherNames() {},
+        loadNativeDashboard() {
+            this.nativeDashboard = { ready: true };
+            onDashboardReady();
+        },
+    });
+    s.panel.ionViewDidEnter();
+}
+
 /** Track a pending result without hanging the test when a regression leaves it unresolved. */
 function observe(promise) {
     const result = {};
@@ -47,14 +65,16 @@ function observe(promise) {
     return result;
 }
 
-function setup({ saved = true, navigationShell = false } = {}) {
+function setup({ saved = true, navigationShell = false, acceptCourseToken } = {}) {
     const values = new Map([['ifrn_painel_owner', 'student-a'], ['ifrn_username', 'student-a'], [epochKey, '1']]);
     const timers = new Map();
     const routeListeners = new Set();
     const routes = [];
+    const browsers = [];
     const loads = [];
     const overlay = { visible: false, messages: [] };
     const classes = new Set();
+    const panelPlatformReady = deferred();
     let now = 0;
     let nextNavigationId = 0;
     let courseNavigation;
@@ -183,7 +203,20 @@ function setup({ saved = true, navigationShell = false } = {}) {
             addEventListener() {},
             removeEventListener() {},
             documentElement: {
-                classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+                classList: {
+                    add: name => classes.add(name),
+                    remove: name => classes.delete(name),
+                    toggle(name, force) {
+                        const on = force ?? !classes.has(name);
+                        if (on) {
+                            classes.add(name);
+                        } else {
+                            classes.delete(name);
+                        }
+
+                        return on;
+                    },
+                },
             },
             querySelectorAll: () => [],
         },
@@ -207,7 +240,36 @@ function setup({ saved = true, navigationShell = false } = {}) {
     const module = load('services_mobile/moodle-site.service', {
         '@angular/core': { Injectable: () => type => type },
         '@angular/router': { NavigationStart, NavigationEnd, NavigationError, NavigationCancel, NavigationSkipped },
-        '@static/url': { CoreUrl: { sameDomainAndPath: (a, b) => a === b } },
+        '@static/url': { CoreUrl: {
+            sameDomainAndPath: (a, b) => a === b,
+            extractUrlParams: url => Object.fromEntries(new URL(url).searchParams),
+        } },
+        '@features/mainmenu/constants': { MAIN_MENU_HOME_PAGE_NAME: 'home' },
+        '@features/login/services/login-helper': { CoreLoginHelper: {
+            prepareForSSOLogin: async environment => environment + '/admin/tool/mobile/launch.php',
+        } },
+        '@services/urlschemes': { CoreCustomURLSchemes: {
+            isCustomURLToken: url => url.startsWith('moodlemobile://token='),
+            handleCustomURL: acceptCourseToken,
+        } },
+        '@singletons': { InAppBrowser: { create() {
+            const listeners = new Map();
+            const browser = {
+                listeners,
+                closed: 0,
+                close() { this.closed++; },
+                on: name => ({ subscribe: listener => {
+                    listeners.set(name, listener);
+
+                    return { unsubscribe: () => listeners.delete(name) };
+                } }),
+                emit: (name, url) => listeners.get(name)?.({ url }),
+            };
+            browsers.push(browser);
+
+            return browser;
+        } } },
+        './course-sso-browser': load('services_mobile/course-sso-browser'),
         '@services/sites': { CoreSites: sites },
         '@services/navigator': { CoreNavigator: navigator },
         '@services/config': { CoreConfig: { delete: async () => {} } },
@@ -248,9 +310,21 @@ function setup({ saved = true, navigationShell = false } = {}) {
         '@/MoodleIFRN/services_mobile/moodle-site.service': module,
         '@services/navigator': { CoreNavigator: navigator },
     });
-    const page = new MoodleOpenCoursePage();
-    Object.assign(page, { courseId, moodleSiteUrl: siteUrl });
+    function createBridge(id = courseId) {
+        return Object.assign(new MoodleOpenCoursePage(), { courseId: id, moodleSiteUrl: siteUrl });
+    }
+    const page = createBridge();
+    if (acceptCourseToken) {
+        service.checkPresencialSite = async () => ({ siteUrl, config: {} });
+        service.findSuapProvider = async () => ({ url: siteUrl + '/oauth2/login.php?id=42' });
+        service.painelAva.acquireCourseSsoBrowserLease = async () => () => {};
+    }
     const routerToken = Symbol();
+    const painelFilters = load('painel/painel-filters');
+    const painelNativeModel = load('painel/painel-native-model', {
+        '../mobilemoodle/core_mobile/course-target': load('mobilemoodle/core_mobile/course-target'),
+        './painel-filters': painelFilters,
+    });
     const { PainelPage } = load('painel/painel', {
         '@angular/core': {
             Component: () => type => type,
@@ -260,9 +334,13 @@ function setup({ saved = true, navigationShell = false } = {}) {
                 : (type === routerToken ? router : { stopProfileRefresh() {}, close() {} }),
         },
         '@angular/router': { Router: routerToken },
+        '@services/platform': { CorePlatform: { ready: () => panelPlatformReady.promise } },
+        '@/MoodleIFRN/services_mobile/painel-ava.service': { PainelAvaService: Symbol('PainelAvaService') },
         '@/MoodleIFRN/services_mobile/moodle-site.service': module,
+        '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => null },
         '@services/navigator': { CoreNavigator: navigator },
         '../mobilemoodle/core_mobile/course-target': load('mobilemoodle/core_mobile/course-target'),
+        './painel-native-model': painelNativeModel,
     });
     const panel = new PainelPage();
     const { ifrnMainMenuGuard } = load('navigation/navigation.guard', {
@@ -278,6 +356,8 @@ function setup({ saved = true, navigationShell = false } = {}) {
 
     return {
         service, page, panel, sites, courses, values, routes, loads, overlay, classes, routeListeners, timers, navigator,
+        createBridge, browsers,
+        panelPlatformReady,
         landingGuard: (url = '/main/home') => ifrnMainMenuGuard({}, { url }),
         open: (id = courseId, environment = siteUrl) => service.ensureSessionAndOpenCourse(id, environment),
         async advance(ms) {
@@ -668,6 +748,78 @@ test('a route that ends at the recovery page reports the failure without waiting
     assert.equal(s.routeListeners.size, 0);
 });
 
+for (const rejectLate of [false, true]) {
+    test(`retorno ao Painel cancela a validação A antes de iniciar B (${rejectLate ? 'rejeição' : 'resolução'} tardia)`, async () => {
+        const first = deferred();
+        const second = deferred();
+        const accepted = [];
+        const s = setup({ navigationShell: true, acceptCourseToken: url => {
+            accepted.push(url);
+
+            return accepted.length === 1 ? first.promise : second.promise;
+        } });
+        try {
+            await s.navigator.navigate(bridge);
+            const openingA = observe(s.page.startOAuthFlow({ resumeAfterSwitch: true }));
+            await tick();
+            assert.equal(s.browsers.length, 1);
+            s.browsers[0].emit('customscheme', 'moodlemobile://token=synthetic-a');
+            await tick();
+            assert.equal(accepted.length, 1);
+            assert.ok(s.service.cancelSilentCourseSso);
+            assert.equal(s.timers.size, 1, 'a validação no navegador possui um prazo');
+
+            s.page.ionViewWillLeave();
+            await s.navigator.navigate(painel);
+            await tick();
+            assert.ok('value' in openingA && !openingA.error, 'a tela abandonada ignora o cancelamento');
+            assert.equal(s.service.cancelSilentCourseSso, undefined, 'a saída deve encerrar o SSO pendente de A');
+            assert.equal(s.timers.size, 0);
+            assert.equal(s.browsers[0].listeners.size, 0);
+            assert.equal(s.browsers[0].closed, 1);
+            assert.equal(s.service.getPendingOpenCourse(), null);
+
+            await s.navigator.navigate(bridge);
+            const pageB = s.createBridge(otherCourseId);
+            const openingB = pageB.startOAuthFlow({ resumeAfterSwitch: true });
+            await tick();
+            assert.equal(s.overlay.visible, true);
+            if (rejectLate) {
+                first.reject(new Error('falha sintética tardia'));
+            } else {
+                first.resolve();
+            }
+            await tick();
+            assert.equal(s.overlay.visible, true);
+            assert.equal(s.navigator.getCurrentPath(), bridge);
+            assert.equal(pageB.formError, '');
+            assert.equal(s.page.formError, '');
+            assert.equal(s.routes.length, 0);
+            assert.equal(s.service.getPendingOpenCourse().courseId, otherCourseId);
+            assert.equal(s.browsers.length, 2);
+
+            s.browsers[1].emit('customscheme', 'moodlemobile://token=synthetic-b');
+            await tick();
+            second.resolve();
+            await openingB;
+            const resumed = s.service.resumePendingOAuthCourse();
+            await tick();
+            assert.equal(s.routes.length, 1);
+            s.routes[0].finish();
+            assert.equal(await resumed, true);
+            assert.equal(s.navigator.getCurrentPath(), `/main/home/course/${otherCourseId}`);
+            assert.equal(accepted.length, 2);
+            pageB.ngOnDestroy();
+            assert.equal(s.timers.size, 0);
+        } finally {
+            first.resolve();
+            second.resolve();
+            s.service.dismissCourseRecovery();
+            await tick();
+        }
+    });
+}
+
 test('a confirmed return to the panel retires the previous course even if its content is pending', async () => {
     const s = setup({ navigationShell: true });
     const oldContent = deferred();
@@ -712,6 +864,8 @@ test('a Router return to the panel cancels session restoration before course nav
     await tick();
 
     assert.equal(first.value, 'cancelled');
+    assert.equal(s.overlay.visible, true, 'keep the cover while the destination Panel is not ready');
+    enterReadyPanel(s);
     assert.equal(s.overlay.visible, false);
 
     const second = observe(s.open(otherCourseId));
@@ -724,6 +878,91 @@ test('a Router return to the panel cancels session restoration before course nav
     await tick();
     assert.equal(second.value, 'opened');
     assert.equal(s.service.lastSummary.openedCourseId, otherCourseId);
+});
+
+test('a completed Panel route keeps the shared cover until the Panel dashboard is ready', async () => {
+    const s = setup({ navigationShell: true });
+    let dashboardReady = false;
+    const hiddenStates = [];
+    const hideHandoff = s.service.hideNativeCourseHandoff.bind(s.service);
+    s.service.showNativeCourseHandoff(undefined, 'Carregando Painel AVA…');
+    s.service.hideNativeCourseHandoff = () => {
+        hiddenStates.push({ dashboardReady, visible: s.overlay.visible });
+        hideHandoff();
+    };
+
+    await s.navigator.navigate(painel);
+
+    assert.equal(s.overlay.visible, true,
+        'NavigationEnd must not expose the Marketplace while the Panel has not rendered its dashboard');
+    assert.equal(dashboardReady, false);
+
+    enterReadyPanel(s, () => { dashboardReady = true; });
+
+    assert.deepEqual(hiddenStates, [{ dashboardReady: true, visible: true }],
+        'the destination lifecycle must release the cover only after dashboard data is ready');
+    assert.equal(s.overlay.visible, false);
+});
+
+test('a successful Panel route keeps the cover through a real missing-dashboard result and shows retry state', async () => {
+    const s = setup({ navigationShell: true });
+    const panelRefreshes = [deferred(), deferred()];
+    let refreshIndex = 0;
+    const recoveredDashboard = {
+        diarios: [{
+            id: courseId,
+            fullname: 'Disciplina sintÃ©tica',
+            viewurl: `${siteUrl}/course/view.php?id=${courseId}`,
+            ambiente: { id: 3, titulo: 'AcadÃªmico' },
+        }],
+    };
+    let dashboard = recoveredDashboard;
+    Object.assign(s.panel, {
+        authService: { isAuthenticated: () => true },
+        painelAva: {
+            getDashboard: () => dashboard,
+            getProfile: () => null,
+            refreshSavedProfile: () => panelRefreshes[refreshIndex++].promise,
+            stopProfileRefresh() {},
+        },
+        suapProfileBrowser: { close() {} },
+        ngZone: { run: action => action() },
+    });
+
+    // Marketplace starts the cover before Angular creates and initializes the destination page.
+    s.service.showNativeCourseHandoff(undefined, 'Carregando Painel AVA…');
+    s.panel.ngOnInit();
+    assert.ok(s.panel.nativeDashboard, 'the initial cache read completed with synthetic data');
+    await s.navigator.navigate(painel);
+    assert.equal(s.overlay.visible, true, 'NavigationEnd must not dismiss the cover before Panel entry');
+
+    // A cache miss at destination entry exercises the real page/model path while the cover is pending.
+    dashboard = null;
+    s.panel.ionViewDidEnter();
+    assert.equal(s.panel.nativeDashboard, null, 'a missing cached dashboard must remain an unavailable state');
+    assert.equal(s.overlay.visible, false, 'the cover closes once the missing-data state is established');
+
+    const nativeTemplate = fs.readFileSync('src/MoodleIFRN/painel/painel-native.html', 'utf8');
+    const panelHost = fs.readFileSync('src/MoodleIFRN/painel/painel.html', 'utf8');
+    assert.match(panelHost, /\[data\]="nativeDashboard"/);
+    assert.match(nativeTemplate, /@if \(!data\(\)\) \{[\s\S]*?role="alert"[\s\S]*?Os dados do Painel[\s\S]*?Tentar novamente/);
+
+    // The existing retry handler rereads the real cache/model path and recovers when data appears.
+    dashboard = recoveredDashboard;
+    s.panel.onNativeRefresh();
+    assert.equal(s.panel.nativeDashboard.groups.diarios[0].moodle_course_id, courseId);
+
+    // An older profile-refresh callback may rebuild the Panel, but cannot dismiss a newer handoff.
+    s.service.showNativeCourseHandoff(undefined, 'Preparando nova tentativa…');
+    s.panelPlatformReady.resolve();
+    await tick();
+    assert.equal(refreshIndex, 2);
+    panelRefreshes[0].resolve(false);
+    await tick();
+    assert.equal(s.overlay.visible, true, 'the old Panel callback must not hide the newer attempt cover');
+    panelRefreshes[1].resolve(false);
+    await tick();
+    assert.equal(s.overlay.visible, true);
 });
 
 test('destroying the initiating panel during session lookup cancels before Moodle can activate the old course', async () => {

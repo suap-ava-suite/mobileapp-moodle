@@ -1,4 +1,4 @@
-/*!
+/* !
  * api-errors.ts
  * ----------------------------------------------------------------------------
  * Padroniza falhas da API para a UI.
@@ -11,9 +11,20 @@
  */
 import { MM } from './namespace';
 
-    /** Mensagem curta exibida ao usuário conforme o status HTTP. */
+    /**
+     * Seleciona a mensagem local exibida ao usuário.
+     *
+     * @param status Código HTTP ou zero para falha de rede.
+     * @param [detail] Detalhe remoto aceito por compatibilidade e ignorado na apresentação.
+     * @returns Mensagem específica para o status ou orientação genérica.
+     */
     function messageForStatus(status: number, detail?: string): string {
+        // Mantido na assinatura por compatibilidade; conteúdo remoto não é exibido.
+        void detail;
+
         switch (status) {
+            case 0:
+                return 'Falha de rede. Confira a conexão e tente novamente.';
             case 401:
             case 403:
                 return 'Sessão expirada. Entre novamente.';
@@ -32,16 +43,22 @@ import { MM } from './namespace';
             case 504:
                 return 'Tempo esgotado no servidor. A conexão está lenta ou o serviço não respondeu.';
             default:
-                if (status >= 500) {
-                    return 'Erro no servidor (' + status + '). Tente novamente em instantes.';
+                if (status >= 500 && status <= 599) {
+                    return 'Não foi possível carregar os dados do painel porque o servidor encontrou ' +
+                        'um erro. Tente novamente em instantes.';
                 }
 
-                // status 0 = falha de rede; outros 4xx usam detail se vier da API
-                return detail || 'Não foi possível carregar os dados do painel.';
+                // Respostas sem contrato local (inclusive 422) nunca exibem detail/message do servidor.
+                return 'Não foi possível carregar os dados do painel. Tente novamente.';
         }
     }
 
-    /** Título curto do card/tela de erro. */
+    /**
+     * Seleciona o título curto do card ou da tela de erro.
+     *
+     * @param status Código HTTP ou zero para falha de conexão.
+     * @returns Título local específico para o status ou título genérico.
+     */
     function titleForStatus(status: number): string {
         switch (status) {
             case 401:
@@ -63,7 +80,7 @@ import { MM } from './namespace';
             case 0:
                 return 'Falha de conexão';
             default:
-                if (status >= 500) {
+                if (status >= 500 && status <= 599) {
                     return 'Erro no servidor';
                 }
 
@@ -71,7 +88,12 @@ import { MM } from './namespace';
         }
     }
 
-    /** Erros transitórios (rede, timeout, 5xx) permitem retry na UI. */
+    /**
+     * Identifica os estados em que a UI oferece uma nova tentativa.
+     *
+     * @param status Código da falha, incluindo zero para falha de rede.
+     * @returns Verdadeiro para 0, 408, 429 ou códigos a partir de 500.
+     */
     function isRetryable(status: number): boolean {
         return status === 0 || status === 408 || status === 429 || status === 500 ||
             status === 502 || status === 503 || status === 504 || status >= 500;
@@ -79,7 +101,11 @@ import { MM } from './namespace';
 
     /**
      * Construtor de erro da API (não usa `class` para manter o padrão do bundle).
-     * Uso: `throw new MM.ApiError(401)` ou `new MM.ApiError(500, 'detalhe')`.
+     * O segundo argumento é mantido por compatibilidade, mas nunca é exibido.
+     * Uso: `throw new MM.ApiError(401)` ou `new MM.ApiError(500, detalhe)`.
+     *
+     * @param status Código da falha, convertido para número com zero como fallback.
+     * @param [detail] Detalhe remoto aceito por compatibilidade com os chamadores.
      */
     function ApiError(this: ApiErrorShape & Error, status: number, detail?: string): void {
         const code = Number(status) || 0;

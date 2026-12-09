@@ -1,4 +1,4 @@
-/*!
+/* !
  * app-sidebar.ts
  * ----------------------------------------------------------------------------
  * Cabeçalho IFRN26 + painéis laterais (perfil, ajuda, acessibilidade, filtros).
@@ -7,7 +7,6 @@
  * o painel #sidebar-modal. bindSidebar() liga os botões uma vez no boot.
  */
 import { App, postIfrnHostMessage } from './namespace';
-
 
     /** Rótulos exibidos no chip “FILTRADO POR:”. */
     const FILTER_LABELS: Record<string, string> = {
@@ -42,10 +41,21 @@ import { App, postIfrnHostMessage } from './namespace';
         label: FILTER_LABELS.allincludinghidden,
     };
 
+    /**
+     * Busca um elemento do menu pelo ID.
+     *
+     * @param id Identificador do elemento no DOM.
+     * @returns Elemento encontrado ou null.
+     */
     function getEl(id: string): HTMLElement | null {
         return document.getElementById(id);
     }
 
+    /**
+     * Atualiza o estado visual e aria-expanded dos botões do menu.
+     *
+     * @param type Tipo do painel lateral que foi aberto.
+     */
     function setActiveButton(type: SidebarModalType): void {
         document.querySelectorAll(actionSelector).forEach((el) => {
             el.classList.remove('active');
@@ -60,6 +70,9 @@ import { App, postIfrnHostMessage } from './namespace';
         }
     }
 
+    /**
+     * Remove o destaque e marca todos os acionadores do menu como recolhidos.
+     */
     function clearActiveButtons(): void {
         document.querySelectorAll(actionSelector).forEach((el) => {
             el.classList.remove('active');
@@ -67,6 +80,9 @@ import { App, postIfrnHostMessage } from './namespace';
         });
     }
 
+    /**
+     * Fecha o painel lateral, libera o conteúdo principal e restaura o foco no acionador disponível.
+     */
     function closeModal(): void {
         const modal = getEl('sidebar-modal');
 
@@ -78,12 +94,18 @@ import { App, postIfrnHostMessage } from './namespace';
         modalTrigger = null;
     }
 
+    /**
+     * Conecta os controles de acessibilidade ao painel recém-montado, quando disponíveis.
+     */
     function bindAccessibilityControls(): void {
         if (App.A11y?.bindPanel) {
             App.A11y.bindPanel();
         }
     }
 
+    /**
+     * Atualiza o texto do indicador de filtro com o rótulo da seleção ativa.
+     */
     function updateFilterChip(): void {
         const chip = getEl('sidebar-filter-situacao');
 
@@ -92,6 +114,9 @@ import { App, postIfrnHostMessage } from './namespace';
         }
     }
 
+    /**
+     * Restaura a seleção e conecta as ações de aplicar e limpar o filtro.
+     */
     function bindFilterControls(): void {
         const select = getEl('filter-situacao') as HTMLSelectElement | null;
         const apply = getEl('filter-apply');
@@ -138,7 +163,11 @@ import { App, postIfrnHostMessage } from './namespace';
         }
     }
 
-    /** Abre o modal lateral e conecta controles específicos (logout, a11y, filtro). */
+    /**
+     * Abre o modal lateral e conecta os controles específicos de cada painel.
+     *
+     * @param type Tipo do painel lateral e do template associado.
+     */
     function openModal(type: SidebarModalType): void {
         const meta = MODAL_META[type];
         const modal = getEl('sidebar-modal');
@@ -198,10 +227,15 @@ import { App, postIfrnHostMessage } from './namespace';
         }
     }
 
-    /** Sincroniza o filtro ativo com o que veio do dashboard (API). */
+    /**
+     * Usa o filtro do dashboard até que o usuário selecione um filtro local.
+     *
+     * @param dashboard Dados do Painel com a situação e o rótulo iniciais.
+     */
     function applyUserFilter(dashboard: DashboardData): void {
         if (userSelectedFilter) {
             updateFilterChip();
+
             return;
         }
         const situacao =

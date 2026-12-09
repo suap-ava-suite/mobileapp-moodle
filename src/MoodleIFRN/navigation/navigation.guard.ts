@@ -25,6 +25,7 @@ export const ifrnMainMenuGuard: CanActivateFn & CanActivateChildFn = (_route, st
 
     if (service.isIdentityMismatchPending() && recovery) {
         service.hideNativeCourseHandoff();
+
         return inject(Router).createUrlTree(['/login/moodle-open-course'], {
             queryParams: {
                 courseId: recovery.courseId, courseName: recovery.courseName, siteUrl: recovery.siteUrl, identityOnly: true,
@@ -94,6 +95,7 @@ export const ifrnReconnectGuard: CanActivateFn = () => {
     }
     service.setPendingOpenCourse(recovery);
     service.hideNativeCourseHandoff();
+
     return inject(Router).createUrlTree(['/login/moodle-open-course'], {
         queryParams: {
             courseId: recovery.courseId,

@@ -88,15 +88,37 @@ async function loadTemplates(): Promise<void> {
     return templatesReady;
 }
 
-async function loadDashboard(force: boolean): Promise<DashboardData> {
+async function loadDashboard(force: boolean, seq: number): Promise<DashboardData> {
     if (!force && App.dashboardCache) {
         return App.dashboardCache;
     }
 
-    App.dashboardCache =
-        await window.MobileMoodleApi.getDashboard(force);
+    const dashboard = await window.MobileMoodleApi.getDashboard(force);
+    if (seq === routeSeq) {
+        App.dashboardCache = dashboard;
+    }
 
-    return App.dashboardCache;
+    return dashboard;
+}
+
+/**
+ * Retorna apenas metadados conhecidos; mensagens de APIs podem conter dados sensíveis.
+ *
+ * @param error Erro de rota, possivelmente originado em uma resposta remota.
+ * @returns Nome conhecido e status HTTP validado, sem mensagem ou corpo remoto.
+ */
+function safeRouteErrorSummary(error: unknown): { name: string; status?: number } {
+    const safeNames = new Set(['ApiError', 'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'AbortError']);
+    const name = error instanceof Error && safeNames.has(error.name) ? error.name : 'UnknownError';
+    const statusValue = error && typeof error === 'object'
+        ? (error as { status?: unknown }).status
+        : undefined;
+    const status = typeof statusValue === 'number' && Number.isInteger(statusValue)
+        && statusValue >= 0 && statusValue <= 599
+        ? statusValue
+        : undefined;
+
+    return status === undefined ? { name } : { name, status };
 }
 
 /**
@@ -139,13 +161,7 @@ async function loadRoute(force: boolean): Promise<void> {
                 '[IFRN-ROUTER] Sessão do Painel AVA não encontrada.',
             );
 
-            App.showStatusError?.({
-                status: 401,
-                title: 'Acesso não autorizado',
-                message:
-                    'A sessão do Painel AVA não foi encontrada. Entre novamente pelo SUAP.',
-                retryable: false,
-            });
+            App.showStatusError?.(new MM.ApiError(401));
 
             return;
         }
@@ -162,7 +178,11 @@ async function loadRoute(force: boolean): Promise<void> {
              * ou diário SUAP.
              */
             App.showLoading?.('Localizando a disciplina…');
-            const dashboard = await loadDashboard(force);
+            const dashboard = await loadDashboard(force, seq);
+
+            if (seq !== routeSeq) {
+                return;
+            }
 
             App.showLoading?.('Abrindo o conteúdo do curso…');
 
@@ -184,7 +204,7 @@ async function loadRoute(force: boolean): Promise<void> {
 
         const dashboardStartedAt = performance.now();
         App.showLoading?.('Carregando seus cursos do Painel AVA…');
-        const dashboard = await loadDashboard(force);
+        const dashboard = await loadDashboard(force, seq);
         reportSuapDuration('panel-dashboard-ready', performance.now() - dashboardStartedAt);
 
         if (seq !== routeSeq) {
@@ -200,10 +220,7 @@ async function loadRoute(force: boolean): Promise<void> {
             return;
         }
 
-        console.error(
-            '[IFRN-ROUTER] Erro ao carregar rota.',
-            error,
-        );
+        console.error('[IFRN-ROUTER] Erro ao carregar rota.', safeRouteErrorSummary(error));
 
         App.showStatusError?.(error);
     }

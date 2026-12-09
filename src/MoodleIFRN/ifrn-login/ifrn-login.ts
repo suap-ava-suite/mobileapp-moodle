@@ -19,6 +19,7 @@ import { CoreNavigator } from '@services/navigator';
 /** Compatibilidade com links antigos e recuperação de conta dos cursos. */
 @Component({ selector: 'page-ifrn-login', templateUrl: './ifrn-login.html' })
 export class IfrnLoginPage implements OnInit {
+
     private readonly router = inject(Router);
 
     async ngOnInit(): Promise<void> {

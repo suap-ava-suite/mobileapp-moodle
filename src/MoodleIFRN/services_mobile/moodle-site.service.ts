@@ -860,6 +860,7 @@ export class MoodleSiteService {
         }
         this.ensurePainelRouteRegistered();
         document.documentElement.classList.add('ifrn-shell');
+        this.syncIfrnAvaSiteThemeClass();
         // Bootstrap após reload do Painel: cobre o WebView preto até a ponte/curso.
         if (shouldShowCourseHandoffOnBoot()) {
             this.showNativeCourseHandoff();
@@ -882,7 +883,14 @@ export class MoodleSiteService {
                 // enquanto a restauração da sessão ainda está pendente. O próprio
                 // sessionOpening ativo identifica o handoff cancelável.
                 const returnedToPanel = normalizeAppPath(path) === '/login/painel';
-                if (!returnedToPanel || !this.cancelCourseOpeningForPanelExit(false)) {
+                if (returnedToPanel) {
+                    // Keep the shared cover until the destination Panel has prepared its view.
+                    const cancelledOpening = this.cancelCourseOpeningForPanelExit(false, true);
+                    if (!cancelledOpening && this.cancelSilentCourseSso) {
+                        // A validação no InAppBrowser pode estar pendente antes de existir uma abertura nativa.
+                        this.dismissCourseRecovery();
+                    }
+                } else {
                     this.hideNativeCourseHandoff();
                 }
 
@@ -970,7 +978,7 @@ export class MoodleSiteService {
     };
 
     /** Cancela o handoff iniciado no Painel, sem deixar o Voltar nativo cair no Dashboard Moodle. */
-    private cancelCourseOpeningForPanelExit(navigate = true): boolean {
+    private cancelCourseOpeningForPanelExit(navigate = true, preserveHandoff = false): boolean {
         if (this.cancelledOpeningForPanelCourseId && this.isNativeCourseHandoffActive()) {
             return true;
         }
@@ -993,7 +1001,9 @@ export class MoodleSiteService {
         operation.attempt.cancel();
         this.clearPendingOpenCourse();
         this.clearCourseOriginFlags();
-        this.hideNativeCourseHandoff();
+        if (!preserveHandoff) {
+            this.hideNativeCourseHandoff();
+        }
         if (navigate) {
             this.redirectToPainelAva();
         }
@@ -1133,6 +1143,19 @@ export class MoodleSiteService {
         }
     }
 
+    /**
+     * Mantém a classe de tema DSGOV `ifrn-ava-site` ativa enquanto o site atual for um AVA IFRN,
+     * independentemente da flag de retorno ao Painel (`ifrn-course-context`).
+     */
+    syncIfrnAvaSiteThemeClass(): void {
+        if (typeof document === 'undefined' || !document.documentElement?.classList) {
+            return;
+        }
+        const site = CoreSites.getCurrentSite();
+        const activeIfrnSite = !!site && !site.isLoggedOut() && this.isCurrentSiteIfrn();
+        document.documentElement.classList.toggle('ifrn-ava-site', activeIfrnSite);
+    }
+
     /** Mantém a recuperação vinculada ao curso, mesmo após sua abertura. */
     getCourseRecoveryTarget(): MoodlePendingOpenCourse | null {
         const pending = this.getPendingOpenCourse();
@@ -1249,7 +1272,18 @@ export class MoodleSiteService {
             console.log(SITE_LOG, 'IAB exit');
         });
 
+        CoreEvents.on(CoreEvents.SITE_UPDATED, () => {
+            this.syncIfrnAvaSiteThemeClass();
+        });
+        CoreEvents.on(CoreEvents.LOGOUT, () => {
+            this.syncIfrnAvaSiteThemeClass();
+        });
+        CoreEvents.on(CoreEvents.SESSION_EXPIRED, () => {
+            this.syncIfrnAvaSiteThemeClass();
+        });
+
         CoreEvents.on(CoreEvents.LOGIN, () => {
+            this.syncIfrnAvaSiteThemeClass();
             if (this.courseSessionQuarantined) {
                 return;
             }
@@ -1377,6 +1411,7 @@ export class MoodleSiteService {
      */
     private markCourseOriginFromPainel(courseId: number): void {
         document.documentElement.classList.add('ifrn-course-context');
+        this.syncIfrnAvaSiteThemeClass();
         sessionStorage.setItem(COURSE_ORIGIN_KEY, 'painel');
         sessionStorage.setItem(COURSE_ORIGIN_ID_KEY, String(courseId));
         this.courseOpenedFromPainel = false;
@@ -1444,6 +1479,7 @@ export class MoodleSiteService {
      * Reage a cada NavigationEnd. Sem flags → no-op (Dashboard Moodle intacto).
      */
     private handleCourseNavEnd(url: string): void {
+        this.syncIfrnAvaSiteThemeClass();
         const path = normalizeAppPath(url);
         if (this.cancelledCourseId && isCourseIndexPath(path, this.cancelledCourseId)) {
             this.clearCourseOriginFlags();

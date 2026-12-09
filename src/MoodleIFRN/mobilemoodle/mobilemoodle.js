@@ -24,19 +24,11 @@
   }
 
   // src/MoodleIFRN/mobilemoodle/core_mobile/api-errors.ts
-  /*!
-   * api-errors.ts
-   * ----------------------------------------------------------------------------
-   * Padroniza falhas da API para a UI.
-   *
-   * - messageForStatus / titleForStatus → textos amigáveis por código HTTP
-   * - isRetryable → decide se mostra botão “Tentar novamente”
-   * - ApiError → construtor estilo Error com status, title, message, retryable
-   *
-   * Exposto em MM para os outros módulos (api-http, app-status…).
-   */
   function messageForStatus(status, detail) {
+    void detail;
     switch (status) {
+      case 0:
+        return "Falha de rede. Confira a conex\xE3o e tente novamente.";
       case 401:
       case 403:
         return "Sess\xE3o expirada. Entre novamente.";
@@ -55,10 +47,10 @@
       case 504:
         return "Tempo esgotado no servidor. A conex\xE3o est\xE1 lenta ou o servi\xE7o n\xE3o respondeu.";
       default:
-        if (status >= 500) {
-          return "Erro no servidor (" + status + "). Tente novamente em instantes.";
+        if (status >= 500 && status <= 599) {
+          return "N\xE3o foi poss\xEDvel carregar os dados do painel porque o servidor encontrou um erro. Tente novamente em instantes.";
         }
-        return detail || "N\xE3o foi poss\xEDvel carregar os dados do painel.";
+        return "N\xE3o foi poss\xEDvel carregar os dados do painel. Tente novamente.";
     }
   }
   function titleForStatus(status) {
@@ -82,7 +74,7 @@
       case 0:
         return "Falha de conex\xE3o";
       default:
-        if (status >= 500) {
+        if (status >= 500 && status <= 599) {
           return "Erro no servidor";
         }
         return "Algo deu errado";
@@ -1130,16 +1122,6 @@
   };
 
   // src/MoodleIFRN/mobilemoodle/core_mobile/app-utils.ts
-  /*!
-   * app-utils.ts
-   * ----------------------------------------------------------------------------
-   * Utilitários de UI compartilhados pelo App:
-   * - descobrir pasta dos assets (logo, pages/*.html)
-   * - escapeHtml / iniciais do nome
-   * - clonar <template id="tpl-…">
-   * - fetchText de partials HTML
-   * - URL de volta ao login IFRN
-   */
   function resolveAssetBase() {
     const scripts = document.getElementsByTagName("script");
     for (let i = scripts.length - 1; i >= 0; i -= 1) {
@@ -1303,14 +1285,8 @@
   App.fetchText = fetchText;
 
   // src/MoodleIFRN/mobilemoodle/core_mobile/app-status.ts
-  /*!
-   * app-status.ts
-   * ----------------------------------------------------------------------------
-   * Estados visuais enquanto a rota carrega ou falha:
-   * - splash / loading enquanto os dados são carregados
-   * - not found (hash inválido)
-   * - erro HTTP / rede (template tpl-error-page ou fallback simples)
-   */
+  var GENERIC_ERROR_TITLE = "Algo deu errado";
+  var GENERIC_ERROR_MESSAGE = "N\xE3o foi poss\xEDvel carregar os dados do painel. Tente novamente.";
   var SPLASH_GAUGE_SVG = '<div class="ava-splash__gauge" aria-hidden="true"><svg class="ava-splash__gauge-svg" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="ava-splash-gauge-grad" gradientUnits="userSpaceOnUse" x1="60" y1="6" x2="60" y2="114"><stop offset="0%" stop-color="#61c924"></stop><stop offset="55%" stop-color="#098e95"></stop><stop offset="100%" stop-color="#0b6064"></stop></linearGradient></defs><circle class="ava-splash__gauge-track" cx="60" cy="60" r="54"></circle><circle class="ava-splash__gauge-arc" cx="60" cy="60" r="54"></circle></svg></div>';
   function buildSplashBrand(logoSrc) {
     return '<div class="ava-splash__brand">' + SPLASH_GAUGE_SVG + '<img class="ava-splash__logo" src="' + logoSrc + '" alt="Painel AVA"></div>';
@@ -1330,11 +1306,11 @@
       App.loadRoute?.(true);
     });
   }
-  function showErrorFallback(message, canRetry) {
+  function showErrorFallback(message, canRetry, title = "N\xE3o foi poss\xEDvel abrir o painel") {
     if (!App.content) {
       return;
     }
-    App.content.innerHTML = '<div class="page-error"><h3>N\xE3o foi poss\xEDvel abrir o painel</h3><p>' + App.escapeHtml(message) + "</p>" + (canRetry ? '<ion-button id="retry-load" color="primary">Tentar novamente</ion-button>' : "") + "</div>";
+    App.content.innerHTML = '<div class="page-error"><h3>' + App.escapeHtml(title) + "</h3><p>" + App.escapeHtml(message) + "</p>" + (canRetry ? '<ion-button id="retry-load" color="primary">Tentar novamente</ion-button>' : "") + "</div>";
     bindRetry(document.getElementById("retry-load"));
   }
   function showNotFound() {
@@ -1347,25 +1323,25 @@
     }
     const page = App.cloneTemplate?.("tpl-not-found");
     if (!page || !App.content) {
-      showErrorFallback("O endere\xE7o que voc\xEA tentou abrir n\xE3o existe ou foi removido.", false);
+      showErrorFallback("O endere\xE7o que voc\xEA tentou abrir n\xE3o existe ou foi removido.", false, "N\xE3o encontrada");
       return;
     }
     App.content.innerHTML = "";
     App.content.appendChild(page);
   }
   function showStatusError(error) {
-    const err = error;
-    const status = err && typeof err.status === "number" ? err.status : 0;
-    const message = err && err.message || "Erro inesperado.";
-    const errorTitle = err && err.title || "Algo deu errado";
-    const canRetry = err && typeof err.retryable === "boolean" ? err.retryable : status === 0 || status === 408 || status >= 500;
+    const isApiError2 = error instanceof MM.ApiError;
+    const status = isApiError2 ? error.status : 0;
+    const message = isApiError2 ? MM.messageForStatus(status) : GENERIC_ERROR_MESSAGE;
+    const errorTitle = isApiError2 ? MM.titleForStatus(status) : GENERIC_ERROR_TITLE;
+    const canRetry = isApiError2 && MM.isRetryable(status);
     if (status === 404) {
       showNotFound();
       return;
     }
     const page = App.cloneTemplate?.("tpl-error-page");
     if (!page || !App.content) {
-      showErrorFallback(message, canRetry);
+      showErrorFallback(message, canRetry, errorTitle);
       return;
     }
     if (App.title) {
@@ -1619,8 +1595,12 @@
       autoinscricoes: Array.isArray(autoinscricoes) ? autoinscricoes : []
     };
   }
+  function nonBlankName(value) {
+    return typeof value === "string" ? value.trim() : "";
+  }
   function itemName(item) {
-    return item.name || item.fullname || "Curso " + (item.id || "");
+    const name = nonBlankName(item.name) || nonBlankName(item.fullname);
+    return name || (item.id ? "Curso " + item.id : "Curso");
   }
   function itemEnv(item) {
     return item.moodle || item.environment || item.ambiente && item.ambiente.titulo || "AVA Acad\xEAmico";
@@ -1656,7 +1636,10 @@
       target.classList.toggle("painel-card-details-info-favourite", !active);
       target.classList.toggle("painel-card-details-info-unfavourite", active);
       target.setAttribute("aria-pressed", String(active));
-      target.setAttribute("aria-label", (active ? "Remover dos favoritos: " : "Adicionar aos favoritos: ") + itemName(course));
+      target.setAttribute(
+        "aria-label",
+        (active ? "Remover dos favoritos: " : "Adicionar aos favoritos: ") + itemName(course)
+      );
       target.querySelector("ion-icon")?.setAttribute("name", active ? "star" : "star-outline");
     };
     button.dataset.favouriteKey = key || "";
@@ -2032,8 +2015,9 @@
     });
   }
   function renderCurso(course, dashboard) {
+    const courseTitle = nonBlankName(course.name) || "Curso";
     if (App.title) {
-      App.title.textContent = course.name || "Curso";
+      App.title.textContent = courseTitle;
     }
     if (App.subtitle) {
       App.subtitle.textContent = "Painel AVA";
@@ -2054,10 +2038,10 @@
     const progressText = document.getElementById("curso-progress-text");
     const progressLabel = document.getElementById("curso-progress-label");
     if (breadcrumb) {
-      breadcrumb.textContent = course.name || "";
+      breadcrumb.textContent = courseTitle;
     }
     if (title) {
-      title.textContent = course.name || "";
+      title.textContent = courseTitle;
     }
     if (teacher) {
       teacher.textContent = course.teacher || "\u2014";
@@ -2124,7 +2108,7 @@
         topicIndex.textContent = String(index + 1);
       }
       if (topicName) {
-        topicName.textContent = section.name || "T\xF3pico " + (index + 1);
+        topicName.textContent = nonBlankName(section.name) || "T\xF3pico " + (index + 1);
       }
       const count = activities.length;
       if (countEl) {
@@ -2222,12 +2206,22 @@
     });
     return templatesReady;
   }
-  async function loadDashboard(force) {
+  async function loadDashboard(force, seq) {
     if (!force && App.dashboardCache) {
       return App.dashboardCache;
     }
-    App.dashboardCache = await window.MobileMoodleApi.getDashboard(force);
-    return App.dashboardCache;
+    const dashboard = await window.MobileMoodleApi.getDashboard(force);
+    if (seq === routeSeq) {
+      App.dashboardCache = dashboard;
+    }
+    return dashboard;
+  }
+  function safeRouteErrorSummary(error) {
+    const safeNames = /* @__PURE__ */ new Set(["ApiError", "Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "AbortError"]);
+    const name = error instanceof Error && safeNames.has(error.name) ? error.name : "UnknownError";
+    const statusValue = error && typeof error === "object" ? error.status : void 0;
+    const status = typeof statusValue === "number" && Number.isInteger(statusValue) && statusValue >= 0 && statusValue <= 599 ? statusValue : void 0;
+    return status === void 0 ? { name } : { name, status };
   }
   async function loadRoute(force) {
     const routeStartedAt = performance.now();
@@ -2251,12 +2245,7 @@
         console.warn(
           "[IFRN-ROUTER] Sess\xE3o do Painel AVA n\xE3o encontrada."
         );
-        App.showStatusError?.({
-          status: 401,
-          title: "Acesso n\xE3o autorizado",
-          message: "A sess\xE3o do Painel AVA n\xE3o foi encontrada. Entre novamente pelo SUAP.",
-          retryable: false
-        });
+        App.showStatusError?.(new MM.ApiError(401));
         return;
       }
       console.debug(
@@ -2265,7 +2254,10 @@
       );
       if (route.name === "curso") {
         App.showLoading?.("Localizando a disciplina\u2026");
-        const dashboard2 = await loadDashboard(force);
+        const dashboard2 = await loadDashboard(force, seq);
+        if (seq !== routeSeq) {
+          return;
+        }
         App.showLoading?.("Abrindo o conte\xFAdo do curso\u2026");
         const course = await window.MobileMoodleApi.getCourse(route.courseId, force);
         if (seq !== routeSeq) {
@@ -2280,7 +2272,7 @@
       }
       const dashboardStartedAt = performance.now();
       App.showLoading?.("Carregando seus cursos do Painel AVA\u2026");
-      const dashboard = await loadDashboard(force);
+      const dashboard = await loadDashboard(force, seq);
       reportSuapDuration("panel-dashboard-ready", performance.now() - dashboardStartedAt);
       if (seq !== routeSeq) {
         return;
@@ -2293,10 +2285,7 @@
       if (seq !== routeSeq) {
         return;
       }
-      console.error(
-        "[IFRN-ROUTER] Erro ao carregar rota.",
-        error
-      );
+      console.error("[IFRN-ROUTER] Erro ao carregar rota.", safeRouteErrorSummary(error));
       App.showStatusError?.(error);
     }
   }
@@ -2304,14 +2293,6 @@
   App.loadRoute = loadRoute;
 
   // src/MoodleIFRN/mobilemoodle/core_mobile/app-accessibility.ts
-  /*!
-   * app-accessibility.ts
-   * ----------------------------------------------------------------------------
-   * Preferências de acessibilidade espelhando o Painel AVA / theme_ifrn25.
-   *
-   * Estado em localStorage (chave ifrn_a11y_prefs).
-   * applyToBody() aplica classes CSS no <body> (ex.: color_mode_high_contrast).
-   */
   var STORAGE_KEY = "ifrn_a11y_prefs";
   var BOOL_KEYS = [
     "dyslexia_friendly",
@@ -2500,14 +2481,6 @@
   };
 
   // src/MoodleIFRN/mobilemoodle/core_mobile/app-sidebar.ts
-  /*!
-   * app-sidebar.ts
-   * ----------------------------------------------------------------------------
-   * Cabeçalho IFRN26 + painéis laterais (perfil, ajuda, acessibilidade, filtros).
-   *
-   * openModal(type) clona o template correspondente (tpl-modal-*) e preenche
-   * o painel #sidebar-modal. bindSidebar() liga os botões uma vez no boot.
-   */
   var FILTER_LABELS = {
     inprogress: "Em andamento",
     allincludinghidden: "Todos os di\xE1rios",
@@ -2776,20 +2749,6 @@
   }
 
   // src/MoodleIFRN/mobilemoodle/core_mobile/app-keyboard.ts
-  /*!
-   * app-keyboard.ts
-   * ----------------------------------------------------------------------------
-   * Dois papéis:
-   *   1) Safe-area (status bar / notch) → CSS vars --ion-safe-area-*
-   *   2) Altura do teclado virtual → --keyboard-height + classe .keyboard-is-open
-   *
-   * Android nativo (Cordova):
-   *   - Preferência: cordova-plugin-insets (window.totalpave.Inset), igual ao core Moodle
-   *   - Fallback: ~24px só se Cordova existir e o inset vier 0
-   *
-   * Browser / DevTools (“console mobile”):
-   *   - NÃO força padding no topo (não há status bar sobrepondo o WebView)
-   */
   var KEYBOARD_THRESHOLD = 80;
   var ANDROID_STATUS_BAR_FALLBACK_PX = 24;
   var INSET_MASK_SYSTEM_AND_CUTOUT = 64 | 2;

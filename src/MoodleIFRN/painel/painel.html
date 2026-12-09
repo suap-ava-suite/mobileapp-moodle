@@ -22,7 +22,7 @@
             <ion-toolbar>
                 <ion-buttons slot="start">
                     <ion-button aria-label="Voltar ao Painel" (click)="closeInternalPageScreen()">
-                        <ion-icon name="arrow-back-outline" slot="icon-only"></ion-icon>
+                        <ion-icon name="arrow-back-outline" slot="icon-only" />
                     </ion-button>
                 </ion-buttons>
                 <ion-title>{{ internalPageTitle }}</ion-title>
@@ -31,12 +31,12 @@
         <ion-content class="suap-profile-screen__content" [fullscreen]="true">
             @if (internalPageLoading) {
                 <div class="suap-profile-screen__state" role="status" aria-live="polite">
-                    <ion-spinner name="crescent" aria-label="Carregando conteúdo"></ion-spinner>
+                    <ion-spinner name="crescent" aria-label="Carregando conteúdo" />
                     <p>Abrindo {{ internalPageTitle }}…</p>
                 </div>
             } @else if (internalPageError) {
                 <div class="suap-profile-screen__state" role="alert">
-                    <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+                    <ion-icon name="alert-circle-outline" aria-hidden="true" />
                     <p>{{ internalPageError }}</p>
                     <div class="suap-profile-screen__actions">
                         <ion-button expand="block" (click)="retryInternalPage()">Tentar novamente</ion-button>

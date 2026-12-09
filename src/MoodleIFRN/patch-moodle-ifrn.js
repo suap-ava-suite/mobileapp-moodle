@@ -25,8 +25,10 @@ const FILES = {
     loginModule: path.join(PROJECT_ROOT, 'src/core/features/login/login.module.ts'),
     mainMenuModule: path.join(PROJECT_ROOT, 'src/core/features/mainmenu/mainmenu.module.ts'),
     courseIndex: path.join(PROJECT_ROOT, 'src/core/features/course/pages/index/index.ts'),
+    courseContents: path.join(PROJECT_ROOT, 'src/core/features/course/pages/contents/contents.ts'),
     courseFormat: path.join(PROJECT_ROOT, 'src/core/features/course/components/course-format/course-format.ts'),
     courseIndexTemplate: path.join(PROJECT_ROOT, 'src/core/features/course/components/course-index/course-index.html'),
+    coreNavigator: path.join(PROJECT_ROOT, 'src/core/services/navigator.ts'),
     angularJson: path.join(PROJECT_ROOT, 'angular.json'),
     gulpfile: path.join(PROJECT_ROOT, 'gulpfile.js'),
     packageJson: path.join(PROJECT_ROOT, 'package.json'),
@@ -539,49 +541,69 @@ const INDEX_LOGOUT_TRANSITION_BLOCK = `${MARKER.logoutTransitionStart}
                 }
                 var style = document.createElement('style');
                 style.id = 'ifrn-logout-transition-style';
-                style.textContent = '@keyframes ifrn-logout-spin{to{transform:rotate(360deg)}}';
+                style.textContent = '@keyframes ifrn-logout-spin{to{transform:rotate(360deg)}}'
+                    + '#ifrn-logout-transition{flex-direction:column;gap:1rem;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}'
+                    + '#ifrn-logout-transition .ifrn-logout-brand{width:min(164px,44vw)}'
+                    + '#ifrn-logout-transition .ifrn-logout-logo{width:74%;height:74%}'
+                    + '@media(max-width:767.98px){#ifrn-logout-transition{padding:20px 16px calc(24px + env(safe-area-inset-bottom));gap:0.85rem}'
+                    + '#ifrn-logout-transition .ifrn-logout-brand{width:min(152px,44vw)}'
+                    + '#ifrn-logout-transition .ifrn-logout-logo{width:86%;height:86%}'
+                    + '#ifrn-logout-transition .ifrn-logout-track{stroke-width:3.5}'
+                    + '#ifrn-logout-transition .ifrn-logout-arc{stroke-width:4.5}}'
+                    + '@media(max-width:900px) and (orientation:landscape){#ifrn-logout-transition.ifrn-logout-splash'
+                    + '{flex-direction:row;flex-wrap:wrap;align-content:center}#ifrn-logout-transition .ifrn-logout-brand{width:132px}}'
+                    + '#ifrn-logout-transition .ifrn-logout-spinner{animation:ifrn-logout-spin 1.1s linear infinite}'
+                    + '@media(prefers-reduced-motion:reduce){#ifrn-logout-transition .ifrn-logout-spinner{animation:none;opacity:0.9}}';
                 (document.head || document.documentElement).appendChild(style);
                 var overlay = document.createElement('div');
                 overlay.id = 'ifrn-logout-transition';
+                overlay.className = 'ifrn-logout-splash';
                 overlay.setAttribute('role', 'status');
                 overlay.setAttribute('aria-live', 'polite');
                 overlay.setAttribute('aria-busy', 'true');
                 overlay.setAttribute('aria-label', 'Saindo da conta…');
-                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.85rem;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));text-align:center;background:#ffffff;color:#333333;color-scheme:light;font-family:"Rawline",Roboto,sans-serif';
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;text-align:center;background:#ffffff;color:#333333;color-scheme:light;font-family:"Rawline",Roboto,sans-serif';
                 overlay.style.backgroundColor = '#ffffff';
                 overlay.style.color = '#333333';
                 var brand = document.createElement('div');
                 brand.setAttribute('aria-hidden', 'true');
-                brand.style.cssText = 'position:relative;width:min(120px,36vw);height:min(120px,36vw);aspect-ratio:1;display:grid;place-items:center;flex:0 0 auto;isolation:isolate';
+                brand.className = 'ifrn-logout-brand';
+                brand.style.cssText = 'position:relative;aspect-ratio:1;display:grid;place-items:center;flex:0 0 auto;isolation:isolate';
                 var svgNs = 'http://www.w3.org/2000/svg';
                 var spinner = document.createElementNS(svgNs, 'svg');
-                spinner.setAttribute('viewBox', '0 0 64 64');
+                spinner.setAttribute('viewBox', '0 0 120 120');
                 spinner.setAttribute('aria-hidden', 'true');
-                spinner.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;animation:ifrn-logout-spin 0.75s linear infinite';
-                var circle = document.createElementNS(svgNs, 'circle');
-                circle.setAttribute('cx', '32');
-                circle.setAttribute('cy', '32');
-                circle.setAttribute('r', '26');
-                circle.setAttribute('fill', 'transparent');
-                circle.setAttribute('stroke', '#1351b4');
-                circle.setAttribute('stroke-width', '4');
-                circle.setAttribute('stroke-dasharray', '128');
-                circle.setAttribute('stroke-dashoffset', '82');
-                spinner.appendChild(circle);
+                spinner.setAttribute('class', 'ifrn-logout-spinner');
+                spinner.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+                var track = document.createElementNS(svgNs, 'circle');
+                track.setAttribute('class', 'ifrn-logout-track');
+                track.setAttribute('cx', '60');
+                track.setAttribute('cy', '60');
+                track.setAttribute('r', '54');
+                track.setAttribute('fill', 'none');
+                track.setAttribute('stroke', 'rgba(19,81,180,0.14)');
+                track.setAttribute('stroke-width', '4');
+                var arc = track.cloneNode(false);
+                arc.setAttribute('class', 'ifrn-logout-arc');
+                arc.setAttribute('stroke', '#1351b4');
+                arc.setAttribute('stroke-width', '5');
+                arc.setAttribute('stroke-dasharray', '68 271');
+                arc.setAttribute('stroke-linecap', 'round');
+                spinner.appendChild(track);
+                spinner.appendChild(arc);
                 brand.appendChild(spinner);
                 var logo = document.createElement('img');
                 logo.src = 'mobilemoodle/static/theme/ifrn/img/splash-logo.png';
                 logo.alt = '';
-                logo.style.cssText = 'position:relative;width:68%;height:68%;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#ffffff;box-shadow:0 2px 10px rgba(7,29,65,0.12);z-index:1';
+                logo.className = 'ifrn-logout-logo';
+                logo.style.cssText = 'position:relative;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#ffffff;box-shadow:0 2px 10px rgba(7,29,65,0.12);z-index:1';
                 logo.style.borderRadius = '50%';
-                logo.style.width = '68%';
-                logo.style.height = '68%';
                 logo.onerror = function () { logo.style.display = 'none'; };
                 brand.appendChild(logo);
                 var caption = document.createElement('p');
                 caption.setAttribute('data-ifrn-logout-caption', 'true');
                 caption.textContent = 'Saindo da conta…';
-                caption.style.cssText = 'margin:0;padding-inline:8px;font-size:0.9375rem;font-weight:600;color:#333333';
+                caption.style.cssText = 'margin:0;padding-inline:8px;font-size:1rem;font-weight:600;color:#333333';
                 overlay.appendChild(brand);
                 overlay.appendChild(caption);
                 (document.body || document.documentElement).appendChild(overlay);
@@ -624,6 +646,138 @@ function patchIndexLogoutTransition() {
     content = content.replace(appRootAnchor, `${INDEX_LOGOUT_TRANSITION_BLOCK}\n    ${appRootAnchor}`);
     writeFile(FILES.indexHtml, content);
     console.log('✔ index.html — cobertura de transição de logout aplicada');
+}
+
+/**
+ * Corrige bug do núcleo Moodle Mobile em `CoreNavigatorService.getStoredParam`:
+ * `getRouteParam` passava `ActivatedRoute` (onde `queryParams` é um Observable)
+ * e apagava `this.storedParams['param-N']` na primeira leitura, fazendo uma 2ª leitura
+ * retornar a string literal `'param-N'` (causando `Cannot use 'in' operator to search
+ * for 'courseformatoptions' in param-13`).
+ *
+ * Mantém um `WeakMap<ActivatedRouteSnapshot, Map<string, unknown>>` vinculado ao snapshot
+ * exato da rota onde o parâmetro foi encontrado (sem vazamento de memória e sem depender
+ * de mutar `Observable` ou `queryParams` readonly).
+ */
+function patchNavigatorStoredParamsSource(content) {
+    const eol = content.includes('\r\n') ? '\r\n' : '\n';
+    let normalized = content.replace(/\r\n/g, '\n');
+
+    const alreadyHasCacheField = normalized.includes('// BEGIN MoodleIFRN stored-param snapshot cache field');
+    const alreadyHasSnapshotReturn = normalized.includes('// BEGIN MoodleIFRN stored-param snapshot origin');
+    const alreadyHasGetStoredRead = normalized.includes('// BEGIN MoodleIFRN stored-param snapshot cache read');
+    const alreadyHasGetStoredWrite = normalized.includes('// BEGIN MoodleIFRN stored-param snapshot cache write');
+
+    if (alreadyHasCacheField && alreadyHasSnapshotReturn && alreadyHasGetStoredRead && alreadyHasGetStoredWrite) {
+        return content;
+    }
+
+    if (!alreadyHasCacheField) {
+        const fieldAnchor = '    protected storedParams: Record<number, unknown> = {};';
+        if (!normalized.includes(fieldAnchor)) {
+            throw new Error('Não foi possível localizar `storedParams` em src/core/services/navigator.ts.');
+        }
+        normalized = normalized.replace(
+            fieldAnchor,
+            `${fieldAnchor}\n    // BEGIN MoodleIFRN stored-param snapshot cache field\n    protected resolvedSnapshotParams = new WeakMap<ActivatedRouteSnapshot, Map<string, unknown>>();\n    // END MoodleIFRN stored-param snapshot cache field`,
+        );
+    }
+
+    if (!alreadyHasSnapshotReturn) {
+        const snapshotBlock = `    protected getRouteSnapshotParam<T = unknown>(\n        name: string,\n        route?: ActivatedRoute,\n    ): { value: T; origin: 'query' | 'params' } | undefined {\n        if (!route) {\n            return;\n        }\n\n        let origin: 'query' | 'params' = 'query';\n\n        if (route.snapshot) {\n            let value = route.snapshot.queryParams[name];\n\n            if (value === undefined) {\n                value = route.snapshot.params[name];\n                origin = 'params';\n            }\n\n            if (value !== undefined) {\n                return { value, origin };\n            }\n        }\n\n        return this.getRouteSnapshotParam(name, route.parent || undefined);\n    }\n\n    /**\n     * Get a parameter for the current route.\n     *\n     * @param name Name of the parameter.\n     * @returns Value of the parameter, undefined if not found.\n     */\n    getRouteParam<T = string>(name: string): T | undefined {\n        const route = this.getCurrentRoute();\n\n        const valueOrigin = this.getRouteSnapshotParam<T>(name, route);\n        if (valueOrigin) {\n            let value = valueOrigin.value;\n\n            if (valueOrigin.origin === 'query') {\n                value = this.getStoredParam(name, value, route) as T;\n            }\n\n            return value;\n        }\n    }`;
+
+        const patchedSnapshotBlock = `    // BEGIN MoodleIFRN stored-param snapshot origin\n    protected getRouteSnapshotParam<T = unknown>(\n        name: string,\n        route?: ActivatedRoute,\n    ): { value: T; origin: 'query' | 'params'; snapshot: ActivatedRouteSnapshot } | undefined {\n        if (!route) {\n            return;\n        }\n\n        let origin: 'query' | 'params' = 'query';\n\n        if (route.snapshot) {\n            let value = route.snapshot.queryParams[name];\n\n            if (value === undefined) {\n                value = route.snapshot.params[name];\n                origin = 'params';\n            }\n\n            if (value !== undefined) {\n                return { value, origin, snapshot: route.snapshot };\n            }\n        }\n\n        return this.getRouteSnapshotParam(name, route.parent || undefined);\n    }\n\n    /**\n     * Get a parameter for the current route.\n     *\n     * @param name Name of the parameter.\n     * @returns Value of the parameter, undefined if not found.\n     */\n    getRouteParam<T = string>(name: string): T | undefined {\n        const route = this.getCurrentRoute();\n\n        const valueOrigin = this.getRouteSnapshotParam<T>(name, route);\n        if (valueOrigin) {\n            let value = valueOrigin.value;\n\n            if (valueOrigin.origin === 'query') {\n                value = this.getStoredParam(name, value, valueOrigin.snapshot) as T;\n            }\n\n            return value;\n        }\n    }\n    // END MoodleIFRN stored-param snapshot origin`;
+
+        if (!normalized.includes(snapshotBlock)) {
+            throw new Error('Não foi possível localizar `getRouteSnapshotParam`/`getRouteParam` em src/core/services/navigator.ts.');
+        }
+        normalized = normalized.replace(snapshotBlock, patchedSnapshotBlock);
+    }
+
+    if (!alreadyHasGetStoredRead) {
+        const readAnchor = '        if (typeof value !== \'string\' || !value.startsWith(CoreNavigatorService.STORED_PARAM_PREFIX)) {\n            return value;\n        }';
+        if (!normalized.includes(readAnchor)) {
+            throw new Error('Não foi possível localizar a validação inicial em `getStoredParam` de src/core/services/navigator.ts.');
+        }
+        const readBlock = `${readAnchor}\n\n        // BEGIN MoodleIFRN stored-param snapshot cache read\n        const snapshot: ActivatedRouteSnapshot | undefined = route instanceof ActivatedRoute ? route.snapshot : route;\n        const cachedForSnapshot = snapshot ? this.resolvedSnapshotParams.get(snapshot) : undefined;\n        if (cachedForSnapshot?.has(value)) {\n            return cachedForSnapshot.get(value);\n        }\n        // END MoodleIFRN stored-param snapshot cache read`;
+        normalized = normalized.replace(readAnchor, readBlock);
+    }
+
+    if (!alreadyHasGetStoredWrite) {
+        const writeAnchor = '        // Override the param in the route so it\'s not retrieved again.\n        route.queryParams[name] = storedParam ?? value;\n\n        return storedParam ?? value;';
+        if (!normalized.includes(writeAnchor)) {
+            throw new Error('Não foi possível localizar a escrita de `route.queryParams[name]` em `getStoredParam` de src/core/services/navigator.ts.');
+        }
+        const writeBlock = `        // BEGIN MoodleIFRN stored-param snapshot cache write\n        const resolved = storedParam ?? value;\n        if (snapshot && storedParam !== undefined) {\n            let map = this.resolvedSnapshotParams.get(snapshot);\n            if (!map) {\n                map = new Map<string, unknown>();\n                this.resolvedSnapshotParams.set(snapshot, map);\n            }\n            map.set(value, storedParam);\n        }\n        if (snapshot?.queryParams && Object.isExtensible(snapshot.queryParams)) {\n            try {\n                snapshot.queryParams[name] = resolved;\n            } catch {\n                // QueryParams pode ser readonly/frozen no Angular; o WeakMap preserva o valor.\n            }\n        }\n\n        return resolved;\n        // END MoodleIFRN stored-param snapshot cache write`;
+        normalized = normalized.replace(writeAnchor, writeBlock);
+    }
+
+    return eol === '\r\n' ? normalized.replace(/\n/g, '\r\n') : normalized;
+}
+
+/**
+ * Guarda defensiva em `CoreCourseContentsPage`: se `course` vier inválido/string (ex.: `param-N`),
+ * recarrega o curso pelo `:courseId` da rota via `CoreCourseHelper.getCourse` e protege o operador `in`
+ * em `loadCourseFormatOptions`.
+ */
+function patchCourseContentsGuardSource(content) {
+    const eol = content.includes('\r\n') ? '\r\n' : '\n';
+    let normalized = content.replace(/\r\n/g, '\n');
+
+    const hasInitGuard = normalized.includes('// BEGIN MoodleIFRN course-param-guard');
+    const hasFormatGuard = normalized.includes("typeof this.course === 'object' && 'courseformatoptions' in this.course");
+
+    if (hasInitGuard && hasFormatGuard) {
+        return content;
+    }
+
+    if (!hasInitGuard) {
+        const initAnchor = "            this.course = CoreNavigator.getRequiredRouteParam<CoreCourseAnyCourseData>('course');";
+        if (!normalized.includes(initAnchor)) {
+            throw new Error('Não foi possível localizar a leitura de `course` em src/core/features/course/pages/contents/contents.ts.');
+        }
+        const initGuard = `${initAnchor}\n            // BEGIN MoodleIFRN course-param-guard\n            if (!this.course || typeof this.course !== 'object' || !('id' in this.course) || !Number(this.course.id)) {\n                const routeCourseId = CoreNavigator.getRouteNumberParam('courseId');\n                if (routeCourseId && Number.isSafeInteger(routeCourseId) && routeCourseId > 0) {\n                    this.course = (await CoreCourseHelper.getCourse(routeCourseId)).course;\n                } else {\n                    throw new Error('Não foi possível carregar os dados desta disciplina. Volte ao Painel e tente novamente.');\n                }\n            }\n            // END MoodleIFRN course-param-guard`;
+        normalized = normalized.replace(initAnchor, initGuard);
+    }
+
+    if (!hasFormatGuard) {
+        const formatAnchor = "        if ('courseformatoptions' in this.course && this.course.courseformatoptions) {";
+        if (!normalized.includes(formatAnchor)) {
+            throw new Error('Não foi possível localizar `courseformatoptions in this.course` em src/core/features/course/pages/contents/contents.ts.');
+        }
+        normalized = normalized.replace(
+            formatAnchor,
+            "        if (this.course && typeof this.course === 'object' && 'courseformatoptions' in this.course && this.course.courseformatoptions) {",
+        );
+    }
+
+    return eol === '\r\n' ? normalized.replace(/\n/g, '\r\n') : normalized;
+}
+
+/** Aplica a correção de `storedParams` no `CoreNavigator` e a guarda defensiva em `contents.ts`. */
+function patchNavigatorStoredParams(projectRoot = PROJECT_ROOT) {
+    const navigatorPath = path.join(projectRoot, 'src/core/services/navigator.ts');
+    const contentsPath = path.join(projectRoot, 'src/core/features/course/pages/contents/contents.ts');
+
+    const prevNavigator = readFile(navigatorPath);
+    const nextNavigator = patchNavigatorStoredParamsSource(prevNavigator);
+    if (nextNavigator !== prevNavigator) {
+        writeFile(navigatorPath, nextNavigator);
+        console.log('✔ core navigator.ts — cache por ActivatedRouteSnapshot para storedParams (previne param-N)');
+    } else {
+        console.log('• core navigator.ts já possui cache por ActivatedRouteSnapshot para storedParams');
+    }
+
+    const prevContents = readFile(contentsPath);
+    const nextContents = patchCourseContentsGuardSource(prevContents);
+    if (nextContents !== prevContents) {
+        writeFile(contentsPath, nextContents);
+        console.log('✔ core course contents.ts — guarda defensiva de objeto course aplicada');
+    } else {
+        console.log('• core course contents.ts já possui guarda defensiva de objeto course');
+    }
+
+    return nextNavigator !== prevNavigator || nextContents !== prevContents;
 }
 
 /** Evita acessar outlet.component quando o IonRouterOutlet foi desativado antes de activateEvents. */
@@ -675,6 +829,7 @@ function main() {
     const menuChanged = patchCourseMenu(PROJECT_ROOT);
     patchLoadingAnimation(PROJECT_ROOT);
     console.log(menuChanged ? '✔ Menu IFRN registrado no curso nativo' : '• Menu IFRN do curso já estava atualizado');
+    patchNavigatorStoredParams(PROJECT_ROOT);
     patchTabsOutletActivation(PROJECT_ROOT);
     patchP04SessionQuarantine(PROJECT_ROOT);
 
@@ -701,25 +856,40 @@ function patchTabsOutletOnly() {
     patchTabsOutletActivation(PROJECT_ROOT);
 }
 
+function patchNavigatorParamsOnly() {
+    console.log('MoodleIFRN — aplicando somente a correção de storedParams do CoreNavigator e guarda em contents.ts...\n');
+    patchNavigatorStoredParams(PROJECT_ROOT);
+}
+
 function patchP04SessionOnly() {
     console.log('MoodleIFRN — aplicando somente o patch P0.4 de isolamento e quarentena de sessão...\n');
     patchMobileAuthCallback();
     patchP04SessionQuarantine(PROJECT_ROOT);
 }
 
-try {
-    if (process.argv.includes('--mobile-auth-callback-only')) {
-        patchMobileAuthCallbackOnly();
-    } else if (process.argv.includes('--course-menus-only')) {
-        patchCourseMenusOnly();
-    } else if (process.argv.includes('--tabs-outlet-only')) {
-        patchTabsOutletOnly();
-    } else if (process.argv.includes('--p04-session-only')) {
-        patchP04SessionOnly();
-    } else {
-        main();
+if (require.main === module) {
+    try {
+        if (process.argv.includes('--mobile-auth-callback-only')) {
+            patchMobileAuthCallbackOnly();
+        } else if (process.argv.includes('--course-menus-only')) {
+            patchCourseMenusOnly();
+        } else if (process.argv.includes('--navigator-params-only')) {
+            patchNavigatorParamsOnly();
+        } else if (process.argv.includes('--tabs-outlet-only')) {
+            patchTabsOutletOnly();
+        } else if (process.argv.includes('--p04-session-only')) {
+            patchP04SessionOnly();
+        } else {
+            main();
+        }
+    } catch (error) {
+        console.error(`\n✗ ${error.message}`);
+        process.exit(1);
     }
-} catch (error) {
-    console.error(`\n✗ ${error.message}`);
-    process.exit(1);
 }
+
+module.exports = {
+    patchNavigatorStoredParamsSource,
+    patchCourseContentsGuardSource,
+    patchNavigatorStoredParams,
+};

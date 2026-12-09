@@ -277,21 +277,19 @@ test('card displays fields in reference order and badges immediately after the p
     const styles = read('painel/painel-native.scss');
     const progressTemplate = read('academic-progress/progress.component.html');
     const progressStyles = read('academic-progress/progress.component.scss');
-    const programPosition = template.indexOf('course.academicProgram');
     const favouritePosition = template.indexOf('painel-card-favourite');
     const titlePosition = template.indexOf('course.name');
     const codePosition = template.indexOf('course.academicCode');
-    const teacherPosition = template.indexOf('course.teacherNames');
     const progressPosition = template.indexOf('<ifrn-academic-progress');
     const metadataPosition = template.indexOf('<div class="painel-card-details">', progressPosition);
     const favouriteClosePosition = template.indexOf('</button>', favouritePosition);
     const courseOpenPosition = template.indexOf('class="painel-card-link course-open painel-card-open"');
 
-    assert.ok(programPosition >= 0 && favouritePosition > programPosition);
-    assert.ok(titlePosition > favouritePosition && codePosition > titlePosition && teacherPosition > codePosition);
-    assert.ok(progressPosition > teacherPosition && metadataPosition > progressPosition);
+    assert.ok(favouritePosition >= 0 && titlePosition > favouritePosition && codePosition > titlePosition);
+    assert.ok(progressPosition > codePosition && metadataPosition > progressPosition);
     assert.ok(favouriteClosePosition < courseOpenPosition, 'favorite must be a separate button and not open the course');
-    assert.match(template, /Professor\(a\): <span class="painel-card-teacher-name">\{\{ course\.teacherNames \|\| 'não informado' \}\}<\/span>/);
+    assert.doesNotMatch(template, /course\.academicProgram|Professor\(a\):/);
+    assert.match(template, /@if \(isCoordination\) \{\s*<span class="painel-card-teacher">Coordenador\(a\):/);
     assert.match(template, /course\.isAcademicEnvironment[\s\S]*?<span>Acadêmico<\/span>/);
     assert.match(template, /painel-card-info-icon--academic/);
     assert.match(template, /painel-card-info-icon--environment[\s\S]*?course\.environment/);

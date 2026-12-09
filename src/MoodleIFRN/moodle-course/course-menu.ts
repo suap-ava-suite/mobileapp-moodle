@@ -1,6 +1,6 @@
 import { Component, Input, OnChanges, OnDestroy, SimpleChanges, inject } from '@angular/core';
-import { createAnimation } from '@ionic/core';
-import type { Animation } from '@ionic/core';
+import { createAnimation, type Animation } from '@ionic/core';
+
 import { CoreSharedModule } from '@/core/shared.module';
 import { ContextLevel } from '@/core/constants';
 import { CoreSites } from '@services/sites';
@@ -230,8 +230,11 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
         }
         if (backdrop) {
             animation.addAnimation(createAnimation().addElement(backdrop)
-                .fromTo('opacity', entering ? '0' : 'var(--backdrop-opacity)',
-                    entering ? 'var(--backdrop-opacity)' : '0'));
+                .fromTo(
+                    'opacity',
+                    entering ? '0' : 'var(--backdrop-opacity)',
+                    entering ? 'var(--backdrop-opacity)' : '0',
+                ));
         }
 
         return animation;

@@ -32,6 +32,7 @@ page-core-course-index, page-core-course-contents { --ion-font-family: "Rawline"
  * ========================================================= */
 html.ifrn-course-opening page-core-mainmenu,
 html.ifrn-course-context page-core-mainmenu,
+html.ifrn-ava-site page-core-mainmenu,
 page-core-course-index.ion-page,
 page-core-course-index {
     --ifrn-ava: var(--ifrn-primary, #1351b4);
@@ -348,6 +349,62 @@ body.color_mode_high_contrast page-core-course-index:has(ifrn-course-header[data
     }
 }
 
+/* Cabeçalho padrão DSGOV dentro dos conteúdos/atividades da disciplina
+ * (documentos, páginas, pastas, H5P, tarefas, fóruns, livros, URLs etc.),
+ * excluindo explicitamente a página do curso (já possui cabeçalho próprio)
+ * e todas as telas de prova/questionário (mod_quiz). */
+.ion-page:not(page-core-course-index):not(page-addon-mod-quiz-index):not(page-addon-mod-quiz-player):not(page-addon-mod-quiz-review):has(core-course-module-info ifrn-course-header[data-header-ready="true"][data-module-context="true"]) {
+    > ion-header {
+        display: none !important;
+    }
+
+    > ion-content {
+        --offset-top: 0px !important;
+        --padding-top: calc(105px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+    }
+
+    > ion-content > ion-refresher {
+        top: calc(105px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+    }
+
+    .collapsible-header-floating-title {
+        display: none !important;
+    }
+
+    .collapsible-header-expanded {
+        transform: none !important;
+        height: auto !important;
+
+        .collapsible-header-original-title {
+            opacity: 1 !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+            user-select: auto !important;
+        }
+
+        & > *:not(.collapsible-header-floating-title-wrapper),
+        .collapsible-header-floating-title-wrapper > *:not(.collapsible-header-floating-title):not(.collapsible-header-original-title) {
+            opacity: 1 !important;
+        }
+    }
+}
+
+body.core-iframe-fullscreen ifrn-course-header[data-module-context="true"] {
+    display: none !important;
+}
+
+body.core-iframe-fullscreen .ion-page:has(core-course-module-info ifrn-course-header[data-header-ready="true"][data-module-context="true"]) > ion-content {
+    --padding-top: 0px !important;
+}
+
+body.color_mode_high_contrast ifrn-course-header[data-header-ready="true"][data-module-context="true"] {
+    background: #111;
+
+    .ifrn-course-header__toolbar {
+        box-shadow: 0 2px 0 #fff;
+    }
+}
+
 /* Índice lateral da disciplina, aproximado ao drawer do AVA web. */
 ion-modal.ifrn-course-index-modal {
     --width: min(86vw, 520px);
@@ -527,14 +584,6 @@ page-core-course-index .core-course-progress core-progress-bar .core-progress-te
     color: var(--ifrn-ava-dark);
 }
 
-// O resumo IFRN já apresenta o agregado: evita duplicá-lo no cabeçalho da aba de conteúdo.
-// Nas outras abas, ou sem o componente IFRN, o indicador original permanece disponível.
-html.ifrn-course-context page-core-course-index:has(
-    page-core-course-contents:not(.ion-page-hidden) ifrn-academic-progress[data-progress-context="course"]
-) > .core-course-header .core-course-progress {
-    display: none;
-}
-
 /* =========================================================
  * Banner da disciplina (camada Figma disciplina-participantes)
  * Abaixo do breadcrumb: miniatura 72x72, título por extenso em
@@ -545,7 +594,7 @@ html.ifrn-course-context page-core-course-index:has(
 html.ifrn-course-context page-core-course-index > .core-course-header {
     background: var(--dsgov-bg-white, #ffffff);
     border-bottom: 1px solid #cccccc;
-    padding: 14px 0;
+    padding: 10px 0;
     box-shadow: none;
 
     ion-item.core-format-progress-list {
@@ -553,6 +602,7 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
         --padding-start: 16px;
         --padding-end: 16px;
         --inner-padding-end: 0;
+        --min-height: 72px;
         align-items: center;
     }
 
@@ -562,7 +612,7 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
         width: 72px;
         min-width: 72px;
         height: 72px;
-        margin: 0 14px 0 0;
+        margin: 0 12px 0 0;
         border: 0;
         border-radius: 6px;
         box-shadow: none;
@@ -578,7 +628,8 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
         margin: 0;
         display: flex;
         flex-direction: column;
-        justify-content: center;
+        justify-content: space-between;
+        min-height: 72px;
         gap: 10px;
         min-width: 0;
     }
@@ -588,9 +639,9 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
         margin: 0;
         color: var(--dsgov-text-darkest, #000000);
         font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
-        font-size: 1.1875rem;
+        font-size: 1.25rem;
         font-weight: 700;
-        line-height: 1.25;
+        line-height: 1.2;
         letter-spacing: -0.01em;
     }
 
@@ -604,13 +655,13 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
     }
 
     .core-course-progress core-progress-bar {
-        --height: 6px;
-        --line-height: 18px;
+        --height: 4px;
+        --line-height: 16px;
         --bar-margin: 0;
         --progressbar-background: #e6e6e6;
         --progressbar-color: #ffcd07;
         --text-color: #333333;
-        --text-size: 0.875rem;
+        --text-size: 0.8125rem;
         --text-width: auto;
         display: flex;
         align-items: center;
@@ -618,7 +669,7 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
         width: 100%;
 
         progress {
-            height: 6px;
+            height: 4px;
             border-radius: 999px;
             overflow: hidden;
 
@@ -652,12 +703,12 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
 
         .core-progress-text {
             font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
-            font-size: 0.875rem;
+            font-size: 0.8125rem;
             font-weight: 400;
             line-height: 1.2;
             color: #333333;
             width: auto;
-            min-width: 36px;
+            min-width: 34px;
             text-align: right;
             font-variant-numeric: tabular-nums;
         }
@@ -771,12 +822,13 @@ html.ifrn-course-context body.color_mode_high_contrast page-core-course-index > 
  * ========================================================= */
 page-core-course-index core-tabs-outlet {
     --tabs-background: var(--ifrn-surface);
-    --tabs-color: var(--ifrn-muted);
-    --color-active: var(--ifrn-ava-dark);
-    --border-color-active: var(--ifrn-ava);
-    --font-weight-active: 700;
-    --height: 52px;
+    --tabs-color: var(--ifrn-ava, #1351b4);
+    --color-active: var(--ifrn-ava, #1351b4);
+    --border-color-active: var(--ifrn-ava, #1351b4);
+    --font-weight-active: 500;
+    --height: 38px;
     display: block;
+    padding: 10px 8px 0;
     background: var(--ifrn-surface);
 }
 
@@ -784,46 +836,114 @@ page-core-course-index ion-tab-bar.core-tabs-bar,
 page-core-course-index .core-tabs-bar {
     --background: var(--ifrn-surface);
     background: var(--ifrn-surface);
-    color: var(--ifrn-muted);
-    border-bottom: 1px solid var(--ifrn-border);
-    height: 52px;
-    box-shadow: 0 2px 8px rgba(7, 29, 65, 0.05);
+    color: var(--ifrn-ava, #1351b4);
+    border-bottom: 1px solid var(--ifrn-border, #cccccc);
+    height: 38px;
+    box-shadow: none;
 }
 
 page-core-course-index .core-tabs-bar swiper-slide {
-    min-width: 108px;
+    min-width: auto;
+    width: auto;
+    padding-inline: 10px;
     border-bottom-width: 3px;
 }
 
 page-core-course-index .core-tabs-bar swiper-slide.selected,
 page-core-course-index .core-tabs-bar swiper-slide[aria-selected='true'] {
-    color: var(--ifrn-ava-dark);
-    border-bottom-color: var(--ifrn-ava);
+    color: var(--ifrn-ava, #1351b4);
+    border-bottom-color: var(--ifrn-ava, #1351b4);
 }
 
 page-core-course-index .core-tabs-bar ion-tab-button {
-    --color: var(--ifrn-muted);
-    --color-selected: var(--ifrn-ava-dark);
+    --color: var(--ifrn-ava, #1351b4);
+    --color-selected: var(--ifrn-ava, #1351b4);
     --ripple-color: var(--ifrn-ava-soft);
+    --padding-start: 0;
+    --padding-end: 0;
     color: inherit;
 }
 
 page-core-course-index .core-tabs-bar ion-tab-button ion-label h2,
 page-core-course-index .core-tabs-bar ion-label h2 {
-    font-size: 0.92rem;
-    font-weight: 600;
+    font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
+    font-size: 1rem;
+    font-weight: 400;
     text-transform: none;
     letter-spacing: 0;
+    color: var(--ifrn-ava, #1351b4);
 }
 
 page-core-course-index .core-tabs-bar swiper-slide.selected ion-label h2,
 page-core-course-index .core-tabs-bar swiper-slide[aria-selected='true'] ion-label h2 {
-    font-weight: 800;
-    color: var(--ifrn-ava-dark);
+    font-weight: 500;
+    color: var(--ifrn-ava, #1351b4);
 }
 
 page-core-course-index .core-tabs-bar ion-button.arrow-button {
     --color: var(--ifrn-ava-dark);
+}
+
+/* Ao rolar o conteúdo do curso para baixo (CoreCollapsibleHeaderDirective),
+ * recolhe também a barra de abas (Course/Conteúdos, Participantes, Notas)
+ * e o respiro do banner para deixar o centro da tela livre para o conteúdo.
+ * Nas demais abas (Participantes, Notas, Competências), o Moodle desabilita
+ * o collapsible (`.collapsible-header-page-is-disabled` + `is-collapsed`)
+ * apenas para ocultar o banner — a barra de abas deve permanecer visível. */
+html.ifrn-course-context page-core-course-index > .core-course-header {
+    transition: padding 180ms ease, border-color 180ms ease;
+}
+
+html.ifrn-course-context page-core-course-index core-tabs-outlet {
+    transition: padding 180ms ease;
+}
+
+html.ifrn-course-context page-core-course-index ion-tab-bar.core-tabs-bar,
+html.ifrn-course-context page-core-course-index .core-tabs-bar {
+    transition: height 180ms ease, opacity 140ms ease, border-color 180ms ease;
+}
+
+html.ifrn-course-context page-core-course-index.collapsible-header-page-is-collapsed > .core-course-header {
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom-width: 0;
+}
+
+html.ifrn-course-context page-core-course-index.collapsible-header-page-is-collapsed:not(.collapsible-header-page-is-disabled) {
+    core-tabs-outlet {
+        --height: 0px;
+        padding-top: 0;
+    }
+
+    ion-tab-bar.core-tabs-bar,
+    .core-tabs-bar {
+        height: 0;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        border-bottom-width: 0;
+        overflow: hidden;
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.ifrn-course-context page-core-course-index > .core-course-header,
+    html.ifrn-course-context page-core-course-index core-tabs-outlet,
+    html.ifrn-course-context page-core-course-index ion-tab-bar.core-tabs-bar,
+    html.ifrn-course-context page-core-course-index .core-tabs-bar {
+        transition: none;
+    }
+}
+
+html.ifrn-course-context body.stop_animations {
+    page-core-course-index > .core-course-header,
+    page-core-course-index core-tabs-outlet,
+    page-core-course-index ion-tab-bar.core-tabs-bar,
+    page-core-course-index .core-tabs-bar {
+        transition: none;
+    }
 }
 
 /* =========================================================
@@ -1313,6 +1433,12 @@ body.highlight_links a[href] * {
 page-core-course-contents:has(ifrn-course-menu[data-index-ready="true"])
     ion-fab-button:has(ion-icon[name="fas-list-ul"]) {
     display: none;
+}
+
+/* A gaveta de blocos já está no menu ⋮ Outros do curso; oculta a aba lateral < duplicada. */
+html.ifrn-course-context page-core-course-index core-block-side-blocks-button,
+html.ifrn-course-context page-core-course-contents core-block-side-blocks-button {
+    display: none !important;
 }
 
 /* Menu lateral esquerdo — igual Painel AVA (.ava-menu) */
@@ -1831,6 +1957,35 @@ ion-modal.ifrn-course-block-modal core-block-side-blocks ion-list {
     background: transparent;
 }
 
+/* Perfil de participante / usuário (page-core-user-profile e page-core-user-about):
+ * garante botões sólidos (Mensagem, E-mail) em azul DSGOV com texto e ícones brancos,
+ * impedindo retorno ao laranja padrão do Moodle (#f98012) mesmo fora de ifrn-course-context. */
+html.ifrn-ava-site page-core-user-profile,
+html.ifrn-ava-site page-core-user-about,
+html.ifrn-course-context page-core-user-profile,
+html.ifrn-course-context page-core-user-about {
+    --primary: var(--ifrn-primary, #1351b4);
+    --primary-shade: var(--ifrn-active, #0c326f);
+    --primary-tint: var(--ifrn-selected, #eaeff8);
+    --primary-contrast: var(--ifrn-primary-contrast, #ffffff);
+    --ion-color-primary: var(--ifrn-primary, #1351b4);
+    --ion-color-primary-rgb: var(--ifrn-primary-rgb, 19, 81, 180);
+    --ion-color-primary-contrast: var(--ifrn-primary-contrast, #ffffff);
+    --ion-color-primary-contrast-rgb: var(--ifrn-primary-contrast-rgb, 255, 255, 255);
+    --ion-color-primary-shade: var(--ifrn-active, #0c326f);
+    --ion-color-primary-tint: var(--ifrn-selected-mid, #155bcb);
+
+    ion-button.button-solid:not(.ion-color) {
+        --background: var(--ifrn-primary, #1351b4);
+        --background-activated: var(--ifrn-active, #0c326f);
+        --background-focused: var(--ifrn-active, #0c326f);
+        --background-hover: var(--ifrn-active, #0c326f);
+        --color: var(--ifrn-primary-contrast, #ffffff);
+        --border-radius: var(--ifrn-radius-lg, 8px);
+        font-weight: 600;
+    }
+}
+
 /* =========================================================
  * Questionário / Prova (mod_quiz): capa, execução, resumo, revisão e modais
  * Paleta azul DSGOV (tokens centralizados em ifrn-dsgov-tokens.scss),
@@ -1843,6 +1998,7 @@ addon-mod-quiz-navigation-modal,
 page-addon-mod-quiz-preflight-modal,
 ion-modal:has(addon-mod-quiz-navigation-modal),
 ion-modal:has(page-addon-mod-quiz-preflight-modal),
+html.ifrn-ava-site ion-alert,
 html.ifrn-course-context ion-alert {
     --ifrn-quiz-primary: var(--ifrn-primary, #1351b4);
     --ifrn-quiz-dark: var(--ifrn-active, #0c326f);
@@ -2179,6 +2335,7 @@ addon-mod-quiz-navigation-modal ion-footer ion-button {
 }
 
 /* Alertas de confirmação no contexto do curso/prova (ex.: Enviar tudo e terminar). */
+html.ifrn-ava-site ion-alert .alert-wrapper button.alert-button:not(.alert-button-role-destructive):not(.alert-button-role-cancel),
 html.ifrn-course-context ion-alert .alert-wrapper button.alert-button:not(.alert-button-role-destructive):not(.alert-button-role-cancel) {
     color: var(--ifrn-quiz-primary);
     font-weight: 700;

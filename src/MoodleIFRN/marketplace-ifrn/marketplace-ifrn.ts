@@ -78,6 +78,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
     private nativeReturnQueued = false;
     private expectedIdentity = '';
     private attempt = 0;
+    private painelNavigationSequence = 0;
     private destroyed = false;
     private visible = true;
     private initialized = false;
@@ -115,7 +116,6 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
     readonly currentYear = new Date().getFullYear();
     readonly welcomeImageSrc = 'mobilemoodle/static/theme/ifrn/img/alunos-ifrn-biblioteca-enhanced.webp';
     readonly transitionLogoSrc = 'mobilemoodle/static/theme/ifrn/img/splash-logo.png';
-    readonly cancelTransition = (): void => this.cancelConnection();
 
     private readonly canContinueState = signal(false);
     get canContinue(): boolean { return this.canContinueState(); }
@@ -235,6 +235,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         if (CoreNavigator.getRouteBooleanParam('nativeSuapReturn')) {
             this.nativeReturnQueued = true;
             void this.completeNativeReturn();
+
             return;
         }
         // Voltou do navegador sem callback ainda: mantém o splash em vez da tela inicial.
@@ -295,6 +296,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         }
         if (this.loading && !this.waitingBrowser) {
             this.nativeReturnQueued = true;
+
             return;
         }
         if (!readNativeSuapEntry()) {
@@ -304,6 +306,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
                 this.loading = false;
                 this.statusMessage = '';
             }
+
             return;
         }
         const attempt = ++this.attempt;
@@ -344,6 +347,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         if (this.authService.isAuthenticated() && this.painelAvaService.hasDashboard()) {
             this.openingPainel = true;
             this.openPainel();
+
             return;
         }
 
@@ -421,6 +425,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         }
         if (openGovBrImmediately) {
             await this.continueGovBrInBrowser();
+
             return;
         }
         // O retorno pode chegar antes de openBrowserForOAuthLogin resolver.
@@ -435,10 +440,27 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
      * A fonte de autenticação agora é a sessão web criada pelo OAuth oficial.
      */
     private openPainel(): void {
+        const attempt = this.attempt;
+        const navigationSequence = ++this.painelNavigationSequence;
         // Mantem o splash compartilhado montado quando o Marketplace sai da pilha Ionic.
         this.moodleSite.showNativeCourseHandoff(undefined, 'Carregando Painel AVA…');
         this.openingPainel = false;
-        void CoreNavigator.navigate('/login/painel');
+        void CoreNavigator.navigate('/login/painel').then(
+            navigated => navigated || this.handlePanelNavigationFailure(attempt, navigationSequence),
+            () => this.handlePanelNavigationFailure(attempt, navigationSequence),
+        );
+    }
+
+    private handlePanelNavigationFailure(attempt: number, navigationSequence: number): boolean {
+        if (!this.isCurrent(attempt) || navigationSequence !== this.painelNavigationSequence
+            || this.moodleSite.isNativeCourseHandoffActive()) {
+            return false;
+        }
+
+        this.moodleSite.hideNativeCourseHandoff();
+        this.formError = 'Não foi possível abrir o Painel AVA. Tente novamente.';
+
+        return true;
     }
 
     /**
@@ -456,6 +478,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         if (!redirectUrl) {
             this.govBrUnavailable = false;
             this.formError = 'O link oficial expirou. Volte ao login SUAP e inicie novamente.';
+
             return;
         }
 
@@ -500,6 +523,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         this.expectedIdentity = this.accountIssue.expectedLogin;
         if (this.accountIssue.source === 'painel') {
             await this.enterAva();
+
             return;
         }
         this.accountSwitchStarted = true;
@@ -551,4 +575,5 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
     openHelp(): void {
         window.open('https://ajuda.ead.ifrn.edu.br/', '_blank', 'noopener,noreferrer');
     }
+
 }

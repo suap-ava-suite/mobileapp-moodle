@@ -183,7 +183,7 @@ async function mountPanel(t) {
         input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
         fixture.detectChanges();
     };
-    const key = (key, target = document.activeElement) => {
+    const key = (key, target = globalThis.document.activeElement) => {
         const allowed = target.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
         fixture.detectChanges();
 
@@ -202,7 +202,7 @@ test('filtros ocupam uma seção antes dos cards, conservam o rascunho até apli
     const list = element.querySelector('.card-container');
     assert.equal(panel.closest('ion-content'), list.closest('ion-content'));
     assert.equal(panel.previousElementSibling, trigger.parentElement);
-    assert.equal(Boolean(panel.compareDocumentPosition(list) & window.Node.DOCUMENT_POSITION_FOLLOWING), true);
+    assert.equal(Boolean(panel.compareDocumentPosition(list) & globalThis.window.Node.DOCUMENT_POSITION_FOLLOWING), true);
     assert.equal(panel.hasAttribute('inert'), true);
     assert.equal(trigger.getAttribute('aria-expanded'), 'false');
     assert.deepEqual(cards(), names(courses));
@@ -214,14 +214,14 @@ test('filtros ocupam uma seção antes dos cards, conservam o rascunho até apli
     assert.equal(panel.hasAttribute('inert'), false);
     assert.equal(element.querySelector('[role="dialog"]'), null);
     assert.equal(list.closest('[inert]'), null);
-    assert.equal(document.activeElement, trigger);
+    assert.equal(globalThis.document.activeElement, trigger);
     assert.deepEqual(Array.from(panel.querySelectorAll('.native-filter-category-trigger > span'), span => span.textContent.trim()), [
         'Diários em andamento', 'Semestres...', 'Períodos...', 'Módulos...', 'Disciplinas...', 'Cursos...', 'Ambientes...',
     ]);
     const clear = panel.querySelector('.modal-content-body-filter-clear');
     clear.focus();
     assert.equal(key('Tab', clear), true);
-    assert.equal(document.activeElement, clear);
+    assert.equal(globalThis.document.activeElement, clear);
     expand('module');
     assert.match(element.querySelector('#native-filter-options-module').textContent, /Nenhum módulo/);
     expand('module');
@@ -233,7 +233,7 @@ test('filtros ocupam uma seção antes dos cards, conservam o rascunho até apli
     key('Escape');
     assert.equal(panel.hasAttribute('inert'), true);
     assert.equal(panel.getAttribute('aria-hidden'), 'true');
-    assert.equal(document.activeElement, trigger);
+    assert.equal(globalThis.document.activeElement, trigger);
 
     open();
     assert.equal(element.querySelector('.native-filter-search input').value, '');
@@ -260,7 +260,7 @@ test('filtros ocupam uma seção antes dos cards, conservam o rascunho até apli
     assert.deepEqual(cards(), names(courses));
     assert.match(element.querySelector('.painel-filter-chip').textContent, /Diários em andamento/);
     await fixture.whenStable();
-    assert.equal(document.activeElement, element.querySelector('.painel-filter-button'));
+    assert.equal(globalThis.document.activeElement, element.querySelector('.painel-filter-button'));
 });
 
 test('edição rápida, revalidação da mesma conta, troca de aba e troca de conta reconciliam estado sem dados cruzados', async t => {
@@ -330,7 +330,7 @@ test('Coordenação e Autoinscrição exibem os estados do Figma e preservam as 
     assert.match(coordination.textContent, /Sala de coordenação.*AA\.00000/s);
     assert.match(coordination.textContent, /Coordenador\(a\): Docente de teste/);
     assert.match(coordination.textContent, /Acadêmico.*Publicado/s);
-    assert.equal(coordination.querySelector('.painel-card-program').textContent.trim(), 'Programa de teste');
+    assert.doesNotMatch(coordination.textContent, /Programa de teste/);
     assert.ok(coordination.querySelector('.painel-card-favourite'));
     assert.equal(coordination.querySelector('ifrn-academic-progress'), null);
 
@@ -338,13 +338,11 @@ test('Coordenação e Autoinscrição exibem os estados do Figma e preservam as 
     const [enrolled, available] = element.querySelectorAll('.painel-card--autoinscricao');
     assert.match(enrolled.textContent, /Aberto.*Inscrito/s);
     assert.match(available.textContent, /Aberto.*Inscreva-se/s);
-    assert.equal(enrolled.querySelector('.painel-card-program').textContent.trim(), 'Curso de formação');
-    assert.match(enrolled.textContent, /Professor\(a\): Professor de teste/);
-    assert.match(available.textContent, /Professor\(a\): não informado/);
-    assert.equal(available.querySelector('.painel-card-program'), null);
+    assert.doesNotMatch(enrolled.textContent, /Curso de formação|Professor de teste/);
     assert.equal(enrolled.querySelector('ifrn-academic-progress').serverProgress, 100);
     assert.equal(available.querySelector('ifrn-academic-progress'), null);
     for (const card of [enrolled, available]) {
+        assert.doesNotMatch(card.textContent, /Professor\(a\):/);
         assert.doesNotMatch(card.textContent, /Publicado/);
         assert.equal(card.querySelector('.painel-card-favourite'), null);
     }
@@ -359,7 +357,7 @@ test('Voltar e Fechar descartam rascunhos repetidamente e a destruição desliga
     const { fixture, element, click, open, search, cards } = await mountPanel(t);
     const backHandler = () => {
         let registered;
-        document.dispatchEvent(new window.CustomEvent('ionBackButton', { detail: {
+        globalThis.document.dispatchEvent(new globalThis.window.CustomEvent('ionBackButton', { detail: {
             register: (priority, handler) => {
                 assert.equal(priority, 101);
                 registered = handler;
@@ -405,7 +403,7 @@ test('alternar os dois gatilhos mantém o foco correto e deixa os cards disponí
         assert.equal(panel.querySelector('#native-filter-options-semester').hidden, true, 'reabre sem a expansão anterior');
         close.focus();
         click('[aria-label="Fechar filtros"]');
-        assert.equal(document.activeElement, chip);
+        assert.equal(globalThis.document.activeElement, chip);
     }
 
     open();
@@ -424,7 +422,7 @@ test('alternar os dois gatilhos mantém o foco correto e deixa os cards disponí
     click('.course-open');
     assert.deepEqual(opened.map(value => value.moodle_course_id), [17]);
     assert.equal(panel.hasAttribute('inert'), true);
-    assert.equal(document.activeElement, course);
+    assert.equal(globalThis.document.activeElement, course);
 });
 
 test('SCSS do filtro recolhe a altura no fluxo e respeita movimento reduzido', () => {
@@ -436,4 +434,35 @@ test('SCSS do filtro recolhe a altura no fluxo e respeita movimento reduzido', (
     assert.match(css, /--dsgov-blue-70/);
     assert.match(css, /min-block-size: 44px/);
     assert.match(css, /:focus-visible/);
+});
+
+test('as setas do teclado movem o foco e exibem o grupo selecionado nas abas do Painel', async t => {
+    const { fixture, element, click, key, cards } = await mountPanel(t);
+    const tabs = Array.from(element.querySelectorAll('[role="tab"]'));
+    const [diaries, coordination, selfEnrolment] = tabs;
+    const groups = [];
+    fixture.componentInstance.groupChange.subscribe(group => groups.push(group));
+
+    click('[role="tab"]:nth-child(2)');
+    assert.deepEqual(cards(), ['Coordenação']);
+    click('[role="tab"]:first-child');
+    assert.deepEqual(cards(), names(courses));
+
+    diaries.focus();
+    key('ArrowRight');
+    assert.equal(globalThis.document.activeElement, coordination, 'seta direita leva o foco à aba Coordenação');
+    assert.equal(coordination.getAttribute('aria-selected'), 'true');
+    assert.deepEqual(cards(), ['Coordenação']);
+    assert.deepEqual(tabs.map(tab => tab.tabIndex), [-1, 0, -1]);
+
+    assert.equal(key('ArrowDown'), true, 'seta para baixo continua disponível para rolagem');
+    assert.equal(key('Enter'), true, 'a ativação nativa do botão continua disponível');
+    assert.equal(key('ArrowRight'), false);
+    assert.equal(globalThis.document.activeElement, selfEnrolment);
+    assert.equal(key('ArrowRight'), false);
+    assert.equal(globalThis.document.activeElement, diaries);
+    assert.equal(key('ArrowLeft'), false);
+    assert.equal(globalThis.document.activeElement, selfEnrolment);
+    assert.equal(selfEnrolment.getAttribute('aria-selected'), 'true');
+    assert.deepEqual(groups, ['coordenacoes', 'diarios', 'coordenacoes', 'autoinscricoes', 'diarios', 'autoinscricoes']);
 });

@@ -3,7 +3,6 @@ const fs = require('node:fs');
 const test = require('node:test');
 const ts = require('typescript');
 const vm = require('node:vm');
-require('zone.js/node');
 
 function load(file, mocks = {}, globals = {}) {
     const context = { exports: {}, require: id => mocks[id] || {}, console, URL, ...globals };
@@ -95,7 +94,7 @@ test('Diários, Coordenação and Autoinscrições share the Figma mobile layout
     assert.match(styles, /padding-inline-end: 44px;/);
 });
 
-function setupFirstProfile(savedName, loadMoodleTeacherNames = async () => new Map(), dashboard = raw) {
+function setupFirstProfile(savedName, loadMoodleTeacherNames = async () => new Map(), dashboard = raw, options = {}) {
     const storage = new Map();
     const sessionStorage = {
         getItem: key => storage.get(key) ?? null,
@@ -111,36 +110,57 @@ function setupFirstProfile(savedName, loadMoodleTeacherNames = async () => new M
     storage.set('ifrn_painel_owner', owner);
     storage.set('ifrn_painel_dashboard', JSON.stringify(dashboard));
     let respond;
-    const response = new Promise(resolve => { respond = resolve; });
+    let rejectProfile;
+    const response = new Promise((resolve, reject) => { respond = resolve; rejectProfile = reject; });
     let finishLanguage;
     const language = new Promise(resolve => { finishLanguage = resolve; });
+    const listeners = new Map();
+    let profileRefreshCalls = 0;
     const PanelService = {};
     const MoodleService = {};
     const NgZone = {};
     const dependencies = new Map([
         [PanelService, {
             getDashboard: oauth.readOAuthDashboard,
-            refreshSavedProfile: () => response.then(profile =>
-                refreshSavedProfileNames(profile, origin + '/api/v2/usuario/info/', origin)),
+            refreshSavedProfile: () => {
+                profileRefreshCalls++;
+
+                return response.then(profile =>
+                    refreshSavedProfileNames(profile, origin + '/api/v2/usuario/info/', origin));
+            },
+            stopProfileRefresh() {},
         }],
-        [MoodleService, { prepareCourseLanguage: () => language }],
+        [MoodleService, { prepareCourseLanguage: () => language, hideNativeCourseHandoff() {} }],
         [NgZone, { run: action => action() }],
     ]);
     const { PainelPage } = load('src/MoodleIFRN/painel/painel.ts', {
         '@angular/core': { Component: () => type => type, ViewChild: () => () => {}, NgZone,
             inject: token => dependencies.get(token) ?? {} },
-        '@services/platform': { CorePlatform: { ready: async () => undefined } },
+        '@services/platform': { CorePlatform: { ready: options.platformReady ?? (async () => undefined) } },
         '@/MoodleIFRN/services_mobile/painel-ava.service': { PainelAvaService: PanelService },
         '@/MoodleIFRN/services_mobile/moodle-site.service': { MoodleSiteService: MoodleService },
         '../mobilemoodle/core_mobile/oauth-profile': oauth,
         './painel-course-teachers': { loadMoodleTeacherNames },
         './painel-native-model': modelModule,
-    }, { window: { addEventListener() {} },
-        document: { addEventListener() {}, documentElement: { classList: { remove() {} } } }, performance });
+    }, { window: { addEventListener() {}, removeEventListener() {} },
+        document: {
+            addEventListener: (event, listener) => { listeners.set(event, listener); },
+            removeEventListener: (event, listener) => {
+                if (listeners.get(event) === listener) listeners.delete(event);
+            },
+            documentElement: { classList: { remove() {} } },
+        }, performance });
 
     return { page: new PainelPage(), finishLanguage,
-        respond: names => respond({ id: 11, identificacao: owner, ...names }) };
+        respond: names => respond({ id: 11, identificacao: owner, ...names }),
+        failProfile: error => rejectProfile(error),
+        resume: () => listeners.get('resume')?.(),
+        profileRefreshCalls: () => profileRefreshCalls,
+        resumeListenerCount: () => Number(listeners.has('resume')),
+    };
 }
+
+const nextTurn = () => new Promise(resolve => setImmediate(resolve));
 
 test('primeiro acesso mostra os cursos sem exibir o nome antigo e usa o nome curto verificado sem esperar pelo idioma', async () => {
     const { page, respond, finishLanguage } = setupFirstProfile('Luca Oliveir');
@@ -163,6 +183,189 @@ test('a primeira revalidação também revela o nome curto quando o servidor con
     finishLanguage();
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(page.nativeDashboard.name, 'Lucas Oliveira');
+});
+
+test('CorePlatform.ready rejection is handled and the next refresh applies the profile', async () => {
+    const failure = new Error('synthetic platform readiness failure');
+    let rejectReady = true;
+    let readyCalls = 0;
+    let logoutCalls = 0;
+    let handoffVisible = true;
+    let hideCalls = 0;
+    const h = setupFirstProfile('Student synthetic', async () => new Map(), raw, {
+        platformReady: () => {
+            readyCalls++;
+
+            return Promise.resolve().then(() => {
+                if (rejectReady) {
+                    throw failure;
+                }
+            });
+        },
+    });
+    h.page.authService = { isAuthenticated: () => true, logout: () => { logoutCalls++; } };
+    h.page.moodleSite.hideNativeCourseHandoff = () => { handoffVisible = false; hideCalls++; };
+    h.page.ngOnInit();
+    h.page.ionViewDidEnter();
+    await nextTurn();
+
+    assert.equal(h.profileRefreshCalls(), 0);
+    assert.equal(h.page.nativeDashboard.groups.diarios[0].id, 17);
+    assert.equal(h.page.nativeDashboard.name, 'Estudante');
+    assert.equal(handoffVisible, false);
+    assert.equal(hideCalls, 1);
+    assert.equal(logoutCalls, 0);
+
+    rejectReady = false;
+    h.page.onNativeRefresh();
+    h.respond({ nome_exibicao: 'Student synthetic' });
+    h.finishLanguage();
+    await nextTurn();
+    assert.equal(readyCalls, 2);
+    assert.equal(h.page.nativeDashboard.name, 'Student synthetic');
+    assert.equal(h.page.nativeDashboard.groups.diarios[0].id, 17);
+    assert.equal(logoutCalls, 0);
+});
+
+test('a cached Panel reapplies the language on reentry without repeating the initial prewarm', async () => {
+    const { page } = setupFirstProfile('Estudante');
+    let preparations = 0;
+    page.moodleSite.prepareCourseLanguage = async () => { preparations++; };
+    page.ngOnInit();
+    page.ionViewDidEnter();
+    await nextTurn();
+    assert.equal(preparations, 1);
+
+    page.ionViewWillLeave();
+    page.ionViewDidEnter();
+    await nextTurn();
+    assert.equal(preparations, 2);
+});
+
+test('profile application exception at Panel entry preserves the cache and allows a later refresh', async () => {
+    let finishPlatform;
+    const ready = new Promise(resolve => { finishPlatform = resolve; });
+    const failure = new Error('synthetic dashboard read during profile apply');
+    let logoutCalls = 0;
+    let handoffVisible = true;
+    let hideCalls = 0;
+    const h = setupFirstProfile('Student synthetic', async () => new Map(), raw, { platformReady: () => ready });
+    h.page.authService = { isAuthenticated: () => true, logout: () => { logoutCalls++; } };
+    h.page.moodleSite.hideNativeCourseHandoff = () => { handoffVisible = false; hideCalls++; };
+    h.page.ngOnInit();
+    h.page.ionViewDidEnter();
+    const cachedDashboard = h.page.nativeDashboard;
+    const readDashboard = h.page.painelAva.getDashboard;
+    h.page.painelAva.refreshSavedProfile = async () => true;
+    h.page.painelAva.getDashboard = () => { throw failure; };
+
+    finishPlatform();
+    await nextTurn();
+
+    assert.strictEqual(h.page.nativeDashboard, cachedDashboard);
+    assert.equal(h.page.nativeDashboard.name, 'Estudante');
+    assert.equal(handoffVisible, false);
+    assert.equal(hideCalls, 1);
+    assert.equal(logoutCalls, 0);
+
+    h.page.painelAva.getDashboard = readDashboard;
+    h.page.onNativeRefresh();
+    h.finishLanguage();
+    await nextTurn();
+    assert.equal(h.page.nativeDashboard.name, 'Student synthetic');
+    assert.equal(h.page.nativeDashboard.groups.diarios[0].id, 17);
+    assert.equal(logoutCalls, 0);
+});
+
+test('profile application exception on resume preserves the last valid profile and the next resume succeeds', async () => {
+    const failure = new Error('synthetic dashboard read on app resume');
+    let logoutCalls = 0;
+    let handoffVisible = true;
+    let hideCalls = 0;
+    const h = setupFirstProfile('Student synthetic');
+    h.page.authService = { isAuthenticated: () => true, logout: () => { logoutCalls++; } };
+    h.page.moodleSite.hideNativeCourseHandoff = () => { handoffVisible = false; hideCalls++; };
+    h.page.ngOnInit();
+    h.respond({ nome_exibicao: 'Student synthetic' });
+    h.finishLanguage();
+    await nextTurn();
+    h.page.ionViewDidEnter();
+    const cachedDashboard = h.page.nativeDashboard;
+    const readDashboard = h.page.painelAva.getDashboard;
+    h.page.painelAva.refreshSavedProfile = async () => true;
+    h.page.painelAva.getDashboard = () => { throw failure; };
+
+    h.resume();
+    await nextTurn();
+
+    assert.strictEqual(h.page.nativeDashboard, cachedDashboard);
+    assert.equal(h.page.nativeDashboard.name, 'Student synthetic');
+    assert.equal(handoffVisible, false);
+    assert.equal(hideCalls, 1);
+    assert.equal(logoutCalls, 0);
+
+    h.page.painelAva.getDashboard = readDashboard;
+    h.resume();
+    await nextTurn();
+    assert.notStrictEqual(h.page.nativeDashboard, cachedDashboard);
+    assert.equal(h.page.nativeDashboard.name, 'Student synthetic');
+    assert.equal(h.page.nativeDashboard.groups.diarios[0].id, 17);
+
+    const recoveredDashboard = h.page.nativeDashboard;
+    h.page.painelAva.refreshSavedProfile = async () => false;
+    h.resume();
+    await nextTurn();
+    assert.strictEqual(h.page.nativeDashboard, recoveredDashboard);
+    assert.equal(logoutCalls, 0);
+});
+
+test('a rejected profile update is handled with cached data and never logs out the account', async () => {
+    let logoutCalls = 0;
+    const h = setupFirstProfile('Student synthetic');
+    h.page.authService = { isAuthenticated: () => true, logout: () => { logoutCalls++; } };
+    h.page.ngOnInit();
+    h.page.ionViewDidEnter();
+    await nextTurn();
+    h.failProfile(new Error('synthetic profile endpoint failure'));
+    await nextTurn();
+
+    assert.equal(h.page.nativeDashboard.name, 'Student synthetic');
+    assert.equal(h.page.nativeDashboard.groups.diarios[0].id, 17);
+    assert.equal(logoutCalls, 0);
+    h.finishLanguage();
+});
+
+test('rejected teacher lookup is absorbed and clears its pending request', async () => {
+    const h = setupFirstProfile('Student synthetic', async () => { throw new Error('synthetic teacher lookup failure'); });
+    h.page.ngOnInit();
+    h.page.ionViewDidEnter();
+    await nextTurn();
+    await nextTurn();
+
+    assert.equal(h.page.teacherRequest.pending, false);
+    assert.equal(h.page.moodleTeacherNames, null);
+    assert.equal(h.page.nativeDashboard.groups.diarios[0].id, 17);
+    h.respond({ nome_exibicao: 'Student synthetic' });
+    h.finishLanguage();
+    await nextTurn();
+});
+
+test('Panel performs one profile read per initialization/resume and removes its single resume listener', async () => {
+    const h = setupFirstProfile('Student synthetic');
+    h.page.suapProfileBrowser = { close() {} };
+    h.page.ngOnInit();
+    await nextTurn();
+    assert.equal(h.profileRefreshCalls(), 1);
+    assert.equal(h.resumeListenerCount(), 1);
+
+    h.resume();
+    assert.equal(h.profileRefreshCalls(), 2);
+    assert.equal(h.resumeListenerCount(), 1);
+    h.page.ngOnDestroy();
+    assert.equal(h.resumeListenerCount(), 0);
+    h.respond({ nome_exibicao: 'Student synthetic' });
+    h.finishLanguage();
+    await nextTurn();
 });
 
 test('docentes carregam em segundo plano sem trocar o contexto do progresso e somem ao sair do Painel', async () => {
@@ -281,6 +484,7 @@ test('Painel mostra o diário sem sessão Moodle e preenche o docente ao voltar 
 });
 
 test('legacy direct bridge reenters real Angular NgZone and preserves its async result/error', async () => {
+    require('zone.js/node');
     const { NgZone } = await import('@angular/core');
     const angularZone = new NgZone({});
     const window = { addEventListener() {}, removeEventListener() {} };

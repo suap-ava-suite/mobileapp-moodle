@@ -15,7 +15,6 @@
 import { initKeyboardInsets } from './app-keyboard';
 import { App, postIfrnHostMessage } from './namespace';
 
-
     // Referências DOM usadas por views / sidebar / status
     App.content = document.getElementById('page-content');
     App.title = document.getElementById('page-title');
@@ -42,11 +41,13 @@ import { App, postIfrnHostMessage } from './namespace';
         const bridge = (window.parent as unknown as { MoodleIfrnBridge?: { logout?: () => void } })?.MoodleIfrnBridge;
         if (window.parent && window.parent !== window && bridge?.logout) {
             bridge.logout();
+
             return;
         }
 
         if (window.parent && window.parent !== window) {
             postIfrnHostMessage({ type: 'MOODLE_IFRN_LOGOUT' });
+
             return;
         }
 

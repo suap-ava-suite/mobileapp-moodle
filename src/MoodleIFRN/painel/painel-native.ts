@@ -17,7 +17,12 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef,
 import { CoreSharedModule } from '@/core/shared.module';
 import { createCourseFavourites } from '../mobilemoodle/core_mobile/course-favourites';
 import { PAINEL_HELP_LINKS, type PainelHelpLinkId } from '../services_mobile/painel-help-links';
-import { withMoodleTeacherNames, type NativePainelCourse, type NativePainelGroup, type NativePainelModel } from './painel-native-model';
+import {
+    withMoodleTeacherNames,
+    type NativePainelCourse,
+    type NativePainelGroup,
+    type NativePainelModel,
+} from './painel-native-model';
 import { IfrnAcademicProgressComponent } from '../academic-progress/progress.component';
 import { DEFAULT_PAINEL_FILTERS, PAINEL_FACETS, PAINEL_SITUATIONS, countPainelFilters, filterPainelCourses,
     listPainelFilterOptions, reconcilePainelFilters, type PainelFilterCategory, type PainelFilterOption,
@@ -133,6 +138,7 @@ export class PainelNativeComponent {
 
         return teachers?.size ? withMoodleTeacherNames(courses, teachers) : courses;
     });
+
     private readonly filterState = linkedSignal({
         source: () => ({ model: this.data(), courses: this.groupCourses() }),
         computation: ({ model, courses }, previous): PainelFilterState => {
@@ -319,6 +325,13 @@ export class PainelNativeComponent {
             values['color_mode'] = this.colorMode();
             localStorage.setItem('ifrn_a11y_prefs', JSON.stringify(values));
         } catch { this.preferenceError.set('Não foi possível salvar as preferências de acessibilidade.'); }
+    }
+
+    moveTabFocus(tabList: HTMLElement, index: number, step: -1 | 1, event: Event): void {
+        const next = (index + step + this.tabs.length) % this.tabs.length;
+        event.preventDefault();
+        this.setGroup(this.tabs[next].id);
+        tabList.querySelectorAll<HTMLButtonElement>('button[role="tab"]')[next]?.focus();
     }
 
     setGroup(value: unknown): void {

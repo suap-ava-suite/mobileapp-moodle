@@ -32,7 +32,12 @@ import {
 } from '../services_mobile/suap-profile-browser.service';
 import { getPainelHelpLink } from '../services_mobile/painel-help-links';
 import { PainelNativeComponent } from './painel-native';
-import { buildNativePainelModel, type NativePainelCourse, type NativePainelGroup, type NativePainelModel } from './painel-native-model';
+import {
+    buildNativePainelModel,
+    type NativePainelCourse,
+    type NativePainelGroup,
+    type NativePainelModel,
+} from './painel-native-model';
 import { readOAuthProfile, type OAuthProfileSnapshot } from '../mobilemoodle/core_mobile/oauth-profile';
 import { loadMoodleTeacherNames } from './painel-course-teachers';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
@@ -47,6 +52,7 @@ export interface MoodleIfrnBridgeApi {
 
 interface MoodleTeacherRequest {
     key: string;
+    dashboard: NativePainelModel;
     pending: boolean;
     result: Promise<ReadonlyMap<string, string>>;
 }
@@ -90,6 +96,7 @@ export class PainelPage implements OnInit, OnDestroy {
     internalPageError = '';
     private internalPageInBrowser = false;
     private currentInternalPage?: InternalBrowserPage;
+    private hasEnteredPanel = false;
 
     ngOnInit(): void {
         this.painelStartedAt = performance.now();
@@ -98,7 +105,7 @@ export class PainelPage implements OnInit, OnDestroy {
 
         this.registerBridge();
         document.addEventListener('resume', this.onAppResume);
-        void this.refreshProfileWhenPlatformIsReady();
+        void this.refreshProfileWhenPlatformIsReady().catch(() => undefined);
     }
 
     /** A revalidação usa o Cordova. O idioma do curso é preparado em paralelo. */
@@ -120,7 +127,8 @@ export class PainelPage implements OnInit, OnDestroy {
     private onAppResume = (): void => {
         void this.painelAva.refreshSavedProfile()
             .catch(() => false)
-            .then(updated => this.applyProfileRefresh(updated));
+            .then(updated => this.applyProfileRefresh(updated))
+            .catch(() => undefined);
     };
 
     private applyProfileRefresh(updated: boolean): void {
@@ -179,26 +187,32 @@ export class PainelPage implements OnInit, OnDestroy {
             return current?.identity === oauth.identity && current.expiresAt === oauth.expiresAt;
         };
         const previousRequest = this.teacherRequest;
-        let request: MoodleTeacherRequest;
-        if (previousRequest && previousRequest.key === key) {
-            request = previousRequest;
-        } else {
-            this.clearMoodleTeacherNames();
-            const next: MoodleTeacherRequest = {
-                key,
-                pending: true,
-                result: Promise.resolve().then(() => loadMoodleTeacherNames(
-                    courses, oauth.identity, () => this.teacherRequest === next && sameAccount(),
-                )).catch(() => new Map<string, string>()),
-            };
-            this.teacherRequest = next;
-            request = next;
-            void next.result.then(() => { next.pending = false; });
+        if (previousRequest?.key === key) {
+            // The pending result belongs to the latest dashboard built for this request.
+            previousRequest.dashboard = dashboard;
+
+            return;
         }
+
+        this.clearMoodleTeacherNames();
+        const request: MoodleTeacherRequest = {
+            key,
+            dashboard,
+            pending: true,
+            result: Promise.resolve().then(() => loadMoodleTeacherNames(
+                courses,
+                oauth.identity,
+                () => this.teacherRequest === request && sameAccount(),
+            )).catch(() => new Map<string, string>()),
+        };
+        this.teacherRequest = request;
         void request.result.then(names => {
-            if (names.size && this.teacherRequest === request && this.nativeDashboard === dashboard && sameAccount()) {
-                this.ngZone.run(() => { this.moodleTeacherNames = names; });
+            request.pending = false;
+            if (!names.size || this.teacherRequest !== request || this.nativeDashboard !== request.dashboard || !sameAccount()) {
+                return;
             }
+
+            return this.ngZone.run(() => { this.moodleTeacherNames = names; });
         });
     }
 
@@ -247,6 +261,7 @@ export class PainelPage implements OnInit, OnDestroy {
             this.openingCourse = false;
         }
     }
+
     onNativeProfile(): void { this.openSuapProfile(); }
 
     onNativeCalendar(): void {
@@ -265,7 +280,7 @@ export class PainelPage implements OnInit, OnDestroy {
             this.clearMoodleTeacherNames();
         }
         this.loadNativeDashboard();
-        void this.refreshProfileWhenPlatformIsReady();
+        void this.refreshProfileWhenPlatformIsReady().catch(() => undefined);
     }
 
     onPainelFrameLoad(): void {
@@ -295,10 +310,9 @@ export class PainelPage implements OnInit, OnDestroy {
     }
 
     ionViewDidEnter(): void {
-        // Libera a cobertura de retorno somente quando o Painel ja e o destino ativo.
-        this.moodleSite.hideNativeCourseHandoff();
         if (!this.logoutInProgress && typeof this.authService?.isAuthenticated === 'function'
             && !this.authService.isAuthenticated()) {
+            this.moodleSite.hideNativeCourseHandoff();
             this.painelVisible = false;
             this.nativeDashboard = null;
             this.clearMoodleTeacherNames();
@@ -309,6 +323,21 @@ export class PainelPage implements OnInit, OnDestroy {
         this.painelVisible = true;
         this.registerBridge();
         this.loadNativeDashboard();
+        // A inicialização já prepara o idioma; o Ionic pode reutilizar a tela para outra conta.
+        if (this.hasEnteredPanel) {
+            void CorePlatform.ready()
+                .then(() => {
+                    if (this.painelVisible && !this.destroyed) {
+                        return this.moodleSite.prepareCourseLanguage();
+                    }
+
+                    return undefined;
+                })
+                .catch(() => undefined);
+        }
+        this.hasEnteredPanel = true;
+        // Keep the shared cover until the destination Panel has prepared its data.
+        this.moodleSite.hideNativeCourseHandoff();
         // O menu nativo só perde o contexto azul quando a entrada do painel terminou.
         document.documentElement.classList.remove('ifrn-course-context');
     }

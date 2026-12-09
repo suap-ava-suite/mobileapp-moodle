@@ -7,7 +7,8 @@
         </ion-buttons>
         <ion-title>Calendário</ion-title>
         <ion-buttons slot="end">
-            <ion-button (click)="currentMonth()" [disabled]="!initialized() || !hasConnectedSites" aria-label="Voltar ao mês atual">Hoje</ion-button>
+            <ion-button (click)="currentMonth()" [disabled]="!initialized() || !hasConnectedSites"
+                aria-label="Voltar ao mês atual">Hoje</ion-button>
         </ion-buttons>
     </ion-toolbar>
 </ion-header>
@@ -191,7 +192,8 @@
                     </dl>
                     @if (event.description) {
                         <h3>Descrição</h3>
-                        <core-format-text [text]="event.description" [siteId]="event.siteId || scope.siteId" [sanitize]="true" [filter]="false" />
+                        <core-format-text [text]="event.description" [siteId]="event.siteId || scope.siteId" [sanitize]="true"
+                            [filter]="false" />
                     }
                     @if (detailLoading()) {
                         <p class="calendar-note" role="status">Atualizando detalhes…</p>

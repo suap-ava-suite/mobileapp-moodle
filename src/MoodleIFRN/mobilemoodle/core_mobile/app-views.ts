@@ -15,7 +15,6 @@ import { resolveCourseSite } from './course-target';
 let favourites: ReturnType<typeof createCourseFavourites>;
 let currentLists: PainelLists;
 
-
     /** Ícone Ionic por modname do Moodle (assign, forum, quiz…). */
     const ACTIVITY_ICONS: Record<string, string> = {
         assign: 'create-outline',
@@ -139,7 +138,10 @@ let currentLists: PainelLists;
     }
 
     /**
-     * Separa listas do payload (API pode usar nomes legados: courses / self_enrolments).
+     * Separa as listas do Painel, incluindo os nomes legados courses e self_enrolments.
+     *
+     * @param dashboard Dados recebidos do Painel.
+     * @returns Listas de diários, coordenações e autoinscrições. Um grupo ausente ou que não seja um array fica vazio.
      */
     function getPainelLists(dashboard: DashboardData): PainelLists {
         const diarios = dashboard.diarios || dashboard.courses || [];
@@ -153,15 +155,44 @@ let currentLists: PainelLists;
         };
     }
 
-    function itemName(item: DashboardCourse): string {
-        return item.name || item.fullname || ('Curso ' + (item.id || ''));
+    /**
+     * Normaliza nomes dinâmicos usados em headings e cards.
+     *
+     * @param value Nome recebido para a tela.
+     * @returns Nome aparado ou string vazia quando não há conteúdo.
+     */
+    function nonBlankName(value: string | null | undefined): string {
+        return typeof value === 'string' ? value.trim() : '';
     }
 
+    /**
+     * Resolve o título exibido no card a partir dos nomes disponíveis.
+     *
+     * @param item Curso que fornece os nomes e o identificador.
+     * @returns Nome válido aparado, ou Curso com o identificador quando disponível.
+     */
+    function itemName(item: DashboardCourse): string {
+        const name = nonBlankName(item.name) || nonBlankName(item.fullname);
+
+        return name || (item.id ? 'Curso ' + item.id : 'Curso');
+    }
+
+    /**
+     * Resolve o rótulo de ambiente exibido no card.
+     *
+     * @param item Curso com os possíveis campos de ambiente.
+     * @returns Primeiro rótulo disponível ou AVA Acadêmico quando os campos estão vazios.
+     */
     function itemEnv(item: DashboardCourse): string {
         return item.moodle || item.environment || (item.ambiente && item.ambiente.titulo) || 'AVA Acadêmico';
     }
 
-    /** Card de um diário: toque → Moodle Mobile nativo (diario.id = courseId). */
+    /**
+     * Preenche o card de um diário e conecta os controles de abertura e favorito presentes no template.
+     *
+     * @param course Diário a exibir e abrir no Moodle Mobile nativo.
+     * @returns Fragmento do card ou nó de texto vazio se o template não estiver disponível.
+     */
     function buildCourseCard(course: DashboardCourse): Node {
         const fragment = App.cloneTemplate!('tpl-painel-card');
 
@@ -202,7 +233,10 @@ let currentLists: PainelLists;
             target.classList.toggle('painel-card-details-info-favourite', !active);
             target.classList.toggle('painel-card-details-info-unfavourite', active);
             target.setAttribute('aria-pressed', String(active));
-            target.setAttribute('aria-label', (active ? 'Remover dos favoritos: ' : 'Adicionar aos favoritos: ') + itemName(course));
+            target.setAttribute(
+                'aria-label',
+                (active ? 'Remover dos favoritos: ' : 'Adicionar aos favoritos: ') + itemName(course),
+            );
             target.querySelector('ion-icon')?.setAttribute('name', active ? 'star' : 'star-outline');
         };
         button.dataset.favouriteKey = key || '';
@@ -278,6 +312,7 @@ let currentLists: PainelLists;
                     course.name || course.fullname,
                     moodleSiteUrl,
                 );
+
                 return;
             }
 
@@ -360,6 +395,7 @@ let currentLists: PainelLists;
                     || typeof App.resolvePainelEnrolUrl !== 'function'
                 ) {
                     window.alert('Não foi possível identificar este curso para autoinscrição.');
+
                     return;
                 }
 
@@ -367,6 +403,7 @@ let currentLists: PainelLists;
                 // preservando cookie/CSRF apenas no InAppBrowser do Painel.
                 if (typeof App.openPainelEnrol === 'function') {
                     App.openPainelEnrol(courseId, ambienteId);
+
                     return;
                 }
 
@@ -407,6 +444,7 @@ let currentLists: PainelLists;
                         course.name || course.fullname,
                         moodleSiteUrl,
                     );
+
                     return;
                 }
 
@@ -727,8 +765,10 @@ let currentLists: PainelLists;
      * O primeiro tópico abre por padrão (is-open).
      */
     function renderCurso(course: CourseData, dashboard: DashboardData): void {
+        const courseTitle = nonBlankName(course.name) || 'Curso';
+
         if (App.title) {
-            App.title.textContent = course.name || 'Curso';
+            App.title.textContent = courseTitle;
         }
 
         if (App.subtitle) {
@@ -756,11 +796,11 @@ let currentLists: PainelLists;
         const progressLabel = document.getElementById('curso-progress-label');
 
         if (breadcrumb) {
-            breadcrumb.textContent = course.name || '';
+            breadcrumb.textContent = courseTitle;
         }
 
         if (title) {
-            title.textContent = course.name || '';
+            title.textContent = courseTitle;
         }
 
         if (teacher) {
@@ -857,7 +897,7 @@ let currentLists: PainelLists;
             }
 
             if (topicName) {
-                topicName.textContent = section.name || ('Tópico ' + (index + 1));
+                topicName.textContent = nonBlankName(section.name) || ('Tópico ' + (index + 1));
             }
 
             const count = activities.length;
