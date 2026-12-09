@@ -18,9 +18,7 @@ import { CoreOpener } from '@static/opener';
 import { clearFreshPanelProfile, consumeFreshPanelProfile, markFreshPanelProfile, reportSuapDuration } from './suap-login-telemetry';
 import { Observable, map, of, throwError, timeout } from 'rxjs';
 
-import {
-    GOVBR_MOBILE_UNAVAILABLE_MESSAGE, PAINEL_AVA_CONFIG, isGovBrAuthenticationUrl, isPainelAvaBrowserUrl,
-} from './painel-ava.config';
+import { PAINEL_AVA_CONFIG, isGovBrAuthenticationUrl, isPainelAvaBrowserUrl } from './painel-ava.config';
 import { GovBrRedirectHandoff } from './govbr-redirect-handoff';
 import { PAINEL_COURSES_SCRIPT } from './painel-courses';
 import { hasOAuthProfileMode, readOAuthDashboard, readOAuthProfile } from '../mobilemoodle/core_mobile/oauth-profile';
@@ -79,6 +77,7 @@ export interface PainelAvaV1Result {
 
 const REQUEST_TIMEOUT_MS = 20000;
 const SUAP_DISPLAY_NAME_TIMEOUT_MS = 8000;
+const SUAP_BROWSER_FLOW_TIMEOUT_MS = 30 * 60 * 1000;
 const PAINEL_TOKEN_KEY = 'ifrn_painel_token';
 const PAINEL_PROFILE_KEY = 'ifrn_painel_profile';
 const JWT_SHAPE = /^[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+$/;
@@ -767,14 +766,8 @@ export class PainelAvaService {
                 } catch {
                     // Mock de navegador pode não precisar de fechamento nativo.
                 }
-                const opened = typeof window.open === 'function'
-                    ? window.open(`${baseUrl}/`, '_blank', 'noopener,noreferrer')
-                    : null;
                 finishWithError(
-                    opened
-                        ? 'O fluxo de autenticação SUAP foi aberto em uma nova aba do navegador. '
-                            + 'No modo navegador (ionic serve), o retorno automático de sessão ocorre na WebView nativa (Android/iOS) ou via callback PKCE.'
-                        : 'Não foi possível abrir o navegador para autenticar no SUAP. Libere pop-ups e tente novamente.',
+                    'Não foi possível concluir o login SUAP. Tente novamente.',
                 );
 
                 return () => {
@@ -1391,7 +1384,7 @@ export class PainelAvaService {
                 CoreOpener.closeInAppBrowser();
             };
         }).pipe(timeout({
-            each: 300000,
+            each: SUAP_BROWSER_FLOW_TIMEOUT_MS,
             with: () => throwError(() => new Error(
                 'O tempo limite da autenticação esgotou. Verifique sua conexão e tente novamente.',
             )),
