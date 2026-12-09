@@ -100,7 +100,7 @@
                     [disabled]="showTransition || govBrUnavailable"
                     (click)="canContinue ? continueSession() : enterAva()">
                     <span class="btn-enter__content">
-                        <span>{{ showTransition ? 'Autenticando...' : continueLabel }}</span>
+                        <span>{{ showTransition ? 'Autenticando...' : (canContinue ? continueLabel : 'Entrar no AVA') }}</span>
                         <span class="btn-enter__arrow" aria-hidden="true">
                             <ion-icon name="arrow-forward-outline" aria-hidden="true" />
                         </span>
@@ -114,6 +114,8 @@
                     <p class="welcome__error" role="alert">{{ formError }}</p>
                 }
                 <p class="welcome__account">Acesse com sua conta SUAP</p>
+
+
 
             </div>
         </section>

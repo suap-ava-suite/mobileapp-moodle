@@ -36,7 +36,7 @@ test('Gov.br URL detection accepts official HTTPS hosts and rejects lookalike or
     assert.equal(isGovBrAuthenticationUrl('not a url'), false);
 });
 
-test('Gov.br is an additional SUAP entry preference and does not define a separate session callback', () => {
+test('Gov.br redirect is stopped before WebView navigation and opens directly without an Angular interstitial', () => {
     const source = fs.readFileSync(path.join(root, 'services_mobile', 'painel-ava.service.ts'), 'utf8');
     const marketplace = fs.readFileSync(path.join(root, 'marketplace-ifrn', 'marketplace-ifrn.ts'), 'utf8');
     const template = fs.readFileSync(path.join(root, 'marketplace-ifrn', 'marketplace-ifrn.html'), 'utf8');
@@ -46,28 +46,24 @@ test('Gov.br is an additional SUAP entry preference and does not define a separa
     assert.match(source, /beforeload: 'get'/);
     assert.match(source, /const beforeLoadSubscription = browser\.on\('beforeload'\)/);
     assert.match(source, /browser\._loadAfterBeforeload\(url\)/);
-    assert.match(source, /options\.preferGovBr && !govBrAutoTriggered/);
-    assert.match(source, /triggerGovBrOnSuapPage\(browser/);
-    assert.match(source, /Não foi possível concluir o login SUAP\. Tente novamente\./);
-    assert.doesNotMatch(source, /InAppBrowser necessário|modo de navegador|build Cordova|retornar a sessão ao app/);
-    assert.doesNotMatch(source, /window\.open\(`\$\{baseUrl\}\/`/);
+    assert.match(source, /finishWithError\(GOVBR_MOBILE_UNAVAILABLE_MESSAGE\)/);
     assert.doesNotMatch(source, /authorization_id/);
     assert.match(source, /const loadStartSubscription = browser\.on\('loadstart'\)[\s\S]*?if \(hasEnteredSuapAuthentication && isGovBrAuthenticationUrl\(url\)\)[\s\S]*?return;/);
-    assert.match(marketplace, /async enterAva\(preferGovBr = false\)/);
-    assert.match(marketplace, /\}, preferGovBr\);/);
-    assert.match(template, /continueLabel/);
-    assert.doesNotMatch(template, /InAppBrowser|Cordova|WebView|O acesso Gov\.br é iniciado/);
-    assert.doesNotMatch(template, /\(click\)="enterAva\(true\)"/);
+    assert.match(marketplace, /consumeGovBrRedirectUrl\(\)/);
+    assert.match(marketplace, /openGovBrImmediately = this\.govBrUnavailable/);
+    assert.match(marketplace, /if \(openGovBrImmediately\) \{\s*await this\.continueGovBrInBrowser\(\)/);
+    assert.match(marketplace, /this\.govBrBrowser\.open\(redirectUrl/);
+    assert.doesNotMatch(marketplace, /window\.open\(redirectUrl, '_system'\)/);
+    assert.doesNotMatch(marketplace, /window\.open\('https:\/\/suap\.ifrn\.edu\.br\/accounts\/login\//);
+    assert.match(source, /this\.govBrRedirectHandoff\.capture\(url\)/);
+    assert.match(source, /consumeGovBrRedirectUrl\(\): string \| null/);
+    assert.match(marketplace, /error\.message === GOVBR_MOBILE_UNAVAILABLE_MESSAGE/);
+    assert.doesNotMatch(template, /@if \(govBrUnavailable\)|welcome__govbr-card|Acessando o Gov\.br|Continue no navegador seguro/);
     assert.match(template, /<main class="welcome">/);
     assert.match(template, /<span class="ava-label">Painel AVA<\/span>/);
-    const suapEntry = fs.readFileSync(path.join(root, 'services_mobile', 'suap-entry.service.ts'), 'utf8');
-    assert.match(suapEntry, /preferGovBr = false/);
-    assert.match(suapEntry, /if \(preferGovBr\) \{\s*await this\.loginWithLegacySuap\(expectedIdentity, onStatus, attemptId, true\)/);
-    assert.match(suapEntry, /preferGovBr,\s*\}\)\)/);
-    assert.match(suapEntry, /mobile-auth\/exchange/);
-    assert.match(suapEntry, /isMobileAuthCallback\(url\)/);
-    const compat = fs.readFileSync(path.join(root, 'ifrn-login', 'ifrn-login.ts'), 'utf8');
-    assert.match(compat, /preferGovBr,/);
+    assert.doesNotMatch(template, /govBrBrowserReturned|Você voltou ao Moodle IFRN|não cria uma sessão no Painel AVA/);
+    assert.match(marketplace, /this\.govBrUnavailable = false;/);
+    assert.doesNotMatch(template, /Abrir Gov\.br no navegador|Tentar abrir Gov\.br novamente|Voltar ao login SUAP no app/);
 });
 
 test('a delayed authenticated API profile wins over a stale AVA header alias', async () => {

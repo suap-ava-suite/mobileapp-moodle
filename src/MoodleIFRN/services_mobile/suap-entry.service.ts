@@ -236,7 +236,6 @@ export class SuapEntryService {
     async loginWithSuap(
         expectedIdentity = '',
         onStatus: (message: string) => void = () => {},
-        preferGovBr = false,
     ): Promise<void> {
         if (this.loading) {
             return;
@@ -253,13 +252,6 @@ export class SuapEntryService {
             if (isSuapOffline()) {
                 throw new Error(SUAP_OFFLINE_MESSAGE);
             }
-            // A escolha Gov.br continua dentro da página de autenticação SUAP.
-            // O botão SUAP padrão mantém o caminho mobile PKCE abaixo.
-            if (preferGovBr) {
-                await this.loginWithLegacySuap(expectedIdentity, onStatus, attemptId, true);
-                return;
-            }
-
             const pkce = await createMobilePkce();
             if (!this.mobileAuthAttempts.isCurrent(attemptId)) {
                 return;
@@ -340,14 +332,12 @@ export class SuapEntryService {
         expectedIdentity: string,
         onStatus: (message: string) => void,
         attemptId: number,
-        preferGovBr = false,
     ): Promise<void> {
         onStatus('Carregando cursos e confirmando seu perfil…');
         const panel = await firstValueFrom(this.painel.authenticateWithBrowser({
             readOnly: true,
             reuseSession: false,
             verifySuapDisplayName: !readOAuthProfile(),
-            preferGovBr,
         }));
         if (!this.mobileAuthAttempts.isCurrent(attemptId)) {
             return;
@@ -869,12 +859,8 @@ export class SuapEntryService {
             clearTimeout(this.mobileLoginTimer);
             this.mobileLoginTimer = undefined;
         }
-        const cancelled = /^Login cancelado ou interrompido\./i.test(message);
-        sessionStorage.removeItem('ifrn_mobile_suap_error_v1');
-        if (!cancelled) {
-            sessionStorage.setItem('ifrn_mobile_suap_error_v1', message);
-        }
-        CoreEvents.trigger('IFRN_SUAP_MOBILE_AUTH_FAILED', { message, cancelled });
+        sessionStorage.setItem('ifrn_mobile_suap_error_v1', message);
+        CoreEvents.trigger('IFRN_SUAP_MOBILE_AUTH_FAILED', { message });
     }
 
 }

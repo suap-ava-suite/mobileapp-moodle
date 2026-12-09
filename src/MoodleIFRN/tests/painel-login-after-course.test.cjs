@@ -5,7 +5,7 @@ const ts = require('typescript');
 const test = require('node:test');
 const rxjs = require('rxjs');
 
-test('login principal retoma redirects após curso e libera Gov.br somente após entrar no SUAP', () => {
+test('login principal retoma redirects após curso e preserva a política de cookies', () => {
     let nativeBeforeload = 'get'; // Estado deixado pela janela anterior de curso no Android.
     let opened;
     let closed = 0;
@@ -50,12 +50,7 @@ test('login principal retoma redirects após curso e libera Gov.br somente após
         } },
         './painel-courses': {},
         '../mobilemoodle/core_mobile/oauth-profile': {},
-        '../mobilemoodle/core_mobile/course-session-flags': { COURSE_SESSION_EPOCH_KEY: 'synthetic-epoch' },
-        '../mobilemoodle/core_mobile/profile-refresh': {
-            hasVerifiedSuapDisplayName: () => false,
-            preferVerifiedSuapDisplayName: value => value,
-            refreshSavedProfileNames: async () => {},
-        },
+        '../mobilemoodle/core_mobile/profile-refresh': {},
     };
     const source = fs.readFileSync('src/MoodleIFRN/services_mobile/painel-ava.service.ts', 'utf8');
     const output = ts.transpileModule(source, {
@@ -66,7 +61,7 @@ test('login principal retoma redirects após curso e libera Gov.br somente após
         exports: mod.exports, require: name => {
             assert.ok(name in mocks, name);
             return mocks[name];
-        }, console: { log() {} }, URL, performance: { now: () => 1 }, setTimeout, clearTimeout,
+        }, console: { log() {} }, URL, performance: { now: () => 1 },
     });
     const service = new mod.exports.PainelAvaService();
     for (const reuseSession of [false, true]) {
@@ -92,9 +87,10 @@ test('login principal retoma redirects após curso e libera Gov.br somente após
     listeners.get('beforeload')({ url: suapLoginUrl });
     const govUrl = 'https://sso.acesso.gov.br/authorize?state=synthetic';
     listeners.get('beforeload')({ url: govUrl });
-    assert.equal(capturedGovUrl, '', 'o redirect não inicia um callback Gov.br separado');
-    assert.equal(govError, '', 'o SUAP mantém o controle do fluxo de autenticação');
-    assert.equal(resumedUrls.includes(govUrl), true, 'o redirect iniciado pelo SUAP segue na mesma sessão web');
+    assert.equal(capturedGovUrl, govUrl);
+    assert.equal(govError, 'Gov.br usa navegador seguro.');
+    assert.equal(resumedUrls.includes(govUrl), false, 'Gov.br não pode ser carregado na WebView');
+    assert.equal(listeners.size, 0);
     govSubscription.unsubscribe();
     assert.equal(closed, 3);
 });

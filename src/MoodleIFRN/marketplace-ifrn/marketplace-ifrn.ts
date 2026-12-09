@@ -181,11 +181,9 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
             }
             ++this.attempt;
             this.nativeReturnQueued = false;
-            const failure = event as unknown as { message?: unknown; cancelled?: unknown };
-            const wasCancelled = failure?.cancelled === true
-                || (typeof failure?.message === 'string' && /cancelad[ao]|interrompid[ao]/i.test(failure.message));
-            this.formError = wasCancelled ? '' : this.formatError(
-                typeof failure?.message === 'string' ? failure.message : undefined,
+            const message = (event as unknown as { message?: unknown })?.message;
+            this.formError = this.formatError(
+                typeof message === 'string' ? message : undefined,
                 'Não foi possível concluir o login SUAP. Tente novamente.',
             );
             this.loading = false;
@@ -211,7 +209,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
             return; // queryParamMap entrega o valor inicial e as mudanças da rota cacheada.
         }
         if (CoreNavigator.getRouteBooleanParam('directSuap')) {
-            await this.enterAva(CoreNavigator.getRouteBooleanParam('preferGovBr'));
+            await this.enterAva();
         }
     }
 
@@ -221,7 +219,6 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
             return;
         }
         this.visible = true;
-        this.formError = '';
         if (typeof clearLogoutTransitionOnNextFrame === 'function') {
             clearLogoutTransitionOnNextFrame();
         }
@@ -354,10 +351,8 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         void this.enterAva();
     }
 
-    /** Inicia o SUAP diretamente a partir do gesto no marketplace.
-     * @param preferGovBr Solicita selecionar Gov.br na página de autenticação do SUAP.
-     */
-    async enterAva(preferGovBr = false): Promise<void> {
+    /** Inicia o SUAP diretamente a partir do gesto no marketplace. */
+    async enterAva(): Promise<void> {
         if (!this.isCurrent(this.attempt) || this.loading || this.waitingBrowser || this.openingPainel) {
             return;
         }
@@ -390,7 +385,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
                 if (this.isCurrent(attempt)) {
                     this.statusMessage = message;
                 }
-            }, preferGovBr);
+            });
             if (!this.isCurrent(attempt)) {
                 return;
             }
@@ -407,16 +402,14 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
             this.govBrUnavailable = error instanceof Error && error.message === GOVBR_MOBILE_UNAVAILABLE_MESSAGE;
             openGovBrImmediately = this.govBrUnavailable;
             this.govBrBrowserOpened = false;
-            const wasCancelled = error instanceof Error && /cancelad[ao]|interrompid[ao]/i.test(error.message);
-            this.formError = this.govBrUnavailable || wasCancelled ? ''
+            this.formError = this.govBrUnavailable ? ''
                 : this.formatError(error, 'Não foi possível entrar. Tente novamente.');
         } finally {
             if (this.isCurrent(attempt) && !this.waitingBrowser) {
                 this.loading = false;
                 this.openingPainel = false;
                 this.statusMessage = '';
-        this.formError = '';
-        this.canContinue = !this.expectedIdentity && this.authService.isAuthenticated()
+                this.canContinue = !this.expectedIdentity && this.authService.isAuthenticated()
                     && this.painelAvaService.hasDashboard();
             }
         }
