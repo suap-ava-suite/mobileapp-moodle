@@ -1046,11 +1046,20 @@ export class AddonCalendarProvider {
         }
 
         const response = await site.read<AddonCalendarMonth>('core_calendar_get_calendar_monthly_view', params, preSets);
+        const uniqueEvents = new Map<number, AddonCalendarMonth['weeks'][number]['days'][number]['events'][number]>();
         response.weeks.forEach((week) => {
             week.days.forEach((day) => {
-                this.updateLocalEvents(day.events, { siteId });
+                day.events.forEach((event) => {
+                    if (!uniqueEvents.has(event.id)) {
+                        uniqueEvents.set(event.id, event);
+                    }
+                });
             });
         });
+
+        if (uniqueEvents.size > 0) {
+            this.updateLocalEvents(Array.from(uniqueEvents.values()), { siteId });
+        }
 
         // Store starting week day preference, we need it in offline to show months that are not in cache.
         if (CoreNetwork.isOnline()) {

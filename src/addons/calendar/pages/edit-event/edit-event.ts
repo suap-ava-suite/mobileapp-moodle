@@ -100,6 +100,7 @@ export default class AddonCalendarEditEventPage implements OnInit, OnDestroy, Ca
     // Reminders.
     remindersEnabled = false;
     reminders: AddonCalendarEventCandidateReminder[] = [];
+    showMoreOptions = false;
 
     protected courseId!: number;
     protected originalData?: AddonCalendarOfflineEventDBRecord;
@@ -690,6 +691,13 @@ export default class AddonCalendarEditEventPage implements OnInit, OnDestroy, Ca
         if (index !== -1) {
             this.reminders.splice(index, 1);
         }
+    }
+
+    /**
+     * Toggle extra optional fields (matching Moodle Web "Show more...").
+     */
+    toggleMoreOptions(): void {
+        this.showMoreOptions = !this.showMoreOptions;
     }
 
     /**

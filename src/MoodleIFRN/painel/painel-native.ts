@@ -90,6 +90,7 @@ export class PainelNativeComponent {
     readonly fontScale = signal(100);
     readonly photoFailed = signal(false);
     readonly expandedFilter = signal<PainelFilterCategory | null>(null);
+    readonly filterResetRevision = signal(0);
     readonly accessibility = signal<Record<string, boolean>>({});
     readonly colorMode = signal('default');
     readonly colorModeLabel = computed(() => new Map([
@@ -350,8 +351,12 @@ export class PainelNativeComponent {
     }
 
     clearFilters(returnFocus?: HTMLButtonElement): void {
-        this.filterState.set({ applied: DEFAULT_PAINEL_FILTERS, draft: DEFAULT_PAINEL_FILTERS });
-        this.closePanel(returnFocus);
+        const reset: PainelFilters = { ...DEFAULT_PAINEL_FILTERS, selected: {} };
+        this.filterState.set({ applied: reset, draft: { ...reset, selected: {} } });
+        this.filterResetRevision.update(version => version + 1);
+        if (returnFocus) {
+            this.closePanel(returnFocus);
+        }
     }
 
     async toggleAccessibility(key: string): Promise<void> {

@@ -46,6 +46,37 @@
                     <core-input-errors [control]="form.controls.timestart" />
                 </ion-item>
 
+                <!-- Reminders. Right now, only allow adding them here for new events. -->
+                @if (remindersEnabled && !eventId) {
+
+                    <ion-item-divider class="addon-calendar-reminders-title">
+                        <ion-label>
+                            <p class="item-heading">{{ 'addon.calendar.reminders' | translate }}</p>
+                        </ion-label>
+                        <ion-button fill="clear" (click)="addReminder()" slot="end"
+                            [ariaLabel]="'addon.calendar.setnewreminder' | translate">
+                            <ion-icon name="fas-plus" slot="icon-only" aria-hidden="true" />
+                        </ion-button>
+                    </ion-item-divider>
+                    <ion-item *ngFor="let reminder of reminders" class="ion-text-wrap">
+                        <ion-label>
+                            <p>{{ reminder.label }}</p>
+                        </ion-label>
+                        <ion-button fill="clear" (click)="removeReminder(reminder)" [ariaLabel]="'core.delete' | translate" slot="end">
+                            <ion-icon name="fas-trash" color="danger" slot="icon-only" aria-hidden="true" />
+                        </ion-button>
+                    </ion-item>
+
+                }
+
+                <!-- Toggle optional fields (matching Moodle Web "Mostrar mais..."). -->
+                <ion-item lines="none">
+                    <ion-button fill="clear" size="default" (click)="toggleMoreOptions()" [attr.aria-expanded]="showMoreOptions">
+                        {{ (showMoreOptions ? 'core.showless' : 'core.showmore') | translate }}
+                    </ion-button>
+                </ion-item>
+
+                @if (showMoreOptions) {
                 <!-- Type. -->
                 <ion-item class="ion-text-wrap addon-calendar-eventtype-container">
                     @if (eventTypes.length === 1) {
@@ -132,29 +163,6 @@
                         }
 
                     }
-                }
-
-                <!-- Reminders. Right now, only allow adding them here for new events. -->
-                @if (remindersEnabled && !eventId) {
-
-                    <ion-item-divider class="addon-calendar-reminders-title">
-                        <ion-label>
-                            <p class="item-heading">{{ 'addon.calendar.reminders' | translate }}</p>
-                        </ion-label>
-                        <ion-button fill="clear" (click)="addReminder()" slot="end"
-                            [ariaLabel]="'addon.calendar.setnewreminder' | translate">
-                            <ion-icon name="fas-plus" slot="icon-only" aria-hidden="true" />
-                        </ion-button>
-                    </ion-item-divider>
-                    <ion-item *ngFor="let reminder of reminders" class="ion-text-wrap">
-                        <ion-label>
-                            <p>{{ reminder.label }}</p>
-                        </ion-label>
-                        <ion-button fill="clear" (click)="removeReminder(reminder)" [ariaLabel]="'core.delete' | translate" slot="end">
-                            <ion-icon name="fas-trash" color="danger" slot="icon-only" aria-hidden="true" />
-                        </ion-button>
-                    </ion-item>
-
                 }
 
                 <!-- Duration. -->
@@ -256,6 +264,7 @@
                     <ion-input type="text" name="location" [placeholder]="'core.location' | translate" [label]="'core.location' | translate"
                         labelPlacement="stacked" formControlName="location" />
                 </ion-item>
+                }
             </form>
             @if (loaded) {
                 <div collapsible-footer appearOnBottom slot="fixed">

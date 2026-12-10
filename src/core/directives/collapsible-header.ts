@@ -699,31 +699,16 @@ export class CoreCollapsibleHeaderDirective implements OnDestroy, AsyncDirective
         content.addEventListener(
             'ionScrollEnd',
             this.endContentScrollListener = (({ target }: CustomEvent<ScrollDetail>): void => {
-                if (target !== content || !this.isEnabled()) {
+                if (target !== content || !this.isEnabled() || !this.titleCollapseScrollDistance) {
                     return;
                 }
 
-                if (this.isFrozen()) {
-                    // Check it has to be frozen.
-                    const frozen = this.updateFrozenStatus(contentScroll);
+                const frozen = this.updateFrozenStatus(contentScroll);
+                const progress = frozen
+                    ? 0
+                    : CoreMath.clamp(contentScroll.scrollTop / this.titleCollapseScrollDistance, 0, 1);
 
-                    if (frozen) {
-                        return;
-                    }
-                }
-
-                const scrollTop = contentScroll.scrollTop;
-                const collapse = this.progress() > 0.5;
-
-                this.progress.set(collapse ? 1 : 0);
-
-                if (collapse && this.titleCollapseScrollDistance > 0 && scrollTop < this.titleCollapseScrollDistance) {
-                    content.scrollToPoint(null, this.titleCollapseScrollDistance);
-                }
-
-                if (!collapse && this.titleCollapseScrollDistance > 0 && scrollTop > 0) {
-                    content.scrollToPoint(null, 0);
-                }
+                this.progress.set(progress);
             }) as EventListener,
         );
     }

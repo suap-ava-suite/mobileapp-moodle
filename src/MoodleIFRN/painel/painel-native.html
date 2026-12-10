@@ -124,7 +124,7 @@
                                         [attr.aria-labelledby]="'native-filter-trigger-' + filter.key"
                                         [hidden]="expandedFilter() !== filter.key">
                                         @if (expandedFilter() === filter.key) {
-                                            @for (option of filter.options; track option.id) {
+                                            @for (option of filter.options; track filterResetRevision() + ':' + option.id) {
                                                 <label class="native-filter-option">
                                                     <input type="radio" [name]="'native-filter-' + filter.key"
                                                         [checked]="filter.selected === option.id" [value]="option.id"

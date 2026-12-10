@@ -92,6 +92,18 @@ test('banner da disciplina (camada disciplina-participantes) aplica progresso am
         /page-core-course-index\.collapsible-header-page-is-collapsed\s+\.core-tabs-bar/,
         'não deve ocultar .core-tabs-bar quando collapsible-header-page-is-disabled estiver ativo',
     );
+
+    // Nome do curso permanece fixo (sem floating-title encolhendo) e rodapé Anterior/Próxima seção oculto
+    assert.match(
+        courseCss,
+        /\.core-course-header\s+\.collapsible-header-floating-title\s*\{\s*display:\s*none\s*!important;/,
+        'desativa o floating-title para não encolher/cortar o nome da disciplina na rolagem',
+    );
+    assert.match(
+        courseCss,
+        /\[collapsible-footer\]:has\(\.core-course-section-nav-buttons\)[\s\S]*?display:\s*none\s*!important;/,
+        'oculta o rodapé nativo de navegação entre unidades/seções mesmo após slotOnContent movê-lo para ion-content',
+    );
 });
 
 test('IfrnCourseMenuComponent mantém gaveta Outros e ativa Gaveta de blocos apenas com blocos visíveis', async () => {

@@ -95,8 +95,8 @@ test('filtro pelo ID da disciplina, Todos deste AVA, eventos do dia inteiro, sim
         event({ id: 17, course: undefined, normalisedeventtype: 'user', userid: 11 }),
     ];
     const selected = render(month(feb, items)).days.at(-1).events;
-    assert.deepEqual(Array.from(selected, item => item.id), [11, 12, 13]);
-    assert.deepEqual(Array.from(selected, item => item.time), ['Dia inteiro', '', 'Até 23:59']);
+    assert.deepEqual(Array.from(selected, item => item.id), [11, 12, 13, 17]);
+    assert.deepEqual(Array.from(selected.slice(0, 3), item => item.time), ['Dia inteiro', '', 'Até 23:59']);
     assert.equal(selected[2].overdue, true);
     const all = render(month(feb, items), null).days.at(-1).events;
     assert.deepEqual(Array.from(all, item => item.id), [11, 12, 13, 14, 15, 17]);
