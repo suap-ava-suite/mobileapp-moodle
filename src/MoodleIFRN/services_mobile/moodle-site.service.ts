@@ -47,7 +47,7 @@ import { CoreOpener } from '@static/opener';
 import { CoreUrl } from '@static/url';
 import { CoreEvents } from '@static/events';
 import { CoreLogger } from '@static/logger';
-import { useIfrnBrazilianPortuguese } from './ifrn-language';
+import { installIfrnLanguageSynchronizer, useIfrnBrazilianPortuguese } from './ifrn-language';
 import { handleIfrnSessionSSOCallback } from './ifrn-session-sso-callback';
 import { CourseOpeningAttempt } from '../navigation/course-opening-attempt';
 import {
@@ -866,6 +866,9 @@ export class MoodleSiteService {
         // pode revelar uma página de curso anterior após retornar ao Painel IFRN.
         // Trata o botão da barra do índice do curso antes que o Ionic desempilhe essa pilha.
         document.addEventListener('click', this.onIfrnCourseBackClick, true);
+        if (typeof installIfrnLanguageSynchronizer === 'function') {
+            installIfrnLanguageSynchronizer();
+        }
         if (typeof installQuizNavigationSwipe === 'function') {
             installQuizNavigationSwipe(document);
         }

@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const test = require('node:test');
 const ts = require('typescript');
 
-function loadLanguageService() {
+function loadLanguageService(initialStorage) {
     const filename = path.join(__dirname, '..', 'services_mobile', 'ifrn-language.ts');
     const source = fs.readFileSync(filename, 'utf8');
     const output = ts.transpileModule(source, {
@@ -14,26 +14,66 @@ function loadLanguageService() {
     let currentLanguage = 'en';
     let resolveChange;
     let changeCalls = 0;
+    const changeHistory = [];
     const translations = [];
-    const storage = new Map();
+    const storage = initialStorage ? new Map(initialStorage) : new Map();
     const session = new Map();
     let oauthMode = true;
     let profile = null;
+    const langChangeListeners = [];
+    const activeTables = {
+        en: {
+            'core.user.participants': 'Participants',
+            'addon.competency.competencies': 'Competencies',
+            'core.grades.grades': 'Grades',
+        },
+    };
+    const loader = {
+        translationFiles: {},
+        translations: {},
+    };
+    const emitLangChange = lang => {
+        for (const callback of langChangeListeners) {
+            callback({ lang });
+        }
+    };
     const module = { exports: {} };
     const CoreLang = {
         getCurrentLanguageSync: () => currentLanguage,
         changeCurrentLanguage: async (language, saveSetting) => {
-            assert.equal(saveSetting, false);
             changeCalls++;
+            changeHistory.push({ language, saveSetting });
             if (resolveChange === 'immediate') {
                 currentLanguage = language;
+                emitLangChange(language);
+
                 return;
             }
             await new Promise(resolve => { resolveChange = resolve; });
             currentLanguage = language;
+            emitLangChange(language);
         },
     };
-    const Translate = { setTranslation: (...args) => translations.push(args) };
+    const Translate = {
+        currentLoader: loader,
+        onLangChange: {
+            subscribe: callback => {
+                langChangeListeners.push(callback);
+
+                return { unsubscribe: () => {} };
+            },
+        },
+        setTranslation: (lang, table, shouldMerge) => {
+            translations.push([lang, table, shouldMerge]);
+            activeTables[lang] = shouldMerge ? { ...(activeTables[lang] ?? {}), ...table } : { ...table };
+        },
+        instant: key => activeTables[currentLanguage]?.[key] ?? activeTables.en[key] ?? key,
+        simulateReloadLang: lang => {
+            // Mirrors MoodleTranslateLoader.getTranslation() -> applySiteStrings()
+            const fromLoader = loader.translationFiles[lang] ?? loader.translations[lang] ?? {};
+            activeTables[lang] = { ...fromLoader };
+        },
+    };
     const localStorage = {
         getItem: key => storage.has(key) ? storage.get(key) : null,
         setItem: (key, value) => storage.set(key, String(value)),
@@ -57,7 +97,10 @@ function loadLanguageService() {
     return {
         service: module.exports,
         get changeCalls() { return changeCalls; },
+        get changeHistory() { return changeHistory; },
         get translations() { return translations; },
+        loader,
+        Translate,
         finishChange: () => resolveChange(),
         setImmediateMode: () => { resolveChange = 'immediate'; },
         setAccount: (identity, owner = identity) => {
@@ -68,6 +111,13 @@ function loadLanguageService() {
             oauthMode = false;
             session.set('ifrn_username', identity);
             session.set('ifrn_painel_owner', owner);
+        },
+        simulateExternalLangChange: lang => {
+            currentLanguage = lang;
+            emitLangChange(lang);
+        },
+        wipeActiveTranslations: lang => {
+            activeTables[lang] = {};
         },
         storage,
         get currentLanguage() { return currentLanguage; },
@@ -150,4 +200,84 @@ test('cannot read or save a preference when the active identity disagrees with t
     assert.equal(harness.service.readIfrnPreferredLanguage(), null);
     await assert.rejects(harness.service.setIfrnUserLanguage('en'), /identificar a conta ativa/);
     assert.equal(harness.storage.size, 0);
+});
+
+test('seeds MoodleTranslateLoader so reloadLang on AVA login/logout never wipes pt-BR course tabs', async () => {
+    const harness = loadLanguageService();
+    harness.setImmediateMode();
+    harness.setAccount('conta-a');
+
+    await harness.service.useIfrnBrazilianPortuguese();
+    assert.equal(harness.changeHistory.at(-1).saveSetting, true);
+    assert.equal(harness.loader.translationFiles['pt-br']['core.user.participants'], 'Participantes');
+    assert.equal(harness.loader.translationFiles['pt-br']['addon.competency.competencies'], 'Competências');
+    assert.equal(harness.loader.translations['pt-br']['core.grades.grades'], 'Notas');
+
+    // Simulates CoreSites LOGOUT/LOGIN -> CoreLang.clearCustomStrings / loadCustomStringsFromSite -> Translate.reloadLang('pt-br').
+    harness.Translate.simulateReloadLang('pt-br');
+    assert.equal(harness.Translate.instant('core.user.participants'), 'Participantes');
+    assert.equal(harness.Translate.instant('addon.competency.competencies'), 'Competências');
+    assert.equal(harness.Translate.instant('core.grades.grades'), 'Notas');
+});
+
+test('synchronizer prevents iOS/CoreCourseForceLanguage drift to en-us and respects explicit English selection', async () => {
+    const harness = loadLanguageService();
+    harness.setImmediateMode();
+    harness.setAccount('conta-a');
+    harness.service.installIfrnLanguageSynchronizer();
+    await harness.service.useIfrnBrazilianPortuguese();
+    const callsAfterBoot = harness.changeCalls;
+
+    // Simulates iOS Simulator (en-US) CoreCourseForceLanguage / CoreLang.initializeCurrentLanguage drift.
+    harness.simulateExternalLangChange('en-us');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(harness.currentLanguage, 'pt-br');
+    assert.equal(harness.Translate.instant('core.user.participants'), 'Participantes');
+    assert.equal(harness.Translate.instant('addon.competency.competencies'), 'Competências');
+    assert.equal(harness.changeCalls, callsAfterBoot + 1);
+
+    // User switches dynamically to English: course tabs must resolve in English and stay English even if a course forces pt_br.
+    await harness.service.setIfrnUserLanguage('en');
+    assert.equal(harness.currentLanguage, 'en');
+    assert.equal(harness.Translate.instant('core.user.participants'), 'Participants');
+    assert.equal(harness.Translate.instant('addon.competency.competencies'), 'Competencies');
+
+    harness.simulateExternalLangChange('pt_br');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(harness.currentLanguage, 'en');
+    assert.equal(harness.Translate.instant('core.user.participants'), 'Participants');
+});
+
+test('recovers pt-BR translations if ngx-translate table was cleared while currentLanguage stayed pt-br', async () => {
+    const harness = loadLanguageService();
+    harness.setImmediateMode();
+    harness.setAccount('conta-a');
+
+    await harness.service.useIfrnBrazilianPortuguese();
+    harness.wipeActiveTranslations('pt-br');
+    assert.equal(harness.Translate.instant('core.user.participants'), 'Participants');
+
+    await harness.service.useIfrnBrazilianPortuguese();
+    assert.equal(harness.Translate.instant('core.user.participants'), 'Participantes');
+    assert.equal(harness.Translate.instant('addon.competency.competencies'), 'Competências');
+});
+
+test('preference persists across simulated app restart for the active account', async () => {
+    const firstBoot = loadLanguageService();
+    firstBoot.setImmediateMode();
+    firstBoot.setAccount('conta-a');
+    await firstBoot.service.setIfrnUserLanguage('en');
+
+    const secondBoot = loadLanguageService(firstBoot.storage);
+    secondBoot.setImmediateMode();
+    secondBoot.setAccount('conta-a');
+    secondBoot.service.installIfrnLanguageSynchronizer();
+    await secondBoot.service.useIfrnBrazilianPortuguese();
+    assert.equal(secondBoot.currentLanguage, 'en');
+    assert.equal(secondBoot.Translate.instant('core.user.participants'), 'Participants');
+
+    // Temporary force=true does not overwrite saved CoreConfig setting.
+    await secondBoot.service.useIfrnBrazilianPortuguese(true);
+    assert.equal(secondBoot.changeHistory.at(-1).saveSetting, false);
+    assert.equal(secondBoot.service.getIfrnCurrentLanguage(), 'en');
 });

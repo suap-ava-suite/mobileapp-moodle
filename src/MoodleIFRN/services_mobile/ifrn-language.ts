@@ -2912,6 +2912,115 @@ export const IFRN_SUPPORTED_LANGUAGES: ReadonlyArray<{ code: IfrnSupportedLangua
 
 let languageInitialized = false;
 let languageInitialization: Promise<void> | null = null;
+let languageSynchronizerInstalled = false;
+let applyingIfrnLanguage = false;
+
+interface IfrnTranslateLoaderInternals {
+    translationFiles?: Record<string, Record<string, string>>;
+    translations?: Record<string, Record<string, string>>;
+}
+
+/**
+ * Checks whether a translation table holds the IFRN pt-BR entries.
+ *
+ * @param table Candidate translation map.
+ * @returns True when core course strings are present in pt-BR.
+ */
+function hasPortugueseCatalogEntries(table: unknown): boolean {
+    if (!table || typeof table !== 'object') {
+        return false;
+    }
+    const record = table as Record<string, unknown>;
+
+    return record['core.user.participants'] === IFRN_PT_BR['core.user.participants']
+        && record['addon.competency.competencies'] === IFRN_PT_BR['addon.competency.competencies'];
+}
+
+/**
+ * Checks whether ngx-translate currently resolves pt-BR course keys.
+ *
+ * @returns True when active translations match pt-BR or instant lookup is unavailable.
+ */
+function isPortugueseTranslationActive(): boolean {
+    if (typeof Translate.instant !== 'function') {
+        return true;
+    }
+
+    return Translate.instant('core.user.participants') === IFRN_PT_BR['core.user.participants']
+        && Translate.instant('addon.competency.competencies') === IFRN_PT_BR['addon.competency.competencies'];
+}
+
+/**
+ * Seeds MoodleTranslateLoader internal caches with IFRN pt-BR strings.
+ * Prevents HTTP 404 or Translate.reloadLang() from wiping pt-BR on iOS/Android.
+ */
+function seedIfrnPortugueseLoaderOnly(): void {
+    const loader = (Translate as { currentLoader?: unknown }).currentLoader as IfrnTranslateLoaderInternals | undefined;
+    if (!loader || typeof loader !== 'object') {
+        return;
+    }
+    if (loader.translationFiles && typeof loader.translationFiles === 'object'
+        && !hasPortugueseCatalogEntries(loader.translationFiles['pt-br'])) {
+        loader.translationFiles['pt-br'] = { ...IFRN_PT_BR };
+    }
+    if (loader.translations && typeof loader.translations === 'object'
+        && !hasPortugueseCatalogEntries(loader.translations['pt-br'])) {
+        loader.translations['pt-br'] = { ...IFRN_PT_BR };
+    }
+}
+
+/**
+ * Seeds both MoodleTranslateLoader and ngx-translate with IFRN pt-BR strings.
+ * Prevents HTTP 404 or Translate.reloadLang() from wiping pt-BR on iOS/Android.
+ */
+export function seedIfrnPortugueseTranslations(): void {
+    seedIfrnPortugueseLoaderOnly();
+    Translate.setTranslation('pt-br', IFRN_PT_BR, true);
+}
+
+/**
+ * Normalizes a Moodle or app language code for comparison.
+ *
+ * @param language Raw language code.
+ * @returns Lowercase hyphenated language code.
+ */
+function normalizeLanguageCode(language: unknown): string {
+    return typeof language === 'string' ? language.trim().toLowerCase().replace(/_/g, '-') : '';
+}
+
+/**
+ * Installs an idempotent listener that keeps CoreLang synchronized with the
+ * active IFRN account preference across boot, course navigation and AVA switches.
+ */
+export function installIfrnLanguageSynchronizer(): void {
+    seedIfrnPortugueseTranslations();
+    if (languageSynchronizerInstalled) {
+        return;
+    }
+    languageSynchronizerInstalled = true;
+
+    const langChange$ = (Translate as { onLangChange?: { subscribe?: (cb: (event: { lang?: unknown }) => void) => unknown } })
+        .onLangChange;
+    if (typeof langChange$?.subscribe !== 'function') {
+        return;
+    }
+
+    langChange$.subscribe((event) => {
+        if (applyingIfrnLanguage) {
+            return;
+        }
+        const expected = getIfrnCurrentLanguage();
+        const active = normalizeLanguageCode(event?.lang);
+        if (active !== expected) {
+            void useIfrnBrazilianPortuguese().catch(() => undefined);
+
+            return;
+        }
+        if (expected === 'pt-br' && !isPortugueseTranslationActive()) {
+            seedIfrnPortugueseTranslations();
+        }
+    });
+}
 
 /**
  * Resolves the preference key for the current Panel account.
@@ -2989,17 +3098,31 @@ export async function useIfrnBrazilianPortuguese(force = false): Promise<void> {
     const applyLanguage = async (): Promise<void> => {
         // Read after any pending change so a previous account cannot decide the next language.
         const target = force ? 'pt-br' : getIfrnCurrentLanguage();
-        if (languageInitialized && !force && CoreLang.getCurrentLanguageSync() === target) {
+        const currentLang = normalizeLanguageCode(CoreLang.getCurrentLanguageSync());
+        const ptTranslationsMissing = target === 'pt-br' && !isPortugueseTranslationActive();
+        if (languageInitialized && !force && currentLang === target && !ptTranslationsMissing) {
+            if (target === 'pt-br') {
+                seedIfrnPortugueseLoaderOnly();
+            }
+
             return;
         }
         if (target === 'pt-br') {
-            Translate.setTranslation('pt-br', IFRN_PT_BR, true);
+            seedIfrnPortugueseTranslations();
         }
-        await CoreLang.changeCurrentLanguage(target, false);
-        if (target === 'pt-br') {
-            Translate.setTranslation('pt-br', IFRN_PT_BR, true);
+        applyingIfrnLanguage = true;
+        try {
+            // Persist the active account's resolved language in CoreConfig so CoreLang.detectLanguage()
+            // and CoreCourseForceLanguageService do not revert to the OS locale (e.g. en-US on iOS)
+            // when navigating into courses or activities.
+            await CoreLang.changeCurrentLanguage(target, !force);
+            if (target === 'pt-br') {
+                seedIfrnPortugueseTranslations();
+            }
+            languageInitialized = true;
+        } finally {
+            applyingIfrnLanguage = false;
         }
-        languageInitialized = true;
     };
     const previous = languageInitialization;
     const initialization = previous ? previous.catch(() => undefined).then(applyLanguage) : applyLanguage();
