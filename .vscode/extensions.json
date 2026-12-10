@@ -3,9 +3,5 @@
         "webnative.webnative",
         "dbaeumer.vscode-eslint",
         "angular.ng-template",
-        "editorconfig.editorconfig",
-        "orta.vscode-jest",
-        "redhat.java",
-        "vscjava.vscode-gradle"
     ]
 }

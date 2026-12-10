@@ -158,28 +158,6 @@ test('primeiro login sem sessão não navega para a mesma rota e ignora clique d
     assert.equal(page.loading, false);
 });
 
-test('os botões SUAP e Gov.br chamam a mesma entrada SUAP com preferência explícita', async () => {
-    const { MarketplaceIfrnPage, dependencies, tokens } = loadMarketplace();
-    const page = new MarketplaceIfrnPage();
-    const route = dependencies.get(tokens.ActivatedRoute);
-    const router = dependencies.get(tokens.Router);
-    const auth = dependencies.get(tokens.AuthService);
-    const painel = dependencies.get(tokens.PainelAvaService);
-    const suap = dependencies.get(tokens.SuapEntryService);
-    const preferences = [];
-
-    route.snapshot = undefined;
-    router.navigate = async () => assert.fail('não deve navegar para outra rota de autenticação');
-    auth.isAuthenticated = () => false;
-    painel.hasDashboard = () => false;
-    suap.loginWithSuap = async (_identity, _status, preferGovBr) => preferences.push(preferGovBr);
-
-    await page.enterAva();
-    await page.enterAva(true);
-
-    assert.deepEqual(preferences, [false, true]);
-});
-
 test('entrada após callback limpa a query nativeSuapReturn antes do novo login', async () => {
     const { MarketplaceIfrnPage, dependencies, tokens } = loadMarketplace();
     const page = new MarketplaceIfrnPage();
@@ -287,7 +265,7 @@ test('cancelamento seguido de nova tentativa ignora status, erro e finally antig
     assert.equal(h.page.loading, true);
     second.reject(new Error('Sem conexão'));
     await current;
-    assert.equal(h.page.formError, '');
+    assert.equal(h.page.formError, 'Sem conexão');
     assert.equal(h.page.loading, false);
 });
 

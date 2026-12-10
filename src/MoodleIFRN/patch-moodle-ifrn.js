@@ -326,19 +326,67 @@ const COURSE_THEME_STYLE = `{
                 "input": "src/MoodleIFRN/moodle-course/moodle-course.scss"
               }`;
 
+/** Replaces comments with whitespace while preserving source offsets and quoted strings. */
+function maskComments(source) {
+    const output = source.split('');
+    let quote = '';
+
+    for (let index = 0; index < source.length; index++) {
+        const char = source[index];
+
+        if (quote) {
+            if (char === '\\') {
+                index++;
+            } else if (char === quote) {
+                quote = '';
+            }
+
+            continue;
+        }
+
+        if (char === "'" || char === '"' || char === '`') {
+            quote = char;
+            continue;
+        }
+
+        if (char !== '/' || (source[index + 1] !== '/' && source[index + 1] !== '*')) {
+            continue;
+        }
+
+        const lineComment = source[index + 1] === '/';
+        const endMarker = lineComment ? '\n' : '*/';
+        const commentEnd = source.indexOf(endMarker, index + (lineComment ? 2 : 2));
+        const end = commentEnd < 0 ? source.length : commentEnd + (lineComment ? 0 : 2);
+        for (let commentIndex = index; commentIndex < end; commentIndex++) {
+            if (source[commentIndex] !== '\r' && source[commentIndex] !== '\n') {
+                output[commentIndex] = ' ';
+            }
+        }
+        index = end - 1;
+    }
+
+    return output.join('');
+}
+
 /** Só registra guard/initializer IFRN; a implementação nativa não é substituída. */
-function patchMainMenuNavigation() {
-    let content = readFile(FILES.mainMenuModule);
+function patchMainMenuNavigation(projectRoot = PROJECT_ROOT) {
+    const mainMenuPath = path.join(projectRoot, 'src/core/features/mainmenu/mainmenu.module.ts');
+    let content = readFile(mainMenuPath);
     const original = content;
     const importLine = "import { ifrnMainMenuGuard, provideIfrnNavigationShell } from '@/MoodleIFRN/navigation/navigation.guard';";
 
     // The web/native app entry must land on the visible IFRN Marketplace. Going
     // through Moodle's authenticated /main route first adds an unnecessary
     // auth-guard redirect before the IFRN landing can activate.
-    const defaultMainRedirect = /(path:\s*'',\s*pathMatch:\s*'full',\s*redirectTo:\s*)'main'/;
-    if (defaultMainRedirect.test(content)) {
-        content = content.replace(defaultMainRedirect, "$1'login/marketplace-ifrn'");
-    } else if (!/path:\s*'',\s*pathMatch:\s*'full',\s*redirectTo:\s*'login\/marketplace-ifrn'/.test(content)) {
+    // Allow comments between route properties; the destination is still
+    // constrained to the known Moodle default or the already-patched IFRN route.
+    const initialRoute = /\{\s*path\s*:\s*(['"])\s*\1\s*,\s*pathMatch\s*:\s*(['"])full\2\s*,\s*redirectTo\s*:\s*(['"])(?<destination>[^'"]+)\3/d;
+    const initialRouteMatch = maskComments(content).match(initialRoute);
+    const initialDestination = initialRouteMatch?.groups?.destination;
+    if (initialDestination === 'main') {
+        const [start, end] = initialRouteMatch.indices.groups.destination;
+        content = `${content.slice(0, start)}login/marketplace-ifrn${content.slice(end)}`;
+    } else if (initialDestination !== 'login/marketplace-ifrn') {
         throw new Error('Não foi possível localizar a rota inicial para direcionar ao Marketplace IFRN.');
     }
 
@@ -367,7 +415,7 @@ function patchMainMenuNavigation() {
     }
 
     if (content !== original) {
-        writeFile(FILES.mainMenuModule, content);
+        writeFile(mainMenuPath, content);
         console.log('✔ mainmenu.module.ts — guard global e inicialização IFRN registrados');
     } else {
         console.log('• navegação IFRN do Main Menu já estava registrada');
@@ -892,4 +940,5 @@ module.exports = {
     patchNavigatorStoredParamsSource,
     patchCourseContentsGuardSource,
     patchNavigatorStoredParams,
+    patchMainMenuNavigation,
 };
