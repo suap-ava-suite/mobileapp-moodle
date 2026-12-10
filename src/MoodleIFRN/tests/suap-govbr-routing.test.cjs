@@ -36,17 +36,20 @@ test('Gov.br URL detection accepts official HTTPS hosts and rejects lookalike or
     assert.equal(isGovBrAuthenticationUrl('not a url'), false);
 });
 
-test('Gov.br redirect is stopped before WebView navigation and opens directly without an Angular interstitial', () => {
+test('Gov.br permanece no fluxo interativo iniciado pelo SUAP, sem interstitial Angular', () => {
     const source = fs.readFileSync(path.join(root, 'services_mobile', 'painel-ava.service.ts'), 'utf8');
     const marketplace = fs.readFileSync(path.join(root, 'marketplace-ifrn', 'marketplace-ifrn.ts'), 'utf8');
     const template = fs.readFileSync(path.join(root, 'marketplace-ifrn', 'marketplace-ifrn.html'), 'utf8');
 
-    assert.match(source, /hasEnteredSuapAuthentication && isGovBrAuthenticationUrl\(url\)/);
+    assert.match(source, /return allowGovBr && isGovBrAuthenticationUrl\(url\)/);
     assert.match(source, /hasEnteredSuapAuthentication = true;/);
     assert.match(source, /beforeload: 'get'/);
     assert.match(source, /const beforeLoadSubscription = browser\.on\('beforeload'\)/);
     assert.match(source, /browser\._loadAfterBeforeload\(url\)/);
-    assert.match(source, /finishWithError\(GOVBR_MOBILE_UNAVAILABLE_MESSAGE\)/);
+    assert.match(source, /needsSuapUserInteraction\(url, hasEnteredSuapAuthentication\)/);
+    assert.match(source, /triggerGovBrOnSuapPage\(browser/);
+    assert.doesNotMatch(source, /finishWithError\(GOVBR_MOBILE_UNAVAILABLE_MESSAGE\)/);
+    assert.doesNotMatch(source, /this\.govBrRedirectHandoff\.capture\(url\)/);
     assert.doesNotMatch(source, /authorization_id/);
     assert.match(source, /const loadStartSubscription = browser\.on\('loadstart'\)[\s\S]*?if \(hasEnteredSuapAuthentication && isGovBrAuthenticationUrl\(url\)\)[\s\S]*?return;/);
     assert.match(marketplace, /consumeGovBrRedirectUrl\(\)/);
@@ -55,7 +58,6 @@ test('Gov.br redirect is stopped before WebView navigation and opens directly wi
     assert.match(marketplace, /this\.govBrBrowser\.open\(redirectUrl/);
     assert.doesNotMatch(marketplace, /window\.open\(redirectUrl, '_system'\)/);
     assert.doesNotMatch(marketplace, /window\.open\('https:\/\/suap\.ifrn\.edu\.br\/accounts\/login\//);
-    assert.match(source, /this\.govBrRedirectHandoff\.capture\(url\)/);
     assert.match(source, /consumeGovBrRedirectUrl\(\): string \| null/);
     assert.match(marketplace, /error\.message === GOVBR_MOBILE_UNAVAILABLE_MESSAGE/);
     assert.doesNotMatch(template, /@if \(govBrUnavailable\)|welcome__govbr-card|Acessando o Gov\.br|Continue no navegador seguro/);
