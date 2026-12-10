@@ -515,8 +515,8 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    min-height: 40px;
-    padding: 0 8px;
+    min-height: 44px;
+    padding: 0 12px;
     border: 0;
     border-radius: 8px;
     background: transparent;
@@ -569,7 +569,7 @@
     align-items: center;
     gap: 6px;
     max-width: 100%;
-    min-height: 32px;
+    min-height: 40px;
     padding: 4px 12px;
     border: 1px solid var(--ifrn-primary-soft, #c5d6f5);
     border-radius: 999px;
@@ -607,7 +607,7 @@
     align-items: center;
     justify-content: center;
     min-width: 138px;
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 18px;
     border: 1px solid var(--ifrn-primary, #1351b4);
     border-radius: 999px;
@@ -775,7 +775,7 @@
 }
 
 .ifrn-course-filters-panel__apply {
-    min-height: 38px;
+    min-height: 44px;
     padding: 0 18px;
     border: 0;
     border-radius: 999px;
@@ -791,7 +791,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 38px;
+    min-height: 44px;
     padding: 0 14px;
     border: 1px solid var(--ifrn-primary, #1351b4);
     border-radius: 999px;
