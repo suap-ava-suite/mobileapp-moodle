@@ -544,6 +544,8 @@ function navigationFixture() {
         '@angular/core': { ...stubCore, inject: () => service }, '@ionic/core': {}, '@/core/shared.module': {}, '@/core/constants': {},
         '@services/sites': { CoreSites: dependencies.CoreSites }, '@services/navigator': { CoreNavigator },
         '@services/overlays/modals': { CoreModals }, '@services/overlays/alerts': { CoreAlerts },
+        '@features/block/services/block-helper': { CoreBlockHelper: { getCourseBlocks: async () => [] } },
+        '@features/block/services/block-delegate': { CoreBlockDelegate: { isBlockSupported: () => true } },
         '@addons/messages/services/messages': { AddonMessages: { isPluginEnabled: async () => true } },
         '@addons/messages/constants': {}, '@addons/notifications/constants': {},
         '../academic-progress/progress.component': {}, '../academic-calendar/calendar-navigation.service': nav, './course-accessibility': {},
@@ -707,6 +709,8 @@ test('template Angular delega sanitização ao Moodle e SCSS compila grade de se
     assert.doesNotMatch(html, /innerHTML|iframe/);
     for (const label of ['Voltar à disciplina', 'Voltar ao Painel', '@if (isPanelMode)', 'Todos os cursos',
         'aria-current', 'aria-pressed', 'role="status"', 'role="alert"']) assert.ok(html.includes(label), label);
+    assert.ok(!html.includes('Voltar ao mês atual'), 'botão Hoje removido do cabeçalho do calendário');
+    assert.ok(!html.includes('>Hoje</ion-button>'), 'texto Hoje removido do canto superior direito do calendário');
     const css = require('sass').compile(path.join(root, 'course-calendar.component.scss')).css;
     for (const declaration of ['repeat(7, minmax(0, 1fr))', 'overflow-wrap: anywhere', 'ion-safe-area', ':focus-visible',
         '.ion-palette-dark', 'prefers-reduced-motion', 'forced-colors: active', 'var(--ifrn-primary, #1351b4)',

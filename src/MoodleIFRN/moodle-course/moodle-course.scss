@@ -730,16 +730,6 @@ html.ifrn-course-context page-core-course-index:has(> .core-course-header .core-
     }
 }
 
-/* Suspende somente as animações simultâneas de altura dos acordeões durante
- * Expandir tudo / Recolher tudo em lote, evitando travadas na WebView Android. */
-html.ifrn-course-bulk-toggling page-core-course-contents ion-accordion,
-html.ifrn-course-bulk-toggling page-core-course-contents ion-accordion::part(content),
-html.ifrn-course-bulk-toggling page-core-course-contents ion-accordion::part(header) {
-    --transition: none;
-    transition: none !important;
-    animation: none !important;
-}
-
 /* Modo escuro para o banner da disciplina DSGOV */
 html.dark.ifrn-course-context page-core-course-index > .core-course-header,
 html.ifrn-course-context body.dark page-core-course-index > .core-course-header,
@@ -1639,7 +1629,11 @@ body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--a11y {
     .ifrn-ava-a11y__title, .ifrn-ava-a11y__title ion-icon { color: #ff0; }
     .ifrn-ava-sidebar__divider { background: #777; }
     .ifrn-ava-nav-btn small { color: #ddd; }
-    .ifrn-ava-nav-btn:hover { background: #222; }
+    .ifrn-ava-nav-btn:hover:not(:disabled) { background: #222; }
+    .ifrn-ava-nav-btn:disabled,
+    .ifrn-ava-nav-btn:disabled ion-icon,
+    .ifrn-course-a11y-drawer__item:disabled,
+    .ifrn-course-a11y-drawer__item:disabled ion-icon { color: #999; opacity: 1; }
 }
 
 /* =========================================================

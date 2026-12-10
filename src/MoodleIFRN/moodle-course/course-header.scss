@@ -411,9 +411,10 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 30px;
-    padding: 12px 20px 18px 24px;
-    border-bottom: 1px solid #d9d9d9;
+    gap: 28px;
+    margin: 0 8px;
+    padding: 12px 15px 24px 15px;
+    border-bottom: 1px solid #cccccc;
     flex-shrink: 0;
 }
 
@@ -423,7 +424,7 @@
     justify-content: center;
     width: 40px;
     height: 40px;
-    margin-inline-start: -8px;
+    margin-inline-start: -6px;
     padding: 0;
     border: 0;
     border-radius: 50%;
@@ -432,15 +433,21 @@
     cursor: pointer;
 
     ion-icon {
-        font-size: 28px;
-        width: 28px;
-        height: 28px;
+        font-size: 30px;
+        width: 30px;
+        height: 30px;
         color: inherit;
     }
 
-    &:hover,
+    &:active,
     &:focus-visible {
         background: var(--ifrn-header-primary-soft);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        &:hover {
+            background: var(--ifrn-header-primary-soft);
+        }
     }
 }
 
@@ -448,16 +455,18 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    color: #222222;
-    font-size: 1.2rem;
-    font-weight: 500;
-    line-height: 1.25;
+    color: #000000;
+    font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+    font-size: 21px;
+    font-weight: 400;
+    line-height: 29px;
+    font-feature-settings: 'pnum' on, 'lnum' on;
 
     ion-icon {
         font-size: 18px;
         width: 18px;
         height: 18px;
-        color: #222222;
+        color: #333333;
         flex-shrink: 0;
     }
 }
@@ -466,31 +475,32 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 16px 16px 20px 16px;
+    padding: 24px 15px 20px 15px;
 }
 
 .ifrn-course-a11y-drawer__list {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 16px;
 }
 
 .ifrn-course-a11y-drawer__item {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
     width: 100%;
-    min-height: 46px;
-    padding: 10px 8px;
+    min-height: 36px;
+    padding: 4px 8px;
     border: 0;
     border-radius: 8px;
     background: transparent;
     color: var(--ifrn-header-primary);
     text-align: left;
-    font: inherit;
-    font-size: 1rem;
-    font-weight: 500;
-    line-height: 1.35;
+    font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 25px;
+    font-feature-settings: 'pnum' on, 'lnum' on;
     cursor: pointer;
 
     ion-icon {
@@ -508,15 +518,31 @@
         min-width: 0;
     }
 
-    &:hover,
-    &:focus-visible {
+    &:active:not(:disabled),
+    &:focus-visible:not(:disabled) {
         background: var(--ifrn-header-primary-soft);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        &:hover:not(:disabled) {
+            background: var(--ifrn-header-primary-soft);
+        }
+    }
+
+    &:disabled {
+        opacity: 1;
+        color: #888888;
+        cursor: default;
+
+        ion-icon {
+            color: #888888;
+        }
     }
 
     &.is-on {
         background: #eaeff8;
         color: var(--ifrn-header-primary-dark);
-        font-weight: 700;
+        font-weight: 600;
     }
 }
 

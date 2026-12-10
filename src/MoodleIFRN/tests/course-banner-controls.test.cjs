@@ -69,14 +69,16 @@ test('banner da disciplina (camada disciplina-participantes) aplica progresso am
     assert.match(menuCss, /--academic-fill:\s*linear-gradient\(to right,\s*#fef0c8,\s*#ffcd07\)/);
     assert.match(menuCss, /--academic-fill-complete:\s*linear-gradient\(to right,\s*#dfeacd,\s*#168821\)/);
 
-    // Controles Filtros ⌄ e pílula Expandir tudo / Recolher tudo
-    assert.ok(menuHtml.includes('name="fas-filter"'), 'ícone funil em Filtros');
-    assert.ok(menuHtml.includes('<span>Filtros</span>'), 'rótulo Filtros presente');
-    assert.ok(menuHtml.includes('ifrn-course-controls__expand-btn'), 'botão Expandir tudo presente');
-    assert.ok(menuHtml.includes("'Recolher tudo' : 'Expandir tudo'"), 'alternância Expandir tudo / Recolher tudo');
+    // Controles de Filtros e Expandir/Recolher tudo removidos de dentro do curso
+    assert.ok(!menuHtml.includes('name="fas-filter"'), 'botão Filtros removido de dentro do curso');
+    assert.ok(!menuHtml.includes('ifrn-course-filters-panel'), 'painel de Filtros removido de dentro do curso');
+    assert.ok(!menuHtml.includes('ifrn-course-controls'), 'bloco de controles removido de dentro do curso');
+    assert.ok(!menuHtml.includes('ifrn-course-controls__expand-btn'), 'botão Expandir tudo removido de dentro do curso');
+    assert.ok(!menuHtml.includes('Expandir tudo'), 'texto Expandir tudo removido de dentro do curso');
+    assert.ok(!menuHtml.includes('Recolher tudo'), 'texto Recolher tudo removido de dentro do curso');
     assert.doesNotMatch(menuHtml, /\[sections\]\s*=/, 'mantém proteção contra NG0100');
-    assert.match(menuCss, /\.ifrn-course-controls__expand-btn[\s\S]*?border-radius:\s*999px/);
-    assert.match(menuCss, /@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)/, 'evita hover preso em telas touch');
+    assert.ok(!menuCss.includes('ifrn-course-controls'), 'estilos de controles removidos de course-menu.scss');
+    assert.ok(!courseCss.includes('ifrn-course-bulk-toggling'), 'regra de bulk-toggling removida de moodle-course.scss');
 
     // Ao rolar para baixo em Conteúdo, recolhe a barra de abas; nas demais abas
     // (Participantes, Notas, Competências), onde collapsible é desabilitado, a barra permanece visível.
@@ -92,105 +94,36 @@ test('banner da disciplina (camada disciplina-participantes) aplica progresso am
     );
 });
 
-test('Expandir tudo / Recolher tudo alterna todas as seções (e subseções) usando CoreCourseFormatComponent', () => {
+test('IfrnCourseMenuComponent mantém gaveta Outros e ativa Gaveta de blocos apenas com blocos visíveis', async () => {
     const site = {
         getId: () => 'site-1',
         getURL: () => 'https://presencial.ava.ifrn.edu.br',
         isLoggedOut: () => false,
     };
-    const {
-        IfrnCourseMenuComponent,
-        collectCourseCollapsibleSectionIds,
-        areAllCourseSectionsExpanded,
-    } = loadCourseMenuModule(site);
+    const exports = loadCourseMenuModule(site);
+    const { IfrnCourseMenuComponent, hasVisibleCourseBlocks } = exports;
 
-    const allSectionsEntry = { id: -2, name: 'Todas as seções' };
-    const section1 = {
-        id: 101,
-        name: 'Unidade 1',
-        expanded: false,
-        contents: [
-            { id: 501, modname: 'page', name: 'Introdução' },
-            { id: 102, type: 'section', name: 'Subseção 1.1', expanded: false, contents: [] },
-        ],
-    };
-    const section2 = { id: 103, name: 'Unidade 2', expanded: false, contents: [] };
-    const hiddenSection = { id: 104, name: 'Oculta', hiddenbynumsections: true, contents: [] };
-    const stealthSection = { id: -1, name: 'Stealth', contents: [] };
+    assert.equal(exports.collectCourseCollapsibleSectionIds, undefined);
+    assert.equal(exports.areAllCourseSectionsExpanded, undefined);
 
-    assert.deepEqual(
-        Array.from(collectCourseCollapsibleSectionIds([allSectionsEntry, section1, section2, hiddenSection, stealthSection], -2, -1)),
-        ['101', '102', '103'],
-    );
-
-    const calls = { sectionChanged: [], accordionChange: [], markForCheck: 0 };
-    const format = {
-        loaded: true,
-        allSectionsId: -2,
-        stealthModulesSectionId: -1,
-        sections: [allSectionsEntry, section1, section2, hiddenSection, stealthSection],
-        selectedSection: section1,
-        lastShownSectionIndex: 1,
-        canLoadMore: true,
-        accordionMultipleValue: ['101'],
-        sectionChanged(sec) {
-            calls.sectionChanged.push(sec.id);
-            this.selectedSection = sec;
-        },
-        accordionMultipleChange(ev) {
-            calls.accordionChange.push(ev.value);
-            this.accordionMultipleValue = ev.value;
-        },
-        changeDetectorRef: {
-            markForCheck() {
-                calls.markForCheck++;
-            },
-        },
-    };
+    assert.equal(hasVisibleCourseBlocks([]), false);
+    assert.equal(hasVisibleCourseBlocks([{ name: 'html', visible: true, contents: { content: '<p>&nbsp;</p>' } }]), false);
+    assert.equal(hasVisibleCourseBlocks([{ name: 'calendar_upcoming', visible: false }]), false);
+    assert.equal(hasVisibleCourseBlocks([{ name: 'custom_unsupported', visible: true }], () => false), false);
+    assert.equal(hasVisibleCourseBlocks([{ name: 'html', visible: true, contents: { content: '<p>Aviso</p>' } }], () => true), true);
+    assert.equal(hasVisibleCourseBlocks([{ name: 'calendar_upcoming', visible: true }], () => true), true);
 
     const menu = new IfrnCourseMenuComponent({ init() {} });
     menu.courseId = 2836;
-    menu.format = format;
+    menu.format = { loaded: true, displayCourseIndex: true, displayBlocks: true, hasBlocks: false };
 
-    assert.equal(menu.controlsVisible, true);
-    assert.equal(menu.canToggleExpandAll, true);
-    assert.equal(menu.allSectionsExpanded, false);
-    assert.equal(menu.activeFilterLabel, 'Unidade 1');
+    assert.equal(menu.visible, true);
+    assert.equal(menu.indexEnabled, true);
+    assert.equal(menu.blocksEnabled, false);
+    assert.equal(menu.calendarEnabled, true);
+    assert.equal('controlsVisible' in menu, false);
+    assert.equal('toggleExpandAllSections' in menu, false);
 
-    // 1) Clicar "Expandir tudo" restaura "Todas as seções", libera todas as seções do infinite scroll e expande todos os acordeões
-    let blurred = false;
-    menu.toggleExpandAllSections({ currentTarget: { blur: () => { blurred = true; } } });
-    assert.equal(blurred, true);
-    assert.deepEqual(calls.sectionChanged, [-2]);
-    assert.equal(format.lastShownSectionIndex, 4);
-    assert.equal(format.canLoadMore, false);
-    assert.deepEqual(Array.from(calls.accordionChange.at(-1)), ['101', '102', '103']);
-    assert.equal(areAllCourseSectionsExpanded(format), true);
-    assert.equal(menu.allSectionsExpanded, true);
-    assert.equal(calls.markForCheck, 1);
-
-    // 2) Clicar novamente ("Recolher tudo") recolhe todos os acordeões
-    menu.toggleExpandAllSections();
-    assert.deepEqual(Array.from(calls.accordionChange.at(-1)), []);
-    assert.equal(menu.allSectionsExpanded, false);
-    assert.equal(calls.markForCheck, 2);
-
-    // 3) Painel de Filtros busca, seleciona seção e limpa filtros de volta para "Todas as seções"
-    menu.toggleFilters();
-    assert.equal(menu.filtersOpen, true);
-    assert.equal(menu.filteredSections.length, 2);
-
-    menu.onFilterSearch('unidade 2');
-    assert.deepEqual(Array.from(menu.filteredSections, (s) => s.id), [103]);
-
-    menu.chooseFilterSection(103);
-    menu.applyFilters();
-    assert.equal(menu.filtersOpen, false);
-    assert.equal(format.selectedSection.id, 103);
-    assert.equal(menu.activeFilterLabel, 'Unidade 2');
-
-    menu.clearFilters();
-    assert.equal(format.selectedSection.id, -2);
-    assert.equal(menu.activeFilterLabel, '');
-    assert.equal(menu.filterSearch, '');
+    menu.format.hasBlocks = true;
+    assert.equal(menu.blocksEnabled, true);
 });

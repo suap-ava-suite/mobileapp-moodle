@@ -140,9 +140,7 @@
                     </div>
                     <footer class="native-filter-actions">
                         <button type="button" class="modal-content-body-filter-button" (click)="applyFilters()">Aplicar filtros</button>
-                        <button type="button" class="modal-content-body-filter-clear" (click)="clearFilters()">
-                            <ion-icon name="trash-outline" aria-hidden="true" /><span>Limpar filtros</span>
-                        </button>
+                        <button type="button" class="modal-content-body-filter-clear" (click)="clearFilters()">Limpar</button>
                     </footer>
                 </div>
             </section>
@@ -280,7 +278,7 @@
                                 [attr.aria-checked]="accessibility()['highlight_links'] === true"
                                 [class.is-on]="accessibility()['highlight_links'] === true"
                                 (click)="toggleAccessibility('highlight_links')">
-                                <ion-icon name="fas-fill-drip" aria-hidden="true" />
+                                <ion-icon name="fas-square-up-right" aria-hidden="true" />
                                 <span>Destacar links</span>
                             </button>
                             <button type="button" class="a11y-drawer__item" role="switch"
@@ -319,7 +317,7 @@
                                 [attr.aria-checked]="accessibility()['stop_animations'] === true"
                                 [class.is-on]="accessibility()['stop_animations'] === true"
                                 (click)="toggleAccessibility('stop_animations')">
-                                <ion-icon name="fas-circle-pause" aria-hidden="true" />
+                                <ion-icon name="fas-pause" aria-hidden="true" />
                                 <span>Parar animações</span>
                             </button>
                             <button type="button" class="a11y-drawer__item"

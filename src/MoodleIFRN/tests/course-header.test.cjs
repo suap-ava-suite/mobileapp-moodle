@@ -86,12 +86,24 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.match(courseMenuCss, /\.ifrn-ava-sidebar[\s\S]*?--ifrn-primary:\s*#1351b4/);
     assert.match(courseMenuCss, /\.ifrn-ava-sidebar__title\s+ion-icon\s*\{[^}]*width:\s*18px/);
     assert.match(courseMenuCss, /\.ifrn-ava-nav-btn\s+ion-icon\s*\{[^}]*width:\s*18px/);
+    assert.match(courseMenuCss, /\.ifrn-ava-nav-btn:disabled\s*\{[^}]*opacity:\s*1;[^}]*color:\s*#888888/);
+    assert.match(headerCss, /\.ifrn-course-a11y-drawer__item:disabled\s*\{[^}]*opacity:\s*1;[^}]*color:\s*#888888/);
+    assert.match(html, /aria-label="Outros"[\s\S]*?name="fas-list-ol"[\s\S]*?Índice da disciplina[\s\S]*?name="fas-box-archive"[\s\S]*?Gaveta de blocos[\s\S]*?name="fas-calendar-days"[\s\S]*?Calendário[\s\S]*?name="fas-info"[\s\S]*?Detalhes da disciplina/);
     assert.match(headerCss, /\.ifrn-course-profile-drawer[\s\S]*?--ifrn-header-primary:\s*#1351b4/);
     assert.match(headerCss, /\.ifrn-course-a11y-drawer__heading\s+ion-icon\s*\{[^}]*width:\s*18px/);
     assert.match(headerCss, /\.ifrn-course-a11y-drawer__item\s+ion-icon\s*\{[^}]*width:\s*18px/);
     assert.match(headerCss, /\.ifrn-course-profile-drawer__pref-item\s*>\s*ion-icon\s*\{[^}]*width:\s*18px/);
     assert.match(painelCss, /\.a11y-drawer__heading\s+ion-icon\s*\{[^}]*width:\s*18px/);
     assert.match(painelCss, /\.a11y-drawer__item\s+ion-icon\s*\{[^}]*width:\s*18px/);
+
+    // Camada Figma acessibilidade aplicada ao Painel AVA e aos Cursos: 7 itens com ícones exatos e tipografia DSGOV (21px / 18px)
+    const a11yOrderPattern = /name="fas-square-up-right"[\s\S]*?Destacar links[\s\S]*?name="fas-font"[\s\S]*?Fonte amigável a disléxicos[\s\S]*?name="fas-equals"[\s\S]*?Linhas mais distantes[\s\S]*?name="fas-palette"[\s\S]*?Modo de cor[\s\S]*?name="fas-images"[\s\S]*?Ocultar imagens ilustrativas[\s\S]*?name="fas-pause"[\s\S]*?Parar animações[\s\S]*?name="fas-magnifying-glass-plus"[\s\S]*?Zoom/;
+    assert.match(painelHtml, a11yOrderPattern, 'Painel AVA segue os 7 ícones e ordem da camada acessibilidade');
+    assert.match(html, a11yOrderPattern, 'Curso segue os 7 ícones e ordem da camada acessibilidade');
+    assert.match(painelCss, /\.a11y-drawer__heading[\s\S]*?font-size:\s*21px;[\s\S]*?font-weight:\s*400/);
+    assert.match(painelCss, /\.a11y-drawer__item[\s\S]*?font-size:\s*18px;[\s\S]*?font-weight:\s*400/);
+    assert.match(headerCss, /\.ifrn-course-a11y-drawer__heading[\s\S]*?font-size:\s*21px;[\s\S]*?font-weight:\s*400/);
+    assert.match(headerCss, /\.ifrn-course-a11y-drawer__item[\s\S]*?font-size:\s*18px;[\s\S]*?font-weight:\s*400/);
 });
 
 test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matrícula e aciona menu/perfil/painel', async () => {

@@ -252,9 +252,10 @@ ion-content { --background: var(--dsgov-bg-gray); }
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 30px;
-    padding: 12px 20px 18px 24px;
-    border-bottom: 1px solid #d9d9d9;
+    gap: 28px;
+    margin: 0 8px;
+    padding: 12px 15px 24px 15px;
+    border-bottom: 1px solid var(--dsgov-border-outer, #cccccc);
     flex-shrink: 0;
 }
 
@@ -264,7 +265,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
     justify-content: center;
     width: 40px;
     height: 40px;
-    margin-inline-start: -8px;
+    margin-inline-start: -6px;
     padding: 0;
     border: 0;
     border-radius: 50%;
@@ -274,15 +275,21 @@ ion-content { --background: var(--dsgov-bg-gray); }
     -webkit-tap-highlight-color: transparent;
 
     ion-icon {
-        font-size: 28px;
-        width: 28px;
-        height: 28px;
+        font-size: 30px;
+        width: 30px;
+        height: 30px;
         color: inherit;
     }
 
-    &:hover,
+    &:active,
     &:focus-visible {
         background: var(--dsgov-bg-blue-light, #f0f5ff);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        &:hover {
+            background: var(--dsgov-bg-blue-light, #f0f5ff);
+        }
     }
 }
 
@@ -290,47 +297,49 @@ ion-content { --background: var(--dsgov-bg-gray); }
     display: flex;
     align-items: center;
     gap: 14px;
-    color: #222222;
+    color: var(--dsgov-text-darkest, #000000);
     font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
-    font-size: 1.2rem;
-    font-weight: 500;
-    line-height: 1.25;
+    font-size: 21px;
+    font-weight: 400;
+    line-height: 29px;
+    font-feature-settings: 'pnum' on, 'lnum' on;
 
     ion-icon {
         font-size: 18px;
         width: 18px;
         height: 18px;
-        color: #222222;
+        color: #333333;
         flex-shrink: 0;
     }
 }
 
 .a11y-drawer__body {
-    padding: 16px 16px 20px 16px !important;
+    padding: 24px 15px 20px 15px !important;
 }
 
 .a11y-drawer__list {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 16px;
 }
 
 .a11y-drawer__item {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
     width: 100%;
-    min-height: 46px;
-    padding: 10px 8px;
+    min-height: 36px;
+    padding: 4px 8px;
     border: 0;
     border-radius: 8px;
     background: transparent;
     color: var(--dsgov-blue-70, #1351b4);
     text-align: left;
     font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
-    font-size: 1rem;
-    font-weight: 500;
-    line-height: 1.35;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 25px;
+    font-feature-settings: 'pnum' on, 'lnum' on;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
 
@@ -349,15 +358,21 @@ ion-content { --background: var(--dsgov-bg-gray); }
         min-width: 0;
     }
 
-    &:hover,
+    &:active,
     &:focus-visible {
         background: var(--dsgov-bg-blue-light, #f0f5ff);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        &:hover {
+            background: var(--dsgov-bg-blue-light, #f0f5ff);
+        }
     }
 
     &.is-on {
         background: var(--dsgov-bg-blue-light, #eaeff8);
         color: var(--dsgov-blue-80, #0c326f);
-        font-weight: 700;
+        font-weight: 600;
     }
 }
 
@@ -725,7 +740,10 @@ ion-content { --background: var(--dsgov-bg-gray); }
         padding-inline: var(--dsgov-spacing-md);
     }
 
-    .sidebar-modal__header { padding-block: var(--dsgov-spacing-md); }
+    .sidebar-modal__header {
+        padding-block: var(--dsgov-spacing-md);
+        border-bottom: 0;
+    }
     .sidebar-modal__header-title {
         font-size: 1.2em;
 
@@ -831,7 +849,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
         gap: var(--dsgov-spacing-sm);
         padding-block: var(--dsgov-spacing-sm);
-        border-block-start: 1px solid var(--dsgov-border-default);
+        border-block-start: 0;
         background: var(--dsgov-bg-white);
 
         button {
@@ -846,8 +864,16 @@ ion-content { --background: var(--dsgov-bg-gray); }
 
         .modal-content-body-filter-button { background: var(--dsgov-blue-70); color: var(--dsgov-bg-white); }
         .modal-content-body-filter-button:hover { background: var(--dsgov-blue-80); }
-        .modal-content-body-filter-clear { color: var(--danger-dark); border-color: currentColor; }
-        .modal-content-body-filter-clear:hover { background: var(--dsgov-bg-hover); }
+        .modal-content-body-filter-clear {
+            background: var(--dsgov-bg-white);
+            color: var(--dsgov-blue-70);
+            border-color: var(--dsgov-blue-70);
+        }
+        .modal-content-body-filter-clear:active,
+        .modal-content-body-filter-clear:focus-visible { background: var(--dsgov-bg-blue-light, #f0f5ff); }
+        @media (hover: hover) and (pointer: fine) {
+            .modal-content-body-filter-clear:hover { background: var(--dsgov-bg-blue-light, #f0f5ff); }
+        }
     }
 
     button:focus-visible { outline: 2px solid var(--dsgov-blue-70); outline-offset: 2px; }
@@ -855,11 +881,6 @@ ion-content { --background: var(--dsgov-bg-gray); }
 
 @media (prefers-reduced-motion: reduce) {
     .native-filter-panel { transition: none; }
-}
-
-:host-context(.dark) .native-filter-panel .modal-content-body-filter-clear {
-    color: var(--dsgov-text-dark);
-    color: color-mix(in srgb, var(--danger-dark), var(--dsgov-text-dark) 65%);
 }
 
 .native-filter-reset {

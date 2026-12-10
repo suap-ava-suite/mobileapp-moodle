@@ -72,6 +72,15 @@
                 </div>
                 <div class="ifrn-course-a11y-drawer__body">
                     <nav class="ifrn-course-a11y-drawer__list" aria-label="Outros">
+                        <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="true">
+                            <ion-icon name="fas-list-ol" aria-hidden="true" />
+                            <span>Índice da disciplina</span>
+                        </button>
+                        <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="!blocksEnabled || busy"
+                            (click)="openCourseBlocks()">
+                            <ion-icon name="fas-box-archive" aria-hidden="true" />
+                            <span>Gaveta de blocos</span>
+                        </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="!calendarEnabled || busy"
                             (click)="openCourseCalendar()">
                             <ion-icon name="fas-calendar-days" aria-hidden="true" />
@@ -111,7 +120,7 @@
                             [attr.aria-checked]="a11y.isEnabled('highlight_links')"
                             [class.is-on]="a11y.isEnabled('highlight_links')"
                             (click)="toggleA11y('highlight_links', !a11y.isEnabled('highlight_links'))">
-                            <ion-icon name="fas-fill-drip" aria-hidden="true" />
+                            <ion-icon name="fas-square-up-right" aria-hidden="true" />
                             <span>Destacar links</span>
                         </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item" role="switch"
@@ -150,7 +159,7 @@
                             [attr.aria-checked]="a11y.isEnabled('stop_animations')"
                             [class.is-on]="a11y.isEnabled('stop_animations')"
                             (click)="toggleA11y('stop_animations', !a11y.isEnabled('stop_animations'))">
-                            <ion-icon name="fas-circle-pause" aria-hidden="true" />
+                            <ion-icon name="fas-pause" aria-hidden="true" />
                             <span>Parar animações</span>
                         </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item"

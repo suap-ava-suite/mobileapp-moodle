@@ -7,6 +7,8 @@ import { CoreSites } from '@services/sites';
 import { CoreNavigator } from '@services/navigator';
 import { CoreModals } from '@services/overlays/modals';
 import { CoreAlerts } from '@services/overlays/alerts';
+import { CoreBlockHelper } from '@features/block/services/block-helper';
+import { CoreBlockDelegate } from '@features/block/services/block-delegate';
 import type { CoreCourseFormatComponent } from '@features/course/components/course-format/course-format';
 import { IfrnAcademicProgressComponent } from '../academic-progress/progress.component';
 import { IfrnCalendarNavigationService } from '../academic-calendar/calendar-navigation.service';
@@ -15,155 +17,44 @@ import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
 
 type CourseMenuAction = 'index' | 'blocks' | 'calendar' | 'summary';
 
-export interface IfrnCourseSectionLike {
-    id: number;
+export interface IfrnCourseBlockLike {
     name?: string;
-    hiddenbynumsections?: boolean;
-    expanded?: boolean;
-    contents?: unknown[];
-}
-
-export interface IfrnCourseFormatLike {
-    loaded?: boolean;
-    sections?: IfrnCourseSectionLike[];
-    selectedSection?: IfrnCourseSectionLike;
-    allSectionsId?: number;
-    stealthModulesSectionId?: number;
-    lastShownSectionIndex?: number;
-    canLoadMore?: boolean;
-    accordionMultipleValue?: string[] | string;
-    sectionChanged?: (section: IfrnCourseSectionLike) => void;
-    accordionMultipleChange?: (ev: { value?: string[] | string }) => void;
-    changeDetectorRef?: { markForCheck?: () => void };
-}
-
-export interface IfrnCourseFilterOption {
-    id: number;
-    name: string;
+    visible?: boolean;
+    contents?: { content?: string };
 }
 
 /**
- * Coleta os IDs das seções (e subseções) expansíveis do curso, excluindo entradas
- * sintéticas ("Todas as seções", módulos furtivos e seções ocultas pelo limite).
- *
- * @param sections Lista de seções carregadas pelo formato do curso.
- * @param allSectionsId ID reservado para "Todas as seções".
- * @param stealthSectionId ID reservado para módulos furtivos.
- * @returns Lista de IDs em string compatível com `ion-accordion-group`.
+ * Confirma se há ao menos um bloco visível, suportado e não vazio na gaveta de blocos.
+ * Evita ativar o botão em azul quando o Moodle retorna apenas blocos ocultos ou HTML em branco.
  */
-export function collectCourseCollapsibleSectionIds(
-    sections: readonly IfrnCourseSectionLike[] | undefined,
-    allSectionsId = -2,
-    stealthSectionId = -1,
-): string[] {
-    if (!Array.isArray(sections) || !sections.length) {
-        return [];
-    }
-
-    const ids: string[] = [];
-    const seen = new Set<number>();
-
-    const visit = (section: IfrnCourseSectionLike): void => {
-        if (!section || typeof section.id !== 'number' || section.hiddenbynumsections) {
-            return;
-        }
-        if (section.id > 0 && section.id !== allSectionsId && section.id !== stealthSectionId && !seen.has(section.id)) {
-            seen.add(section.id);
-            ids.push(String(section.id));
-        }
-
-        if (!Array.isArray(section.contents)) {
-            return;
-        }
-
-        for (const item of section.contents) {
-            if (!item || typeof item !== 'object') {
-                continue;
-            }
-            const candidate = item as IfrnCourseSectionLike & { type?: string };
-            if (Array.isArray(candidate.contents) && typeof candidate.id === 'number'
-                && (candidate.type === 'section' || !('modname' in candidate))) {
-                visit(candidate);
-            }
-        }
-    };
-
-    for (const section of sections) {
-        visit(section);
-    }
-
-    return ids;
-}
-
-/**
- * Coleta as seções de nível superior elegíveis para seleção no painel de filtros.
- *
- * @param sections Lista de seções do curso.
- * @param allSectionsId ID reservado para "Todas as seções".
- * @param stealthSectionId ID reservado para módulos furtivos.
- * @returns Opções ordenadas para o filtro de seções.
- */
-export function collectFilterableCourseSections(
-    sections: readonly IfrnCourseSectionLike[] | undefined,
-    allSectionsId = -2,
-    stealthSectionId = -1,
-): IfrnCourseFilterOption[] {
-    if (!Array.isArray(sections) || !sections.length) {
-        return [];
-    }
-
-    const options: IfrnCourseFilterOption[] = [];
-    for (const section of sections) {
-        if (!section || typeof section.id !== 'number' || section.hiddenbynumsections) {
-            continue;
-        }
-        if (section.id <= 0 || section.id === allSectionsId || section.id === stealthSectionId) {
-            continue;
-        }
-        const rawName = typeof section.name === 'string' ? section.name.replace(/<[^>]+>/g, '').trim() : '';
-        options.push({
-            id: section.id,
-            name: rawName || `Seção ${options.length + 1}`,
-        });
-    }
-
-    return options;
-}
-
-/**
- * Informa se todas as seções expansíveis do curso estão abertas no modo "Todas as seções".
- *
- * @param format Instância atual de `CoreCourseFormatComponent`.
- * @returns `true` quando todas as seções visíveis estão expandidas.
- */
-export function areAllCourseSectionsExpanded(format: IfrnCourseFormatLike | undefined): boolean {
-    if (!format?.loaded || !Array.isArray(format.sections)) {
+export function hasVisibleCourseBlocks(
+    blocks: readonly IfrnCourseBlockLike[] | undefined,
+    isSupported?: (name: string) => boolean,
+): boolean {
+    if (!Array.isArray(blocks) || !blocks.length) {
         return false;
     }
 
-    const allSectionsId = typeof format.allSectionsId === 'number' ? format.allSectionsId : -2;
-    const stealthSectionId = typeof format.stealthModulesSectionId === 'number' ? format.stealthModulesSectionId : -1;
+    return blocks.some((block) => {
+        if (!block || block.visible === false || typeof block.name !== 'string' || !block.name) {
+            return false;
+        }
+        if (isSupported && !isSupported(block.name)) {
+            return false;
+        }
+        if (block.name === 'html') {
+            const raw = block.contents?.content ?? '';
+            const text = raw.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
+            const hasMedia = /<(?:img|iframe|video|audio|object|embed|svg)\b/i.test(raw);
 
-    if (format.selectedSection && format.selectedSection.id !== allSectionsId) {
-        return false;
-    }
+            return text.length > 0 || hasMedia;
+        }
 
-    const ids = collectCourseCollapsibleSectionIds(format.sections, allSectionsId, stealthSectionId);
-    if (!ids.length) {
-        return false;
-    }
-
-    const currentValue = Array.isArray(format.accordionMultipleValue)
-        ? format.accordionMultipleValue.map(String)
-        : typeof format.accordionMultipleValue === 'string' && format.accordionMultipleValue
-            ? [format.accordionMultipleValue]
-            : [];
-    const expandedSet = new Set(currentValue);
-
-    return ids.every((id) => expandedSet.has(id));
+        return true;
+    });
 }
 
-/** Atalhos da gaveta "Outros" (camada ellipses) e controles DSGOV de filtros/expansão no contexto da disciplina. */
+/** Atalhos da gaveta "Outros" (camada ellipses) no contexto da disciplina. */
 @Component({
     selector: 'ifrn-course-menu',
     standalone: true,
@@ -184,9 +75,6 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
     menuOpen = false;
     busy = false;
     environment = '';
-    filtersOpen = false;
-    filterSearch = '';
-    draftSectionId: number | null = null;
 
     readonly menuEnterAnimation = (element: HTMLElement): Animation => this.drawerAnimation(element, true, 'left');
     readonly menuLeaveAnimation = (element: HTMLElement): Animation => this.drawerAnimation(element, false, 'left');
@@ -195,6 +83,8 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
     private openedCourseId = 0;
     private destroyed = false;
     private pendingAction?: CourseMenuAction;
+    private verifiedHasBlocks?: boolean;
+    private blocksCheckSeq = 0;
     private readonly calendar = inject(IfrnCalendarNavigationService);
     private readonly onHeaderMenuRequest = (event: Event): void => {
         const detail = (event as CustomEvent<{ courseId?: number }>).detail;
@@ -261,170 +151,26 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
     }
 
     get blocksEnabled(): boolean {
-        return !!this.format?.loaded && !!this.format.displayBlocks && !!this.format.hasBlocks;
+        if (!this.format?.loaded || !this.format.displayBlocks || !this.format.hasBlocks) {
+            return false;
+        }
+
+        return this.verifiedHasBlocks ?? true;
     }
 
     get calendarEnabled(): boolean {
         return this.calendar.available;
     }
 
-    /** Exibe a barra DSGOV (Filtros + Expandir tudo) na aba de conteúdos de cursos IFRN. */
-    get controlsVisible(): boolean {
-        return this.visible;
-    }
-
-    get allSectionsId(): number {
-        const format = this.format as IfrnCourseFormatLike | undefined;
-
-        return typeof format?.allSectionsId === 'number' ? format.allSectionsId : -2;
-    }
-
-    get canToggleExpandAll(): boolean {
-        const format = this.format as IfrnCourseFormatLike | undefined;
-        if (!format?.loaded) {
-            return false;
-        }
-        const allId = typeof format.allSectionsId === 'number' ? format.allSectionsId : -2;
-        const stealthId = typeof format.stealthModulesSectionId === 'number' ? format.stealthModulesSectionId : -1;
-
-        return collectCourseCollapsibleSectionIds(format.sections, allId, stealthId).length > 0;
-    }
-
-    get allSectionsExpanded(): boolean {
-        return areAllCourseSectionsExpanded(this.format as IfrnCourseFormatLike | undefined);
-    }
-
-    get activeFilterLabel(): string {
-        const format = this.format as IfrnCourseFormatLike | undefined;
-        if (!format?.loaded || !format.selectedSection) {
-            return '';
-        }
-        const allId = typeof format.allSectionsId === 'number' ? format.allSectionsId : -2;
-        if (format.selectedSection.id === allId) {
-            return '';
-        }
-        const name = typeof format.selectedSection.name === 'string'
-            ? format.selectedSection.name.replace(/<[^>]+>/g, '').trim()
-            : '';
-
-        return name || 'Seção selecionada';
-    }
-
-    get filteredSections(): IfrnCourseFilterOption[] {
-        const format = this.format as IfrnCourseFormatLike | undefined;
-        if (!this.filtersOpen || !format?.loaded) {
-            return [];
-        }
-        const allId = typeof format.allSectionsId === 'number' ? format.allSectionsId : -2;
-        const stealthId = typeof format.stealthModulesSectionId === 'number' ? format.stealthModulesSectionId : -1;
-        const options = collectFilterableCourseSections(format.sections, allId, stealthId);
-        const query = this.filterSearch.trim().toLowerCase();
-        if (!query) {
-            return options;
-        }
-
-        return options.filter((option) => option.name.toLowerCase().includes(query));
-    }
-
     ngOnChanges(changes: SimpleChanges): void {
-        if (changes['courseId'] && this.visible) {
-            this.a11y.init();
-            this.filtersOpen = false;
-            this.filterSearch = '';
-            this.draftSectionId = null;
-        }
-    }
-
-    toggleFilters(event?: Event): void {
-        (event?.currentTarget as HTMLElement | null)?.blur?.();
-        if (!this.visible || this.busy) {
-            return;
-        }
-        this.filtersOpen = !this.filtersOpen;
-        if (this.filtersOpen) {
-            const format = this.format as IfrnCourseFormatLike | undefined;
-            const allId = typeof format?.allSectionsId === 'number' ? format.allSectionsId : -2;
-            const currentId = format?.selectedSection?.id;
-            this.draftSectionId = typeof currentId === 'number' && currentId !== allId ? currentId : allId;
-        }
-    }
-
-    closeFilters(): void {
-        this.filtersOpen = false;
-    }
-
-    onFilterSearch(value: string): void {
-        this.filterSearch = value || '';
-    }
-
-    chooseFilterSection(sectionId: number): void {
-        this.draftSectionId = sectionId;
-    }
-
-    applyFilters(): void {
-        const format = this.format as IfrnCourseFormatLike | undefined;
-        if (!format?.loaded || !Array.isArray(format.sections)) {
-            this.filtersOpen = false;
-
-            return;
-        }
-        const allId = typeof format.allSectionsId === 'number' ? format.allSectionsId : -2;
-        const targetId = this.draftSectionId ?? allId;
-        const targetSection = format.sections.find((section) => section.id === targetId)
-            ?? format.sections.find((section) => section.id === allId);
-        if (targetSection && typeof format.sectionChanged === 'function') {
-            format.sectionChanged(targetSection);
-        }
-        this.filtersOpen = false;
-    }
-
-    clearFilters(): void {
-        const format = this.format as IfrnCourseFormatLike | undefined;
-        const allId = typeof format?.allSectionsId === 'number' ? format.allSectionsId : -2;
-        this.filterSearch = '';
-        this.draftSectionId = allId;
-        const allSection = format?.sections?.find((section) => section.id === allId);
-        if (allSection && typeof format?.sectionChanged === 'function') {
-            format.sectionChanged(allSection);
-        }
-        this.filtersOpen = false;
-    }
-
-    /** Expande ou recolhe todas as seções (acordeões) do curso usando a API nativa do formato. */
-    toggleExpandAllSections(event?: Event): void {
-        (event?.currentTarget as HTMLElement | null)?.blur?.();
-        const format = this.format as IfrnCourseFormatLike | undefined;
-        if (!this.visible || this.busy || !format?.loaded || !Array.isArray(format.sections)) {
-            return;
-        }
-        const allId = typeof format.allSectionsId === 'number' ? format.allSectionsId : -2;
-        const stealthId = typeof format.stealthModulesSectionId === 'number' ? format.stealthModulesSectionId : -1;
-        const allIds = collectCourseCollapsibleSectionIds(format.sections, allId, stealthId);
-        if (!allIds.length) {
-            return;
-        }
-
-        const shouldCollapse = areAllCourseSectionsExpanded(format);
-        if (!shouldCollapse && format.selectedSection && format.selectedSection.id !== allId) {
-            const allSection = format.sections.find((section) => section.id === allId);
-            if (allSection && typeof format.sectionChanged === 'function') {
-                format.sectionChanged(allSection);
+        if (changes['courseId']) {
+            this.verifiedHasBlocks = undefined;
+            this.blocksCheckSeq++;
+            if (this.visible) {
+                this.a11y.init();
+                void this.refreshVisibleBlocks();
             }
         }
-
-        if (!shouldCollapse && typeof format.lastShownSectionIndex === 'number'
-            && format.lastShownSectionIndex < format.sections.length - 1) {
-            format.lastShownSectionIndex = format.sections.length - 1;
-            format.canLoadMore = false;
-        }
-
-        const nextValue = shouldCollapse ? [] : allIds;
-        if (typeof format.accordionMultipleChange === 'function') {
-            format.accordionMultipleChange({ value: nextValue });
-        } else {
-            format.accordionMultipleValue = nextValue;
-        }
-        format.changeDetectorRef?.markForCheck?.();
     }
 
     async openMenu(): Promise<void> {
@@ -440,6 +186,36 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
         this.environment = new URL(site.getURL()).hostname;
         this.pendingAction = undefined;
         this.menuOpen = true;
+        void this.refreshVisibleBlocks();
+    }
+
+    private async refreshVisibleBlocks(): Promise<void> {
+        const courseId = this.courseId;
+        const siteId = CoreSites.getCurrentSiteId();
+        if (!this.visible || !siteId || !Number.isSafeInteger(courseId) || courseId <= 0) {
+            this.verifiedHasBlocks = false;
+
+            return;
+        }
+        if (typeof CoreBlockHelper?.getCourseBlocks !== 'function') {
+            return;
+        }
+        const seq = ++this.blocksCheckSeq;
+        try {
+            const blocks = await CoreBlockHelper.getCourseBlocks(courseId);
+            if (this.destroyed || seq !== this.blocksCheckSeq || this.courseId !== courseId
+                || CoreSites.getCurrentSiteId() !== siteId) {
+                return;
+            }
+            const isSupported = typeof CoreBlockDelegate?.isBlockSupported === 'function'
+                ? (name: string) => CoreBlockDelegate.isBlockSupported(name)
+                : undefined;
+            this.verifiedHasBlocks = hasVisibleCourseBlocks(blocks, isSupported);
+        } catch {
+            if (!this.destroyed && seq === this.blocksCheckSeq && this.courseId === courseId) {
+                this.verifiedHasBlocks = false;
+            }
+        }
     }
 
     choose(action: CourseMenuAction): void {
@@ -454,7 +230,6 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
     closeMenu(): void {
         this.pendingAction = undefined;
         this.menuOpen = false;
-        this.filtersOpen = false;
     }
 
     /** Espera o modal fechar antes de abrir outro modal ou navegar. */
@@ -508,7 +283,6 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
         }
         this.pendingAction = undefined;
         this.menuOpen = false;
-        this.filtersOpen = false;
     }
 
     private sameContext(): boolean {
