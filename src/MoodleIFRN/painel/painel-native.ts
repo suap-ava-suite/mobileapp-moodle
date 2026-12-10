@@ -76,6 +76,13 @@ export class PainelNativeComponent {
             !hasData && previous?.value === 'filter' ? 'courses' : previous?.value ?? 'courses',
     });
 
+    readonly drawerOpen = computed(() => this.section() !== 'courses' && this.section() !== 'filter');
+    readonly progressAccountScope = computed<string | NativePainelModel | null>(() => {
+        const model = this.data();
+
+        return model ? (model.accountIdentity || model) : null;
+    });
+
     readonly group = signal<NativePainelGroup>('diarios');
     readonly favouriteRevision = signal(0);
     readonly preferenceError = signal('');
@@ -131,7 +138,18 @@ export class PainelNativeComponent {
     });
 
     @ViewChild('filterPanel') private filterPanel?: ElementRef<HTMLElement>;
+    @ViewChild('mainContent') private mainContent?: ElementRef<HTMLElement>;
+    @ViewChild('drawerPanel') private drawerPanel?: ElementRef<HTMLElement>;
+    @ViewChild('drawerClose') set drawerCloseElement(element: ElementRef<HTMLButtonElement> | undefined) {
+        if (element && this.pendingDrawerFocus && this.drawerOpen()) {
+            this.pendingDrawerFocus = false;
+            element.nativeElement.focus({ preventScroll: true });
+        }
+    }
+
     private filterTrigger?: HTMLButtonElement;
+    private drawerTrigger?: HTMLButtonElement;
+    private pendingDrawerFocus = false;
     private readonly groupCourses = computed(() => {
         const courses = this.data()?.groups[this.group()] ?? [];
         const teachers = this.moodleTeacherNames();
@@ -226,14 +244,56 @@ export class PainelNativeComponent {
         this.section.set('filter');
     }
 
-    closePanel(returnFocus?: HTMLButtonElement): void {
-        const panel = this.filterPanel?.nativeElement;
-        if (this.section() === 'filter' && panel?.contains(panel.ownerDocument.activeElement)) {
-            returnFocus ??= this.filterTrigger;
+    onDrawerOpened(trigger: HTMLButtonElement): void {
+        this.drawerTrigger = trigger;
+        this.pendingDrawerFocus = true;
+    }
+
+    onDrawerKeydown(event: Event): void {
+        const keyboardEvent = event as KeyboardEvent;
+        if (keyboardEvent.key !== 'Tab') {
+            return;
         }
-        returnFocus?.focus({ preventScroll: true });
+        const panel = this.drawerPanel?.nativeElement;
+        if (!panel || !this.drawerOpen()) {
+            return;
+        }
+        const focusables = Array.from(panel.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), '
+            + 'textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ));
+        if (!focusables.length) {
+            return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = panel.ownerDocument.activeElement;
+        if (keyboardEvent.shiftKey) {
+            if (active === first || !panel.contains(active)) {
+                keyboardEvent.preventDefault();
+                last.focus({ preventScroll: true });
+            }
+        } else if (active === last || !panel.contains(active)) {
+            keyboardEvent.preventDefault();
+            first.focus({ preventScroll: true });
+        }
+    }
+
+    closePanel(returnFocus?: HTMLButtonElement): void {
+        const current = this.section();
+        const panel = this.filterPanel?.nativeElement;
+        this.pendingDrawerFocus = false;
+        if (current === 'filter' && panel?.contains(panel.ownerDocument.activeElement)) {
+            returnFocus ??= this.filterTrigger;
+        } else if (current !== 'courses' && current !== 'filter') {
+            returnFocus ??= this.drawerTrigger;
+            this.drawerTrigger = undefined;
+            // Remove inert antes do focus() síncrono para que navegadores reais não ignorem o retorno de foco.
+            this.mainContent?.nativeElement.removeAttribute('inert');
+        }
         this.filterTrigger = undefined;
         this.section.set('courses');
+        returnFocus?.focus({ preventScroll: true });
     }
 
     onHardwareBack(event: Event): void {

@@ -1,7 +1,8 @@
 @let showingFigmaMobilePanel = group() === 'diarios' || group() === 'coordenacoes' || group() === 'autoinscricoes';
 @let isCoordination = group() === 'coordenacoes';
 @let isSelfEnrolment = group() === 'autoinscricoes';
-<div id="main-content" class="native-panel-frame" [class.native-panel-frame--diarios]="group() === 'diarios'">
+<div #mainContent id="main-content" class="native-panel-frame" [class.native-panel-frame--diarios]="group() === 'diarios'"
+    [attr.inert]="drawerOpen() ? '' : null" [attr.aria-hidden]="drawerOpen() ? 'true' : null">
 <ion-header class="ava-header ifrn-panel-header">
     <ion-toolbar class="ava-toolbar ifrn-panel-header__toolbar">
         <div class="ifrn-panel-header__inner">
@@ -11,19 +12,21 @@
             </div>
             <div class="ifrn-panel-header__toolbar-row">
                 <nav class="ifrn-panel-header__actions" aria-label="Ações do Painel AVA">
-                    <button type="button" class="ava-header-action ifrn-panel-header__action" aria-label="Acessibilidade"
-                        (click)="section.set('accessibility')">
+                    <button #a11yTrigger type="button" class="ava-header-action ifrn-panel-header__action"
+                        aria-label="Acessibilidade" aria-haspopup="dialog" [attr.aria-expanded]="section() === 'accessibility'"
+                        (click)="section.set('accessibility'); onDrawerOpened(a11yTrigger)">
                         <span class="ifrn-panel-header__icon ifrn-panel-header__icon--accessibility" aria-hidden="true"></span>
                     </button>
-                    <button type="button" class="ava-header-action ifrn-panel-header__action" aria-label="Ajuda"
-                        (click)="section.set('help')">
+                    <button #helpTrigger type="button" class="ava-header-action ifrn-panel-header__action"
+                        aria-label="Ajuda" aria-haspopup="dialog" [attr.aria-expanded]="section() === 'help'"
+                        (click)="section.set('help'); onDrawerOpened(helpTrigger)">
                         <span class="ifrn-panel-header__icon ifrn-panel-header__icon--help" aria-hidden="true"></span>
                     </button>
                 </nav>
-                <button type="button" class="ava-header-profile ifrn-panel-header__user" aria-haspopup="dialog"
+                <button #profileTrigger type="button" class="ava-header-profile ifrn-panel-header__user" aria-haspopup="dialog"
                     [attr.aria-expanded]="section() === 'profile'"
                     [attr.aria-label]="'Abrir perfil de ' + (data()?.name || 'Estudante')"
-                    (click)="section.set('profile')">
+                    (click)="section.set('profile'); onDrawerOpened(profileTrigger)">
                     <div class="ifrn-panel-header__avatar" aria-hidden="true">
                         @if (data()?.photo && !photoFailed()) {
                             <img [src]="data()?.photo" alt="" (error)="photoFailed.set(true)" />
@@ -153,15 +156,16 @@
                         [class.painel-card--inscricao-disponivel]="isSelfEnrolment && !course.is_enrolled">
                         <ion-card-content class="painel-card-content">
                             @if (!isSelfEnrolment) {
+                                @let favourite = isFavourite(course);
                                 <div class="painel-card-topline">
                                     <button type="button" class="painel-card-details-info-favourite painel-card-favourite"
-                                        [attr.aria-label]="isFavourite(course) ? 'Remover dos favoritos' : 'Adicionar aos favoritos'"
-                                        [attr.aria-pressed]="isFavourite(course)" (click)="toggleFavourite(course)">
-                                        @if (showingFigmaMobilePanel && !isFavourite(course)) {
+                                        [attr.aria-label]="favourite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'"
+                                        [attr.aria-pressed]="favourite" (click)="toggleFavourite(course)">
+                                        @if (showingFigmaMobilePanel && !favourite) {
                                             <img class="diarios-favourite-icon"
                                                 src="mobilemoodle/static/theme/ifrn/img/diarios/favorite-outline.svg" alt="" />
                                         } @else {
-                                            <ion-icon [name]="isFavourite(course) ? 'star' : 'star-outline'" aria-hidden="true" />
+                                            <ion-icon [name]="favourite ? 'star' : 'star-outline'" aria-hidden="true" />
                                         }
                                     </button>
                                 </div>
@@ -176,7 +180,7 @@
                             </button>
                             @if (!isCoordination && course.is_enrolled && course.moodle_course_id && course.moodle_site_url) {
                                 <ifrn-academic-progress [courseId]="course.moodle_course_id" [siteUrl]="course.moodle_site_url"
-                                    [compact]="true" [accountScope]="data()"
+                                    [compact]="true" [accountScope]="progressAccountScope()"
                                     [serverProgress]="course.progress === undefined ? null : course.progress"
                                     [hasServerProgress]="course.hasprogress === true" [showHeading]="false" [showSummary]="false" />
                             }
@@ -260,10 +264,11 @@
         [class.sidebar-modal--help-drawer]="section() === 'help'"
         [class.sidebar-modal--profile-drawer]="section() === 'profile'">
         <div class="sidebar-modal__backdrop" (click)="closePanel()" aria-hidden="true"></div>
-        <section class="sidebar-modal__panel" role="dialog" aria-modal="true" aria-labelledby="native-sidebar-title">
+        <section #drawerPanel class="sidebar-modal__panel" role="dialog" aria-modal="true" aria-labelledby="native-sidebar-title"
+            (keydown)="onDrawerKeydown($event)">
             @if (section() === 'accessibility' || section() === 'help') {
                 <div class="a11y-drawer__top">
-                    <button type="button" class="a11y-drawer__close" aria-label="Fechar" (click)="closePanel()">
+                    <button #drawerClose type="button" class="a11y-drawer__close" aria-label="Fechar" (click)="closePanel()">
                         <ion-icon name="close-outline" aria-hidden="true" />
                     </button>
                     <div class="a11y-drawer__heading">
@@ -351,7 +356,7 @@
                 </div>
             } @else {
                 <div class="profile-drawer__top">
-                    <button type="button" class="profile-drawer__close" aria-label="Fechar" (click)="closePanel()">
+                    <button #drawerClose type="button" class="profile-drawer__close" aria-label="Fechar" (click)="closePanel()">
                         <ion-icon name="close-outline" aria-hidden="true" />
                     </button>
                     <h2 id="native-sidebar-title" class="profile-drawer__name">{{ data()?.name || 'Estudante' }}</h2>
@@ -360,7 +365,7 @@
                 <div class="sidebar-modal__body profile-drawer__body">
                     <span class="profile-drawer__section-title">LINKS</span>
                     <nav class="profile-drawer__list" aria-label="Links do perfil">
-                        <button type="button" class="profile-drawer__link"
+                        <button type="button" class="profile-drawer__link" [disabled]="busy()"
                             (click)="openProfile.emit()"><span>Perfil no SUAP</span></button>
                         <button type="button" class="profile-drawer__link" [disabled]="busy()"
                             (click)="requestCalendar()"><span>Calendário</span></button>

@@ -39,7 +39,7 @@ export class IfrnAcademicProgressComponent implements OnChanges, OnDestroy {
     @Input() serverProgress: number | null = null;
     @Input() hasServerProgress = false;
     @Input() sections: CoreCourseSection[] = [];
-    @Input() accountScope?: object | null;
+    @Input() accountScope?: string | object | null;
 
     readonly snapshot = signal<ProgressSnapshot | null>(null);
     private release?: () => void;
