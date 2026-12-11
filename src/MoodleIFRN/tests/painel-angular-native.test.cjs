@@ -96,11 +96,15 @@ test('Diários, Coordenação and Autoinscrições share the Figma mobile layout
 
 function setupFirstProfile(savedName, loadMoodleTeacherNames = async () => new Map(), dashboard = raw, options = {}) {
     const storage = new Map();
-    const sessionStorage = {
-        getItem: key => storage.get(key) ?? null,
-        setItem: (key, value) => storage.set(key, value),
-    };
-    const globals = { sessionStorage, localStorage: sessionStorage };
+    const localStorageData = new Map();
+    const createStorage = data => ({
+        getItem: key => data.get(key) ?? null,
+        setItem: (key, value) => data.set(key, value),
+        removeItem: key => data.delete(key),
+    });
+    const sessionStorage = createStorage(storage);
+    const localStorage = createStorage(localStorageData);
+    const globals = { sessionStorage, localStorage };
     const oauth = load('src/MoodleIFRN/mobilemoodle/core_mobile/oauth-profile.ts', {}, globals);
     const { refreshSavedProfileNames } = load('src/MoodleIFRN/mobilemoodle/core_mobile/profile-refresh.ts',
         { './oauth-profile': oauth }, globals);

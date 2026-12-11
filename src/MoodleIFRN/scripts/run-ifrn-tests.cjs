@@ -122,6 +122,8 @@ function runSuiteProcess(suitePath, { timeoutMs, coverageDir }) {
         const suiteName = path.basename(suitePath);
         const startedAt = Date.now();
         const env = { ...process.env };
+        // Cada suíte roda em processo independente; não herdar o contexto interno de `node:test`.
+        delete env.NODE_TEST_CONTEXT;
         const nodeArgs = [];
 
         if (coverageDir) {
