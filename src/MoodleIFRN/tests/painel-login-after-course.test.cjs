@@ -48,7 +48,16 @@ test('login principal retoma redirects após curso e preserva a política de coo
             capture(url) { capturedGovUrl = url; return true; }
             consume() { return null; }
         } },
+        './inappbrowser-load-error': (() => {
+            const loadErrorMod = { exports: {} };
+            vm.runInNewContext(ts.transpileModule(
+                fs.readFileSync('src/MoodleIFRN/services_mobile/inappbrowser-load-error.ts', 'utf8'),
+                { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+            ).outputText, { exports: loadErrorMod.exports, URL });
+            return loadErrorMod.exports;
+        })(),
         './painel-courses': {},
+        '../mobilemoodle/core_mobile/course-session-flags': { COURSE_SESSION_EPOCH_KEY: 'ifrn_moodle_session_epoch' },
         '../mobilemoodle/core_mobile/oauth-profile': {},
         '../mobilemoodle/core_mobile/profile-refresh': {},
     };
@@ -61,7 +70,7 @@ test('login principal retoma redirects após curso e preserva a política de coo
         exports: mod.exports, require: name => {
             assert.ok(name in mocks, name);
             return mocks[name];
-        }, console: { log() {} }, URL, performance: { now: () => 1 },
+        }, console: { log() {} }, URL, setTimeout, clearTimeout, performance: { now: () => 1 },
     });
     const service = new mod.exports.PainelAvaService();
     for (const reuseSession of [false, true]) {

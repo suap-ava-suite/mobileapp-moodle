@@ -10,6 +10,7 @@ const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), {
 }).outputText;
 const panelSource = compile('src/MoodleIFRN/services_mobile/painel-ava.service.ts');
 const browserSource = compile('src/MoodleIFRN/services_mobile/suap-profile-browser.service.ts');
+const loadErrorSource = compile('src/MoodleIFRN/services_mobile/inappbrowser-load-error.ts');
 const page = { title: 'AVA (Moodle)', url: 'https://suap.ifrn.edu.br/centralservicos/',
     allowedHosts: ['suap.ifrn.edu.br'] };
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -41,10 +42,13 @@ function setup(preferVerifiedSuapDisplayName = () => {}) {
     }, closeInAppBrowser() { windows.at(-1)?.close(); } };
     const common = { URL, console, performance, setTimeout: callback => { timers.add(callback); return callback; },
         clearTimeout: callback => timers.delete(callback) };
+    const loadErrorContext = { URL, exports: {} };
+    vm.runInNewContext(loadErrorSource, loadErrorContext);
     const panelMocks = {
         '@angular/core': { Injectable: () => value => value },
         '@static/opener': { CoreOpener: opener },
         rxjs,
+        './inappbrowser-load-error': loadErrorContext.exports,
         './suap-login-telemetry': { consumeFreshPanelProfile: () => false, reportSuapDuration() {} },
         './painel-ava.config': { PAINEL_AVA_CONFIG: {
             baseUrl: 'https://ava.ifrn.edu.br', usuarioInfoPath: '/api/v2/usuario/info/',
@@ -56,12 +60,14 @@ function setup(preferVerifiedSuapDisplayName = () => {}) {
     vm.runInNewContext(panelSource, panelContext);
     const panel = Object.create(panelContext.exports.PainelAvaService.prototype);
     panel.courseSsoBrowserLeaseCount = 0;
+    panel.authBrowserAttemptSequence = 0;
     panel.govBrRedirectHandoff = { clear() {} };
     class NgZone {}
     const browserMocks = {
         '@angular/core': { Injectable: () => value => value, NgZone,
             inject: token => token === NgZone ? { run: callback => callback() } : panel },
         '@static/opener': { CoreOpener: opener },
+        './inappbrowser-load-error': loadErrorContext.exports,
         './painel-ava.service': { PainelAvaService: panelContext.exports.PainelAvaService },
         './govbr-browser.service': { GovBrBrowserService: class {}, isGovBrAuthorizationUrl: () => false },
     };
