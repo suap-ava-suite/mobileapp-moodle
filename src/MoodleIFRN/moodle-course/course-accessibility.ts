@@ -30,7 +30,7 @@ const BOOL_KEYS: IfrnA11yBoolKey[] = [
     'high_line_height',
 ];
 
-const ZOOM_OPTIONS = [100, 120, 130, 150, 160, 200];
+const ZOOM_OPTIONS = [100, 120, 130, 150, 160];
 const COLOR_MODE_OPTIONS: IfrnColorMode[] = [
     'default', 'high_contrast', 'low_contrast', 'colorblind', 'grayscale',
 ];
@@ -57,11 +57,14 @@ export class IfrnCourseAccessibilityService {
         color_mode: 'default',
     };
 
+    private ready = false;
+
     /** Lê localStorage e aplica no body (idempotente). */
     init(): void {
-        // O Painel e o curso compartilham a preferência persistida; reler a cada
-        // entrada evita aplicar em memória uma escolha antiga de outra tela.
-        this.loadState();
+        if (!this.ready) {
+            this.loadState();
+            this.ready = true;
+        }
         this.applyToBody();
     }
 
@@ -109,13 +112,6 @@ export class IfrnCourseAccessibilityService {
     }
 
     private loadState(): void {
-        this.state.dyslexia_friendly = false;
-        this.state.highlight_links = false;
-        this.state.stop_animations = false;
-        this.state.hidden_illustrative_image = false;
-        this.state.high_line_height = false;
-        this.state.zoom_level = 100;
-        this.state.color_mode = 'default';
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) {

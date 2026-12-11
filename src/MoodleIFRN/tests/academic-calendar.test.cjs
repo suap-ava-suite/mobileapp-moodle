@@ -7,26 +7,6 @@ const ts = require('typescript');
 
 const root = path.resolve(__dirname, '../academic-calendar');
 const scripts = new Map();
-const calendarLabels = {
-    'ifrn.calendar.title': ['Calendário', 'Calendar'],
-    'ifrn.calendar.allCourses': ['Todos os cursos', 'All courses'],
-    'ifrn.calendar.currentCourse': ['Disciplina atual', 'Current course'],
-    'ifrn.calendar.selectedCourse': ['Disciplina selecionada', 'Selected course'],
-    'ifrn.calendar.noEventsMonth': ['Nenhum evento para este mês e filtro.', 'There are no events for this month and filter.'],
-    'ifrn.calendar.noEventsDay': ['Nenhum evento nesta data.', 'There are no events on this date.'],
-    'ifrn.calendar.noConnectedAva': ['Nenhuma sessão AVA conectada ainda. Abra uma disciplina no Painel para carregar as datas do calendário.', 'No AVA session is connected yet. Open a course in the Dashboard to load calendar dates.'],
-    'ifrn.calendar.loadError': ['Não foi possível carregar os eventos. Verifique a conexão e tente novamente.', 'Could not load events. Check your connection and try again.'],
-    'ifrn.calendar.eventCount': ['{{date}}, {{count}} evento', '{{date}}, {{count}} event'],
-    'ifrn.calendar.eventsCount': ['{{date}}, {{count}} eventos', '{{date}}, {{count}} events'],
-    'ifrn.calendar.missingEnvironments': ['Para exibir também as datas de {{environments}}, abra uma disciplina desse ambiente no Painel.', 'To also show dates from {{environments}}, open a course from that environment in the Dashboard.'],
-    'ifrn.calendar.checkAccess': ['Não foi possível confirmar o acesso. Volte ao curso e verifique sua sessão.', 'Could not confirm access.'],
-    'ifrn.calendar.checkPanelSession': ['Não foi possível confirmar sua sessão no Painel.', 'Could not confirm your Dashboard session.'],
-    'ifrn.calendar.openOptionError': ['Não foi possível abrir esta opção do calendário. Tente novamente.', 'Could not open this calendar option.'],
-};
-function translateIfrnUi(key, language, params = {}) {
-    return (calendarLabels[key]?.[language === 'en' ? 1 : 0] || key)
-        .replace(/\{\{\s*(\w+)\s*\}\}/gu, (placeholder, name) => params[name] ?? placeholder);
-}
 function load(file, mocks = {}, globals = {}) {
     const filename = path.resolve(root, file + '.ts');
     if (!scripts.has(filename)) {
@@ -86,8 +66,6 @@ test('mês atual no fuso do Moodle, meia-noite, nomes pt-BR e navegação na vir
     assert.deepEqual(serializable(model.shiftCalendarMonth({ year: 2028, month: 1 }, -1)), { year: 2027, month: 12 });
     assert.match(model.calendarMonthLabel(feb), /fevereiro de 2028/);
     assert.match(model.calendarDayLabel(feb), /terça-feira, 29 de fevereiro de 2028/);
-    assert.match(model.calendarMonthLabel(feb, 'en-US'), /February 2028/);
-    assert.match(model.calendarDayLabel(feb, 'en-US'), /Tuesday, February 29, 2028/);
     for (const zone of ['99', 'Inexistente/Fuso', '', undefined]) {
         assert.equal(model.calendarTimeZone(zone), undefined);
     }
@@ -102,7 +80,6 @@ test('grade bissexta respeita o primeiro dia definido pelo Moodle e mantém sema
     assert.equal(monday.days.length, 29);
     assert.equal(monday.days.at(-1).today, true);
     assert.equal(render(month(feb, [], 0)).weekdays[0].label, 'domingo');
-    assert.equal(model.calendarMonthView(month(), feb, feb, scope, 7, plain, 'en-US').weekdays[0].label, 'Monday');
     const normal = { year: 2027, month: 2, day: 28 };
     assert.equal(model.calendarMonthView(month(normal), normal, normal, scope, 7, plain).days.length, 28);
 });
@@ -118,8 +95,8 @@ test('filtro pelo ID da disciplina, Todos deste AVA, eventos do dia inteiro, sim
         event({ id: 17, course: undefined, normalisedeventtype: 'user', userid: 11 }),
     ];
     const selected = render(month(feb, items)).days.at(-1).events;
-    assert.deepEqual(Array.from(selected, item => item.id), [11, 12, 13, 17]);
-    assert.deepEqual(Array.from(selected.slice(0, 3), item => item.time), ['Dia inteiro', '', 'Até 23:59']);
+    assert.deepEqual(Array.from(selected, item => item.id), [11, 12, 13]);
+    assert.deepEqual(Array.from(selected, item => item.time), ['Dia inteiro', '', 'Até 23:59']);
     assert.equal(selected[2].overdue, true);
     const all = render(month(feb, items), null).days.at(-1).events;
     assert.deepEqual(Array.from(all, item => item.id), [11, 12, 13, 14, 15, 17]);
@@ -228,7 +205,6 @@ function dataFixture() {
         } },
         '@features/user/services/user': { CoreUser: { getProfile: recorded('fuso Moodle', (...args) => edges.profile(...args)) } },
         '@services/sites': { CoreSites }, '@static/text': { CoreText: { cleanTags: plain } },
-        '../services_mobile/ifrn-language': { getIfrnCurrentLanguage: () => 'pt-br', translateIfrnUi },
         '../services_mobile/moodle-site.service': {},
     }, {
         localStorage: { getItem: () => null },
@@ -309,8 +285,7 @@ function componentFixture({ dependencies = dataFixture(), dismiss = async () => 
     const { IfrnCourseCalendarComponent } = load('course-calendar.component', {
         '@angular/core': { ...stubCore, inject: () => dependencies.data, signal, computed: calculate => calculate, viewChild: () => () => undefined },
         '@/core/shared.module': {}, '@services/network': { CoreNetwork: { onlineSignal: online } },
-        '@singletons': { ModalController: { dismiss }, Translate: { onLangChange: { subscribe: () => ({ unsubscribe() {} }) } } },
-        '../services_mobile/ifrn-language': { getIfrnCurrentLanguage: () => 'pt-br', translateIfrnUi },
+        '@singletons': { ModalController: { dismiss } },
         './calendar-data.service': dependencies, './calendar-model': model, './calendar-read': reads,
     });
     const component = new IfrnCourseCalendarComponent();
@@ -571,12 +546,6 @@ function navigationFixture() {
         '@services/overlays/modals': { CoreModals }, '@services/overlays/alerts': { CoreAlerts },
         '@features/block/services/block-helper': { CoreBlockHelper: { getCourseBlocks: async () => [] } },
         '@features/block/services/block-delegate': { CoreBlockDelegate: { isBlockSupported: () => true } },
-        './course-block-cache': { IfrnCourseBlocksCache: class { async getCourseBlocks() { return []; } } },
-        '../services_mobile/ifrn-language': {
-            getIfrnCurrentLanguage: () => 'pt-br',
-            translateIfrnUi,
-        },
-        './course-site-url': { getIfrnSiteHostname: site => new URL(site.getURL()).hostname },
         '@addons/messages/services/messages': { AddonMessages: { isPluginEnabled: async () => true } },
         '@addons/messages/constants': {}, '@addons/notifications/constants': {},
         '../academic-progress/progress.component': {}, '../academic-calendar/calendar-navigation.service': nav, './course-accessibility': {},
@@ -738,7 +707,7 @@ test('template Angular delega sanitização ao Moodle e SCSS compila grade de se
     assert.equal(parseTemplate(html, 'course-calendar.component.html').errors, null);
     assert.match(html, /<core-format-text \[text\]="event\.description" \[siteId\]="event\.siteId \|\| scope\.siteId" \[sanitize\]="true"/);
     assert.doesNotMatch(html, /innerHTML|iframe/);
-    for (const label of ["translate(isPanelMode ? 'ifrn.calendar.backToDashboard'", "translate('ifrn.calendar.title')", '@if (isPanelMode)', "translate('ifrn.calendar.allCourses')",
+    for (const label of ['Voltar à disciplina', 'Voltar ao Painel', '@if (isPanelMode)', 'Todos os cursos',
         'aria-current', 'aria-pressed', 'role="status"', 'role="alert"']) assert.ok(html.includes(label), label);
     assert.ok(!html.includes('Voltar ao mês atual'), 'botão Hoje removido do cabeçalho do calendário');
     assert.ok(!html.includes('>Hoje</ion-button>'), 'texto Hoje removido do canto superior direito do calendário');
@@ -795,15 +764,12 @@ test('template renderizado por Angular seleciona dias e sanitiza a descrição r
         });
         const { IfrnCourseCalendarComponent } = load('course-calendar.component', {
             '@angular/core': { ...angular, viewChild: () => () => undefined, Component: metadata => {
-                const { templateUrl, ...inline } = metadata;
-                delete inline.styleUrls;
+                const { templateUrl, styleUrls, ...inline } = metadata;
                 return angular.Component({ ...inline, imports: [DetailHost, FormatText], schemas: [angular.CUSTOM_ELEMENTS_SCHEMA],
                     template: fs.readFileSync(path.join(root, templateUrl), 'utf8') });
             } },
             '@/core/shared.module': {}, '@services/network': { CoreNetwork: { onlineSignal: angular.signal(true) } },
-            '@singletons': { Translate: { onLangChange: { subscribe: () => ({ unsubscribe() {} }) } } },
-            '../services_mobile/ifrn-language': { getIfrnCurrentLanguage: () => 'pt-br', translateIfrnUi },
-            './calendar-data.service': dependencies, './calendar-model': model, './calendar-read': reads,
+            '@singletons': {}, './calendar-data.service': dependencies, './calendar-model': model, './calendar-read': reads,
         });
         TestBed.configureTestingModule({ imports: [IfrnCourseCalendarComponent], providers: [
             { provide: dependencies.IfrnCalendarDataService, useValue: dependencies.data }, angular.provideZonelessChangeDetection(),

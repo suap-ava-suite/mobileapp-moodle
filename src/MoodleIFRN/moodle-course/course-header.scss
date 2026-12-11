@@ -163,10 +163,10 @@
 }
 
 .ifrn-course-header__action {
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
-    min-height: 44px;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
 
     ion-icon {
         font-size: 20px;
@@ -489,7 +489,7 @@
     align-items: center;
     gap: 14px;
     width: 100%;
-    min-height: 44px;
+    min-height: 36px;
     padding: 4px 8px;
     border: 0;
     border-radius: 8px;
@@ -600,7 +600,7 @@
     overflow: hidden;
     border-radius: 50%;
     background: #c4c4c4;
-    color: #123f8a;
+    color: var(--ifrn-header-primary);
     font-size: 15px;
     font-weight: 700;
 
@@ -625,8 +625,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     margin-inline-end: -6px;
     padding: 0;
     border: 0;
@@ -695,7 +695,7 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    min-height: 44px;
+    min-height: 36px;
     margin: 0;
     padding: 4px 4px 4px 15px;
     border: 0;
@@ -820,7 +820,7 @@
     align-items: center;
     gap: 14px;
     width: 100%;
-    min-height: 44px;
+    min-height: 36px;
     margin: 0;
     padding: 4px 4px 4px 15px;
     border: 0;

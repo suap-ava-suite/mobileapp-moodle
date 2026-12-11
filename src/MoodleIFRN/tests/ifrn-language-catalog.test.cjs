@@ -11,8 +11,8 @@ const root = path.join(__dirname, '..');
 const file = path.join(root, 'services_mobile', 'ifrn-language.ts');
 const text = fs.readFileSync(file, 'utf8');
 const sha256 = content => createHash('sha256').update(content).digest('hex');
-const orderedPairsHash = 'f1b0bad9ed4039f44004d80879ec46abc46ed74e3bdc69081ec340e26b7193a1';
-const androidJsonHash = 'c3168bdba89718ddb7be3002bad5549d05ee0be7bedd9e3edb5d18ab80621ff4';
+const orderedPairsHash = '6b54855f64bc7623a445b78ff4fb6913c45e5e583d9c20f0b3759f4cc046120a';
+const androidJsonHash = 'b490a0c1752d14e5b0845a380d6451a77d9106a61beb2c8c9611276ef91cc6e5';
 
 const asSource = properties => `const IFRN_PT_BR = { ${properties} };`;
 
@@ -20,7 +20,7 @@ test('the Android builder publishes the reference JSON bytes to an isolated www 
     const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ifrn-language-catalog-'));
     t.after(() => fs.rmSync(output, { recursive: true }));
 
-    assert.equal(publishAndroidLanguage(file, output), 2837);
+    assert.equal(publishAndroidLanguage(file, output), 2792);
     const bytes = fs.readFileSync(path.join(output, 'assets/lang/pt-br.json'));
     const entries = readIfrnLanguageEntries(text, file);
 
@@ -32,7 +32,7 @@ test('the Android builder publishes the reference JSON bytes to an isolated www 
 test('the real catalog preserves its unique entries and both reference hashes', () => {
     const entries = readIfrnLanguageEntries(text, file);
 
-    assert.equal(entries.length, 2837);
+    assert.equal(entries.length, 2792);
     assert.equal(new Set(entries.map(([key]) => key)).size, entries.length);
     assert.equal(sha256(JSON.stringify(entries)), orderedPairsHash);
     assert.equal(sha256(JSON.stringify(Object.fromEntries(entries))), androidJsonHash);

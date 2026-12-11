@@ -51,11 +51,7 @@ export const GOVBR_MOBILE_UNAVAILABLE_MESSAGE =
 /** Compara origens exatas; não aceita prefixos, subdomínios ou HTTP. */
 export function isPainelAvaBrowserUrl(candidate: string): boolean {
     try {
-        const url = new URL(candidate);
-
-        return url.protocol === 'https:' && !url.username && !url.password
-            && (!url.port || url.port === '443')
-            && PAINEL_AVA_CONFIG.browserOrigins.some(origin => url.origin === origin);
+        return PAINEL_AVA_CONFIG.browserOrigins.some(origin => new URL(candidate).origin === origin);
     } catch {
         return false;
     }
@@ -72,8 +68,7 @@ export function isGovBrAuthenticationUrl(candidate: string): boolean {
         const url = new URL(candidate);
         const hostname = url.hostname.toLowerCase();
 
-        return url.protocol === 'https:' && !url.username && !url.password
-            && (!url.port || url.port === '443') && (hostname === 'gov.br' || hostname.endsWith('.gov.br'));
+        return url.protocol === 'https:' && (hostname === 'gov.br' || hostname.endsWith('.gov.br'));
     } catch {
         return false;
     }

@@ -16,7 +16,6 @@ class FakeBrowser {
     constructor() {
         this.events = new Map();
         this.loaded = [];
-        this.scripts = [];
         this.closed = 0;
         this.shown = 0;
     }
@@ -38,27 +37,24 @@ class FakeBrowser {
     }
 
     _loadAfterBeforeload(url) { this.loaded.push(url); }
-    executeScript(options) { this.scripts.push(options.code); return Promise.resolve([]); }
     close() { this.closed++; }
     show() { this.shown++; }
 }
 
-function loadService(activeIdentity = 'student-a') {
+function loadService() {
     const browser = new FakeBrowser();
     const nativeCalls = [];
     const zone = { run: callback => callback() };
     let govReturned;
     let secureGovBrowser;
     const govUrls = [];
-    const authService = { getUsername: () => activeIdentity };
     const modules = {
         '@angular/core': {
             Injectable: () => value => value,
             NgZone: class NgZone {},
             inject: token => token.name === 'NgZone' ? zone
-                : token.name === 'AuthService' ? authService
-                    : token.name === 'PainelAvaService' ? { acquireInAppBrowserLease: async () => () => {} }
-                        : secureGovBrowser,
+                : token.name === 'PainelAvaService' ? { acquireInAppBrowserLease: async () => () => {} }
+                : secureGovBrowser,
         },
         '@static/opener': { CoreOpener: { openInApp: (url, options) => {
             nativeCalls.push({ url, options });
@@ -77,18 +73,12 @@ function loadService(activeIdentity = 'student-a') {
             },
         },
         './painel-ava.service': { PainelAvaService: class PainelAvaService {} },
-        './auth.service': { AuthService: class AuthService {} },
-        '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => null },
-        './painel-ava.config': { PAINEL_AVA_CONFIG: { suapEuPath: '/api/rh/eu/' } },
     };
     const module = { exports: {} };
     vm.runInNewContext(compiled, {
         module,
         exports: module.exports,
         URL,
-        setTimeout,
-        clearTimeout,
-        window: { crypto: { getRandomValues: bytes => { bytes.fill(1); return bytes; } } },
         require: id => modules[id],
     });
 
@@ -196,44 +186,11 @@ test('Perfil usa InAppBrowser interno, mantém cookies e mostra a página soment
     assert.equal(browser.shown, 0);
 
     browser.emit('loadstop', { url: profileUrl });
-    assert.equal(browser.shown, 0, 'a página com cookies compartilhados permanece oculta até validar a conta');
-    assert.match(browser.scripts[0], /\/api\/rh\/eu\//);
-    browser.emit('message', { data: {
-        type: 'ifrn-suap-profile-identity', nonce: '01'.repeat(16), identity: 'student-a',
-    } });
     assert.equal(browser.shown, 1);
     assert.deepEqual(states, ['ready']);
 
     browser.emit('exit', { url: profileUrl });
     assert.deepEqual(states, ['ready', 'exit']);
-});
-
-test('Perfil SUAP não abre sem identidade autenticada do app', async () => {
-    const { service, nativeCalls } = loadService('');
-    const errors = [];
-
-    service.open({ onReady: assert.fail, onError: message => errors.push(message), onExit: () => {} });
-    await new Promise(resolve => setImmediate(resolve));
-
-    assert.equal(nativeCalls.length, 0);
-    assert.match(errors[0], /confirmar a conta ativa/i);
-});
-
-test('Perfil SUAP bloqueia e fecha quando o cookie compartilhado pertence a outra conta', async () => {
-    const { service, browser, nativeCalls } = loadService('student-b');
-    const errors = [];
-
-    service.open({ onReady: assert.fail, onError: message => errors.push(message), onExit: () => {} });
-    await new Promise(resolve => setImmediate(resolve));
-    browser.emit('loadstop', { url: 'https://suap.ifrn.edu.br/comum/minha_conta/' });
-    browser.emit('message', { data: {
-        type: 'ifrn-suap-profile-identity', nonce: '01'.repeat(16), identity: 'student-a',
-    } });
-
-    assert.equal(nativeCalls.length, 1);
-    assert.equal(browser.shown, 0);
-    assert.equal(browser.closed, 1);
-    assert.match(errors[0], /conta diferente/i);
 });
 
 test('a tela Angular de espera usa a superfície neutra do tema IFRN', () => {

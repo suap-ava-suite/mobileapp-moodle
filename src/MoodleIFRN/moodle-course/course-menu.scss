@@ -263,8 +263,8 @@
 }
 
 .ifrn-ava-a11y__close {
-    width: 44px;
-    height: 44px;
+    width: 32px;
+    height: 32px;
     margin: 0;
     padding: 0;
     border: 1px solid rgb(255 255 255 / 35%);
@@ -491,6 +491,6 @@
 
 /* Fallback de progresso acadêmico no curso usa a mesma paleta amarela (<100%) e verde (=100%) documentada. */
 :host ifrn-academic-progress {
-    --academic-fill: #1351b4;
-    --academic-fill-complete: #1b5e20;
+    --academic-fill: linear-gradient(to right, #fef0c8, #ffcd07);
+    --academic-fill-complete: linear-gradient(to right, #dfeacd, #168821);
 }

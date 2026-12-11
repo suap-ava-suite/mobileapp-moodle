@@ -26,7 +26,6 @@ const REQUIRED_FILES = [
     'src/core/features/course/components/course-index/course-index.html',
     'src/core/components/loading/core-loading.html',
     'src/core/components/tabs-outlet/tabs-outlet.ts',
-    'src/core/services/navigator.ts',
     'src/core/services/urlschemes.ts',
     'src/MoodleIFRN/patch-moodle-ifrn.js',
     'src/MoodleIFRN/moodle-course/patch-course-menu.cjs',

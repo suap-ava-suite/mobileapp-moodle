@@ -180,7 +180,6 @@ function commitHarness({ saved = false, refresh } = {}) {
         FRESH_PROFILE_SKIP_KEY: telemetry.FRESH_PROFILE_SKIP_KEY,
         profileIdentity: profile => String(profile.identificacao || ''),
         readOAuthProfile: read,
-        sanitizePersistedDashboard: value => value,
         markFreshPanelProfile: owner => telemetry.markFreshPanelProfile(owner, session, 11_000),
         clearFreshPanelProfile: () => telemetry.clearFreshPanelProfile(session),
         endNativeSuapEntry() {},

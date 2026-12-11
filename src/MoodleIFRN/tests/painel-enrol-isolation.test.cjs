@@ -10,7 +10,6 @@ function setup() {
     const epochKey = 'ifrn_moodle_session_epoch';
     const pendingKey = 'ifrn_painel_pending_enrol';
     const values = new Map([[ownerKey, 'conta-a'], ['ifrn_username', 'conta-a'], [epochKey, '1'], ['expiry', 1]]);
-    const localValues = new Map();
     const storage = {
         getItem: key => values.get(key) ?? null,
         setItem: (key, value) => values.set(key, value),
@@ -25,15 +24,12 @@ function setup() {
         clearTimeout: id => timers.delete(id),
     };
     const load = (path, mocks) => {
-        const original = fs.readFileSync('src/MoodleIFRN/' + path, 'utf8');
-        const source = ts.transpileModule(original, {
+        const source = ts.transpileModule(fs.readFileSync('src/MoodleIFRN/' + path, 'utf8'), {
             compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
         }).outputText;
         const exports = {};
         vm.runInNewContext(source, { exports, require: key => mocks[key] || {}, AbortController,
-            Error, URL, window, sessionStorage: storage,
-            localStorage: { getItem: key => localValues.get(key) ?? null,
-                setItem: (key, value) => localValues.set(key, value), removeItem: key => localValues.delete(key) } });
+            Error, URL, window, sessionStorage: storage, localStorage: storage });
 
         return exports;
     };
@@ -44,7 +40,6 @@ function setup() {
         '../mobilemoodle/core_mobile/oauth-profile': {
             hasOAuthProfileMode: () => true,
             readOAuthProfile: () => ({ identity: values.get('ifrn_username'), expiresAt: values.get('expiry') }),
-            sanitizePersistedDashboard: value => value,
         },
         '../mobilemoodle/core_mobile/course-session-flags': { COURSE_SESSION_EPOCH_KEY: epochKey },
         './painel-ava.config': {
@@ -109,7 +104,6 @@ test('resposta aceita da tentativa atual salva o dashboard, fecha a janela e vol
     await tick();
     const [browser] = h.browsers;
     const attempt = h.begin(browser);
-    assert.equal(page.enrolment.isCurrent(), true, 'a sessão autenticada ainda é atual ao receber a confirmação');
     assert.match(browser.scripts[0], /\/curso\/3\/42\/enrol\//);
     h.answer(browser, attempt, 42, 'reactivated');
     await done;
@@ -223,39 +217,4 @@ test('sair antes de a plataforma ficar pronta impede abrir o navegador', async (
     ready();
     await done;
     assert.equal(h.browsers.length, 0);
-});
-
-test('script de autoinscrição confirma a identidade web antes de enviar o POST', async () => {
-    const h = setup();
-    const scope = h.service.prepareCourseEnrolment(42, 3);
-    const result = rxjs.firstValueFrom(scope.result, { defaultValue: null });
-    const browser = h.browsers[0];
-    h.begin(browser);
-    const script = browser.scripts[0];
-    assert.match(script, /fetchAuthenticatedIdentity\(\)\.then\(function \(\) \{/);
-    assert.ok(script.indexOf('fetchAuthenticatedIdentity().then') < script.indexOf("method: 'POST'"));
-    const requests = [];
-    const messages = [];
-    const response = (body, url = 'https://ava.example.test/api/v2/usuario/info/') => ({
-        ok: true, status: 200, url,
-        headers: { get: () => 'application/json' },
-        json: async () => body,
-    });
-    vm.runInNewContext(script, {
-        URL, Promise,
-        location: { origin: 'https://ava.example.test' },
-        document: { cookie: 'csrftoken=csrf-fixture' },
-        window: { webkit: { messageHandlers: { cordova_iab: { postMessage: value => messages.push(JSON.parse(value)) } } } },
-        fetch: async (url, options) => {
-            requests.push({ url, options });
-            if (String(url).includes('usuario/info')) return response({ matricula: 'conta-b' });
-            return response({ status: 'enrolled', courseid: 42 });
-        },
-    });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(requests.filter(request => request.options.method === 'POST').length, 0);
-    assert.equal(messages.at(-1)?.ok, false);
-    assert.match(messages.at(-1)?.error, /outra conta/);
-    scope.cancel();
-    await result;
 });

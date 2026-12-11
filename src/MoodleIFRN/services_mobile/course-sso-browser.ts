@@ -1,5 +1,4 @@
 import type { InAppBrowserObject } from '@awesome-cordova-plugins/in-app-browser/ngx';
-import { classifyInAppBrowserLoadError } from './inappbrowser-load-error';
 
 export interface CourseSsoAttempt {
     assertActive: () => void;
@@ -202,9 +201,6 @@ export function startCourseSsoBrowser(options: CourseSsoBrowserOptions): {
         }));
         subscriptions.push(browser.on('loaderror').subscribe(event => {
             if (accept(event.url)) return;
-            if (classifyInAppBrowserLoadError(event).ignorable) {
-                return;
-            }
             fail('Não foi possível conectar este ambiente. Verifique sua conexão e tente novamente.');
         }));
         subscriptions.push(browser.on('exit').subscribe(() => fail('Conexão do curso cancelada.')));

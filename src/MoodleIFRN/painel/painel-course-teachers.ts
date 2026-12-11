@@ -26,52 +26,7 @@ const COURSES_PER_CONTACT_REQUEST = 30;
 const PARTICIPANTS_WS = 'core_enrol_get_enrolled_users';
 const PARTICIPANTS_PER_PAGE = 100;
 const MAX_PARTICIPANT_PAGES = 5;
-const MAX_CONCURRENT_TEACHER_LOOKUPS = 3;
 const MOODLE_TEACHER_ROLES = new Set(['editingteacher', 'teacher']);
-const TEACHER_CACHE_TTL = 10 * 60_000;
-const MAX_TEACHER_CACHE_ENTRIES = 500;
-const teacherCache = new Map<string, { name: string; expiresAt: number }>();
-
-function teacherCacheKey(owner: string, siteId: string, siteUrl: string, userId: number, courseId: number): string {
-    return JSON.stringify([owner, siteId, siteUrl, userId, courseId]);
-}
-
-function readCachedTeacher(key: string): string | undefined {
-    const entry = teacherCache.get(key);
-    if (!entry) {
-        return;
-    }
-    if (entry.expiresAt <= Date.now()) {
-        teacherCache.delete(key);
-
-        return;
-    }
-    // Refresh LRU order while retaining the original expiry.
-    teacherCache.delete(key);
-    teacherCache.set(key, entry);
-
-    return entry.name;
-}
-
-function saveCachedTeacher(key: string, name: string): void {
-    if (!name) {
-        return;
-    }
-    teacherCache.delete(key);
-    teacherCache.set(key, { name, expiresAt: Date.now() + TEACHER_CACHE_TTL });
-    while (teacherCache.size > MAX_TEACHER_CACHE_ENTRIES) {
-        const oldest = teacherCache.keys().next().value;
-        if (oldest === undefined) {
-            break;
-        }
-        teacherCache.delete(oldest);
-    }
-}
-
-/** Clears transient teacher metadata after logout or when an explicit refresh is required. */
-export function clearMoodleTeacherNameCache(): void {
-    teacherCache.clear();
-}
 
 type ThemeTeacherResponse = {
     courses?: { id: number; has_teachers: boolean; teacherfullname?: string }[];
@@ -232,57 +187,23 @@ export async function loadMoodleTeacherNames(
             return;
         }
         const userId = site.getUserId();
-        const savedSiteId = saved.id;
         const canRead = (): boolean => isCurrent() && !site.isLoggedOut() && !!site.getToken()
             && Number.isSafeInteger(userId) && userId > 0 && site.getUserId() === userId
             && site.getURL().replace(/\/$/, '') === siteUrl && site.getInfo()?.username?.trim().toLowerCase() === owner;
-        const cacheKeys = new Map<number, string>();
-        const cachedCourseIds = new Set<number>();
-        const missingIds: number[] = [];
-        for (const [courseId, keys] of byId) {
-            const cacheKey = teacherCacheKey(owner, savedSiteId, siteUrl, userId, courseId);
-            cacheKeys.set(courseId, cacheKey);
-            const cached = readCachedTeacher(cacheKey);
-            if (cached) {
-                cachedCourseIds.add(courseId);
-                keys.forEach(key => names.set(key, cached));
-            } else {
-                missingIds.push(courseId);
-            }
-        }
-        const contacts = await readCourseContacts(site, missingIds, canRead);
+        const contacts = await readCourseContacts(site, [...byId.keys()], canRead);
         const canListParticipants = site.wsAvailable(PARTICIPANTS_WS);
         for (const [courseId, keys] of byId) {
-            const teachers = contacts.get(courseId);
+            if (!canRead()) {
+                return;
+            }
+            let teachers = contacts.get(courseId);
+            if (!teachers && canListParticipants) {
+                teachers = await readCourseTeachers(site, courseId, canRead).catch(() => '');
+            }
             if (teachers && canRead()) {
-                saveCachedTeacher(cacheKeys.get(courseId)!, teachers);
                 keys.forEach(key => names.set(key, teachers));
             }
         }
-        const missingCourses = [...byId].filter(([courseId]) => !contacts.has(courseId) && !cachedCourseIds.has(courseId));
-        let nextCourseIndex = 0;
-        const readNextCourse = async (): Promise<void> => {
-            while (canRead()) {
-                const nextCourse = missingCourses[nextCourseIndex++];
-                if (!nextCourse) {
-                    return;
-                }
-
-                const [courseId, keys] = nextCourse;
-                const teachers = canListParticipants
-                    ? await readCourseTeachers(site, courseId, canRead).catch(() => '')
-                    : '';
-                if (teachers && canRead()) {
-                    saveCachedTeacher(cacheKeys.get(courseId)!, teachers);
-                    keys.forEach(key => names.set(key, teachers));
-                }
-            }
-        };
-
-        await Promise.all(Array.from(
-            { length: Math.min(MAX_CONCURRENT_TEACHER_LOOKUPS, missingCourses.length) },
-            () => readNextCourse(),
-        ));
     }));
 
     return isCurrent() ? names : new Map();

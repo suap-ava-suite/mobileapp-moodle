@@ -28,22 +28,12 @@ function loadCommonJS(file, globals = {}) {
 }
 const ssoModule = { exports: {} };
 const queueModule = { exports: {} };
-const loadErrorModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/MoodleIFRN/navigation/native-course-login-queue.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, { exports: queueModule.exports });
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/MoodleIFRN/services_mobile/inappbrowser-load-error.ts', 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText, { exports: loadErrorModule.exports, URL });
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/MoodleIFRN/services_mobile/course-sso-browser.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText, {
-    exports: ssoModule.exports,
-    require: id => (id === './inappbrowser-load-error' ? loadErrorModule.exports : {}),
-    URL,
-    setTimeout,
-    clearTimeout,
-});
+}).outputText, { exports: ssoModule.exports, URL, setTimeout, clearTimeout });
 
 class FakeCourseOpeningAttempt {
     cancel() {}

@@ -1,12 +1,8 @@
 /* eslint-disable header/header */
 import { inject, Injectable, NgZone } from '@angular/core';
 import { CoreOpener } from '@static/opener';
-import { AuthService } from './auth.service';
 import { GovBrBrowserService, isGovBrAuthorizationUrl } from './govbr-browser.service';
-import { classifyInAppBrowserLoadError, type InAppBrowserLoadErrorEvent } from './inappbrowser-load-error';
 import { PainelAvaService } from './painel-ava.service';
-import { readOAuthProfile } from '../mobilemoodle/core_mobile/oauth-profile';
-import { PAINEL_AVA_CONFIG } from './painel-ava.config';
 
 export const SUAP_PROFILE_URL = 'https://suap.ifrn.edu.br/comum/minha_conta/';
 
@@ -16,15 +12,12 @@ export interface InternalBrowserPage {
     allowedHosts: readonly string[];
     /** URLs exatas, usadas somente para redirecionadores conhecidos como links curtos. */
     allowedUrls?: readonly string[];
-    /** Mantém a página oculta até confirmar a identidade da sessão web SUAP. */
-    requireIdentity?: boolean;
 }
 
 export const SUAP_PROFILE_PAGE: InternalBrowserPage = {
     title: 'Perfil SUAP',
     url: SUAP_PROFILE_URL,
     allowedHosts: ['suap.ifrn.edu.br'],
-    requireIdentity: true,
 };
 
 export interface SuapProfileBrowserHandlers {
@@ -42,11 +35,6 @@ type SuapProfileBrowser = ReturnType<typeof CoreOpener.openInApp>;
 interface BrowserAttempt {
     id: number;
     page: InternalBrowserPage;
-    expectedIdentity?: string;
-    probeNonce?: string;
-    trustedOrigin?: string;
-    identityProbePending?: boolean;
-    identityProbeTimer?: ReturnType<typeof setTimeout>;
     browser?: SuapProfileBrowser;
     handlers: SuapProfileBrowserHandlers;
     subscriptions: BrowserSubscription[];
@@ -54,21 +42,6 @@ interface BrowserAttempt {
     terminal: boolean;
     govRedirect?: string;
     releaseBrowserLease?: () => void;
-    cancelRecoveryTimer?: ReturnType<typeof setTimeout>;
-}
-
-const PROFILE_CANCEL_RECOVERY_TIMEOUT_MS = 10000;
-const PROFILE_IDENTITY_TIMEOUT_MS = 10000;
-const SUAP_ORIGIN = 'https://suap.ifrn.edu.br';
-
-function createProbeNonce(): string {
-    if (!window.crypto?.getRandomValues) {
-        throw new Error('CSPRNG unavailable');
-    }
-    const bytes = new Uint8Array(16);
-    window.crypto.getRandomValues(bytes);
-
-    return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /**
@@ -139,7 +112,6 @@ export class SuapProfileBrowserService {
     private secureGovBrowserOpening = false;
 
     private readonly zone = inject(NgZone);
-    private readonly authService = inject(AuthService);
     private readonly govBrBrowser = inject(GovBrBrowserService);
     private readonly painelAva = inject(PainelAvaService);
 
@@ -160,29 +132,9 @@ export class SuapProfileBrowserService {
             return;
         }
 
-        let expectedIdentity: string | undefined;
-        let probeNonce: string | undefined;
-        if (page.requireIdentity) {
-            expectedIdentity = this.currentIdentity();
-            if (!expectedIdentity) {
-                this.run(() => handlers.onError('Não foi possível confirmar a conta ativa. Entre novamente no SUAP e tente abrir o perfil.'));
-
-                return;
-            }
-            try {
-                probeNonce = createProbeNonce();
-            } catch {
-                this.run(() => handlers.onError('Não foi possível validar a sessão SUAP com segurança. Tente novamente.'));
-
-                return;
-            }
-        }
-
         const attempt: BrowserAttempt = {
             id: ++this.nextAttemptId,
             page,
-            expectedIdentity,
-            probeNonce,
             handlers,
             subscriptions: [],
             shown: false,
@@ -225,46 +177,13 @@ export class SuapProfileBrowserService {
                 hardwareback: 'yes',
             });
 
-            this.subscribe(attempt, 'beforeload', event => {
-                this.clearCancelRecoveryTimer(attempt);
-                this.handleNavigation(attempt, event.url, true);
-            });
-            this.subscribe(attempt, 'loadstart', event => {
-                this.clearCancelRecoveryTimer(attempt);
-                this.clearIdentityProbeTimer(attempt);
-                attempt.trustedOrigin = undefined;
-                attempt.identityProbePending = false;
-                this.handleNavigation(attempt, event.url, false);
-            });
-            this.subscribe(attempt, 'loadstop', event => {
-                this.clearCancelRecoveryTimer(attempt);
-                if (page.requireIdentity) {
-                    this.verifyProfileIdentity(attempt, event.url);
-
-                    return;
-                }
-                this.handleLoadStop(attempt, event.url);
-            });
-            this.subscribe(attempt, 'message', event => this.handleIdentityMessage(attempt, event));
-            this.subscribe(attempt, 'loaderror', event => {
-                if (typeof classifyInAppBrowserLoadError === 'function' && classifyInAppBrowserLoadError(event).ignorable) {
-                    if (!attempt.shown && !attempt.cancelRecoveryTimer && !attempt.terminal) {
-                        attempt.cancelRecoveryTimer = setTimeout(() => {
-                            attempt.cancelRecoveryTimer = undefined;
-                            this.fail(
-                                attempt,
-                                `Não foi possível carregar ${page.title}. Verifique a conexão e tente novamente.`,
-                            );
-                        }, PROFILE_CANCEL_RECOVERY_TIMEOUT_MS);
-                    }
-
-                    return;
-                }
-                this.fail(
-                    attempt,
-                    `Não foi possível carregar ${page.title}. Verifique a conexão e tente novamente.`,
-                );
-            });
+            this.subscribe(attempt, 'beforeload', event => this.handleNavigation(attempt, event.url, true));
+            this.subscribe(attempt, 'loadstart', event => this.handleNavigation(attempt, event.url, false));
+            this.subscribe(attempt, 'loadstop', event => this.handleLoadStop(attempt, event.url));
+            this.subscribe(attempt, 'loaderror', () => this.fail(
+                attempt,
+                `Não foi possível carregar ${page.title}. Verifique a conexão e tente novamente.`,
+            ));
             this.subscribe(attempt, 'exit', () => this.finish(attempt));
         } catch {
             this.fail(attempt, `Não foi possível abrir ${page.title} dentro do aplicativo.`);
@@ -293,7 +212,7 @@ export class SuapProfileBrowserService {
     private subscribe(
         attempt: BrowserAttempt,
         eventName: string,
-        callback: (event: InAppBrowserLoadErrorEvent & { url: string; data?: unknown; origin?: string }) => void,
+        callback: (event: { url: string }) => void,
     ): void {
         if (!attempt.browser) {
             return;
@@ -348,80 +267,6 @@ export class SuapProfileBrowserService {
         } catch {
             this.fail(attempt, `Não foi possível exibir ${attempt.page.title} dentro do aplicativo.`);
         }
-    }
-
-    private currentIdentity(): string {
-        const oauthIdentity = readOAuthProfile()?.identity;
-        const username = oauthIdentity || this.authService.getUsername() || '';
-
-        return username.trim().toLowerCase();
-    }
-
-    private verifyProfileIdentity(attempt: BrowserAttempt, url: string): void {
-        if (!this.isCurrent(attempt) || attempt.terminal || attempt.shown) {
-            return;
-        }
-        let origin = '';
-        try {
-            origin = new URL(url).origin;
-        } catch {
-            this.fail(attempt, 'Não foi possível confirmar a identidade da sessão do Perfil SUAP.');
-
-            return;
-        }
-        if (!isAllowedSuapProfileNavigation(url) || origin !== SUAP_ORIGIN) {
-            this.fail(attempt, 'Não foi possível confirmar a identidade da sessão do Perfil SUAP.');
-
-            return;
-        }
-        attempt.trustedOrigin = SUAP_ORIGIN;
-        if (attempt.identityProbePending) {
-            return;
-        }
-        attempt.identityProbePending = true;
-        const script = `(function(){var nonce=${JSON.stringify(attempt.probeNonce)};var endpoint=${JSON.stringify(PAINEL_AVA_CONFIG.suapEuPath)};function send(identity){window.webkit.messageHandlers.cordova_iab.postMessage(JSON.stringify({type:'ifrn-suap-profile-identity',nonce:nonce,identity:identity||''}));}fetch(endpoint,{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'follow',headers:{'Accept':'application/json'}}).then(function(response){var contentType=response.headers.get('content-type')||'';if(!response.ok||new URL(response.url).origin!==location.origin||contentType.indexOf('application/json')===-1){return null;}return response.json();}).then(function(profile){if(!profile||typeof profile!=='object'){send('');return;}send(String(profile.identificacao||profile.matricula||profile.username||'').trim());}).catch(function(){send('');});})();`;
-        attempt.identityProbeTimer = setTimeout(() => {
-            attempt.identityProbeTimer = undefined;
-            this.fail(attempt, 'Não foi possível confirmar a identidade da sessão do Perfil SUAP. Tente novamente.');
-        }, PROFILE_IDENTITY_TIMEOUT_MS);
-        void Promise.resolve(attempt.browser?.executeScript({ code: script })).catch(() => {
-            this.fail(attempt, 'Não foi possível validar a sessão SUAP com segurança. Tente novamente.');
-        });
-    }
-
-    private handleIdentityMessage(
-        attempt: BrowserAttempt,
-        event: InAppBrowserLoadErrorEvent & { url: string; data?: unknown; origin?: string },
-    ): void {
-        if (!this.isCurrent(attempt) || attempt.terminal || !attempt.page.requireIdentity || !attempt.identityProbePending
-                || attempt.trustedOrigin !== SUAP_ORIGIN || (event.origin && event.origin !== SUAP_ORIGIN)) {
-            return;
-        }
-        let data: unknown = event.data;
-        if (typeof data === 'string') {
-            try {
-                data = JSON.parse(data);
-            } catch {
-                return;
-            }
-        }
-        if (!data || typeof data !== 'object' || Array.isArray(data)) {
-            return;
-        }
-        const payload = data as Record<string, unknown>;
-        if (payload['type'] !== 'ifrn-suap-profile-identity' || payload['nonce'] !== attempt.probeNonce) {
-            return;
-        }
-        this.clearIdentityProbeTimer(attempt);
-        attempt.identityProbePending = false;
-        const expected = this.currentIdentity();
-        const actual = typeof payload['identity'] === 'string' ? payload['identity'].trim().toLowerCase() : '';
-        if (!expected || expected !== attempt.expectedIdentity || actual !== expected) {
-            this.fail(attempt, 'A sessão aberta no SUAP pertence a uma conta diferente. O Perfil não foi exibido; autentique-se novamente.');
-
-            return;
-        }
-        this.handleLoadStop(attempt, SUAP_PROFILE_URL);
     }
 
     private handoffToSecureGovBrowser(attempt: BrowserAttempt, url: string): void {
@@ -493,23 +338,7 @@ export class SuapProfileBrowserService {
         }
     }
 
-    private clearCancelRecoveryTimer(attempt: BrowserAttempt): void {
-        if (attempt.cancelRecoveryTimer) {
-            clearTimeout(attempt.cancelRecoveryTimer);
-            attempt.cancelRecoveryTimer = undefined;
-        }
-    }
-
-    private clearIdentityProbeTimer(attempt: BrowserAttempt): void {
-        if (attempt.identityProbeTimer) {
-            clearTimeout(attempt.identityProbeTimer);
-            attempt.identityProbeTimer = undefined;
-        }
-    }
-
     private dispose(attempt: BrowserAttempt): void {
-        this.clearCancelRecoveryTimer(attempt);
-        this.clearIdentityProbeTimer(attempt);
         attempt.subscriptions.forEach(subscription => subscription.unsubscribe());
         attempt.subscriptions = [];
         attempt.releaseBrowserLease?.();

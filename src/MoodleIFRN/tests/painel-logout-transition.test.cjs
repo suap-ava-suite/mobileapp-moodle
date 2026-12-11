@@ -127,8 +127,7 @@ function makePainelHarness(options = {}) {
         },
     };
     const moodleSite = {
-            preparePanelLanguage: async () => {},
-        hideNativeCourseHandoff: () => calls.push('hide-handoff'),
+        prepareCourseLanguage: async () => {},
         logoutActiveAccount: async () => {
             calls.push('moodle-logout');
             if (logoutHandler) {
@@ -190,10 +189,7 @@ function makePainelHarness(options = {}) {
             buildNativePainelModel: raw => (raw ? { name: 'Estudante', groups: { diarios: [], coordenacoes: [], autoinscricoes: [] } } : null),
         },
         '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => null },
-        './painel-course-teachers': {
-            clearMoodleTeacherNameCache() {},
-            loadMoodleTeacherNames: async () => new Map(),
-        },
+        './painel-course-teachers': { loadMoodleTeacherNames: async () => new Map() },
     }, {
         window: env.dom.window,
         document: env.dom.window.document,
@@ -500,7 +496,6 @@ test('Teste G — patch-moodle-ifrn.js aplica cobertura de logout em src/index.h
         'src/core/features/course/pages/contents/contents.html',
         'src/core/components/loading/core-loading.html',
         'src/core/components/tabs-outlet/tabs-outlet.ts',
-        'src/core/services/navigator.ts',
         'src/core/services/urlschemes.ts',
         'cordova-plugin-moodleapp/src/android/SecureStorage.java',
         'src/core/services/sites.ts',

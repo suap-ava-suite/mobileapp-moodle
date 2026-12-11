@@ -1,7 +1,7 @@
 @if (visible) {
     <button type="button" class="ifrn-ava-menu-trigger" (click)="openMenu()" [disabled]="busy"
         aria-haspopup="dialog" [attr.aria-expanded]="menuOpen"
-        [attr.aria-label]="t('ifrn.course.openMenu')" aria-controls="ifrn-course-drawer">
+        aria-label="Abrir menu do curso" aria-controls="ifrn-course-drawer">
         <!-- Ícone <> igual ao sidebar-toggle do Painel AVA -->
         <svg class="ifrn-ava-menu-trigger__icon" xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 16 11" aria-hidden="true" focusable="false">
@@ -19,41 +19,41 @@
             <div class="ifrn-ava-sidebar">
                 <div class="ifrn-ava-sidebar__top">
                     <button type="button" class="ifrn-ava-sidebar__close" (click)="closeMenu()"
-                        [attr.aria-label]="t('ifrn.course.closeMenu')">
+                        aria-label="Fechar menu">
                         <ion-icon name="close-outline" aria-hidden="true" />
                     </button>
                     <h1 id="ifrn-course-drawer-title" class="ifrn-ava-sidebar__title">
                         <ion-icon name="fas-ellipsis-vertical" aria-hidden="true" />
-                        <span>{{ t('ifrn.course.others') }}</span>
+                        <span>Outros</span>
                     </h1>
                 </div>
 
                 <div class="ifrn-ava-sidebar__divider" aria-hidden="true"></div>
 
                 <div class="ifrn-ava-sidebar__body">
-                    <nav class="ifrn-ava-sidebar__nav" [attr.aria-label]="t('ifrn.course.others')">
+                    <nav class="ifrn-ava-sidebar__nav" aria-label="Outros">
                         <button type="button" class="ifrn-ava-nav-btn"
                             [disabled]="!indexEnabled || busy" (click)="choose('index')">
                             <ion-icon name="fas-list-ol" aria-hidden="true" />
-                            <span>{{ t('ifrn.course.index') }}</span>
+                            <span>Índice da disciplina</span>
                         </button>
 
                         <button type="button" class="ifrn-ava-nav-btn"
                             [disabled]="!blocksEnabled || busy" (click)="choose('blocks')">
                             <ion-icon name="fas-box-archive" aria-hidden="true" />
-                            <span>{{ t('ifrn.course.blocks') }}</span>
+                            <span>Gaveta de blocos</span>
                         </button>
 
                         <button type="button" class="ifrn-ava-nav-btn"
                             [disabled]="!calendarEnabled || busy" (click)="choose('calendar')">
                             <ion-icon name="fas-calendar-days" aria-hidden="true" />
-                            <span>{{ t('ifrn.course.calendar') }}</span>
+                            <span>Calendário</span>
                         </button>
 
                         <button type="button" class="ifrn-ava-nav-btn"
                             [disabled]="busy" (click)="choose('summary')">
                             <ion-icon name="fas-info" aria-hidden="true" />
-                            <span>{{ t('ifrn.course.details') }}</span>
+                            <span>Detalhes da disciplina</span>
                         </button>
                     </nav>
                 </div>

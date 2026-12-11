@@ -57,14 +57,14 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     const profileStart = html.indexOf('ifrn-course-profile-drawer');
     const profileSection = html.slice(profileStart);
     assert.ok(profileSection.includes('ifrn-course-profile-drawer__avatar'), 'avatar 50x50 no topo do perfil do curso');
-    assert.match(profileSection, /name="fas-user-gear"[\s\S]*?ifrn\.course\.userPreferences[\s\S]*?name="chevron-forward-outline"[\s\S]*?ifrn\.course\.links[\s\S]*?name="fas-arrow-up-right-from-square"[\s\S]*?ifrn\.course\.profileSuap/);
+    assert.match(profileSection, /name="fas-user-gear"[\s\S]*?Preferências do usuário[\s\S]*?name="chevron-forward-outline"[\s\S]*?LINKS[\s\S]*?name="fas-arrow-up-right-from-square"[\s\S]*?Perfil no SUAP/);
     assert.ok(!profileSection.includes('Calendário'), 'Calendário ausente no perfil2 do curso');
     assert.ok(!profileSection.includes('ifrn-course-profile-drawer__link--underlined'), 'Perfil no SUAP sem sublinhado no curso');
     assert.ok(!painelHtml.includes('profile-drawer__link--underlined'), 'Perfil no SUAP sem sublinhado no painel');
-    assert.match(profileSection, /name="fas-bell"[\s\S]*?ifrn\.course\.notificationPreferences[\s\S]*?name="fas-comments"[\s\S]*?ifrn\.course\.messagePreferences[\s\S]*?name="fas-award"[\s\S]*?ifrn\.course\.manageBadges[\s\S]*?name="fas-language"[\s\S]*?ifrn\.course\.languagePreferences[\s\S]*?name="chevron-forward-outline"/);
+    assert.match(profileSection, /name="fas-bell"[\s\S]*?Preferências de notificação[\s\S]*?name="fas-comments"[\s\S]*?Preferência de mensagens[\s\S]*?name="fas-award"[\s\S]*?Gerenciar emblemas[\s\S]*?name="fas-language"[\s\S]*?Preferências de idioma[\s\S]*?name="chevron-forward-outline"/);
     assert.ok(!profileSection.includes('Preferências do calendário'), 'Preferências do calendário removido');
     assert.ok(profileSection.includes('ifrn-course-profile-drawer__radio'), 'radio circular azul DSGOV nas Preferências de idioma');
-    assert.ok(profileSection.includes("t('ifrn.course.logout')"), 'logout permanece no rodapé das telas de perfil');
+    assert.ok(profileSection.includes('Sair da conta'), 'Sair da conta compartilhado no rodapé das 3 telas do perfil');
     assert.ok(!profileSection.includes('Painel AVA'), 'botão Painel AVA removido do perfil do curso');
     assert.ok(!profileSection.includes('Detalhes'), 'Detalhes da disciplina removido do perfil do curso');
     assert.match(headerCss, /\.ifrn-course-profile-drawer__avatar[\s\S]*?width:\s*50px;\s*height:\s*50px/);
@@ -78,8 +78,8 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     const courseMenuCss = require('sass').compile(path.join(courseDir, 'course-menu.scss')).css;
     assert.ok(courseMenuHtml.includes('ifrn-ava-side-modal--a11y-drawer'), 'menu ⋮ usa largura parcial responsiva');
     assert.ok(courseMenuHtml.includes('name="fas-ellipsis-vertical"'), 'ícone ⋮ no cabeçalho do menu Outros');
-    assert.ok(courseMenuHtml.includes("t('ifrn.course.others')"), 'título Outros é localizado no curso');
-    assert.match(courseMenuHtml, /name="fas-list-ol"[\s\S]*?ifrn\.course\.index[\s\S]*?name="fas-box-archive"[\s\S]*?ifrn\.course\.blocks[\s\S]*?name="fas-calendar-days"[\s\S]*?ifrn\.course\.calendar[\s\S]*?name="fas-info"[\s\S]*?ifrn\.course\.details/);
+    assert.ok(courseMenuHtml.includes('<span>Outros</span>'), 'título Outros presente');
+    assert.match(courseMenuHtml, /name="fas-list-ol"[\s\S]*?Índice da disciplina[\s\S]*?name="fas-box-archive"[\s\S]*?Gaveta de blocos[\s\S]*?name="fas-calendar-days"[\s\S]*?Calendário[\s\S]*?name="fas-info"[\s\S]*?Detalhes da disciplina/);
     for (const removed of ['Notificações', 'Mensagens', 'Acessibilidade', 'Ajuda']) {
         assert.ok(!courseMenuHtml.includes(removed), `${removed} removido do menu ⋮ (camada ellipses)`);
     }
@@ -88,7 +88,7 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.match(courseMenuCss, /\.ifrn-ava-nav-btn\s+ion-icon\s*\{[^}]*width:\s*18px/);
     assert.match(courseMenuCss, /\.ifrn-ava-nav-btn:disabled\s*\{[^}]*opacity:\s*1;[^}]*color:\s*#888888/);
     assert.match(headerCss, /\.ifrn-course-a11y-drawer__item:disabled\s*\{[^}]*opacity:\s*1;[^}]*color:\s*#888888/);
-    assert.match(html, /t\('ifrn\.course\.others'\)[\s\S]*?name="fas-list-ol"[\s\S]*?ifrn\.course\.index[\s\S]*?name="fas-box-archive"[\s\S]*?ifrn\.course\.blocks[\s\S]*?name="fas-calendar-days"[\s\S]*?ifrn\.course\.calendar[\s\S]*?name="fas-info"[\s\S]*?ifrn\.course\.details/);
+    assert.match(html, /aria-label="Outros"[\s\S]*?name="fas-list-ol"[\s\S]*?Índice da disciplina[\s\S]*?name="fas-box-archive"[\s\S]*?Gaveta de blocos[\s\S]*?name="fas-calendar-days"[\s\S]*?Calendário[\s\S]*?name="fas-info"[\s\S]*?Detalhes da disciplina/);
     assert.match(headerCss, /\.ifrn-course-profile-drawer[\s\S]*?--ifrn-header-primary:\s*#1351b4/);
     assert.match(headerCss, /\.ifrn-course-a11y-drawer__heading\s+ion-icon\s*\{[^}]*width:\s*18px/);
     assert.match(headerCss, /\.ifrn-course-a11y-drawer__item\s+ion-icon\s*\{[^}]*width:\s*18px/);
@@ -99,8 +99,7 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     // Camada Figma acessibilidade aplicada ao Painel AVA e aos Cursos: 7 itens com ícones exatos e tipografia DSGOV (21px / 18px)
     const a11yOrderPattern = /name="fas-square-up-right"[\s\S]*?Destacar links[\s\S]*?name="fas-font"[\s\S]*?Fonte amigável a disléxicos[\s\S]*?name="fas-equals"[\s\S]*?Linhas mais distantes[\s\S]*?name="fas-palette"[\s\S]*?Modo de cor[\s\S]*?name="fas-images"[\s\S]*?Ocultar imagens ilustrativas[\s\S]*?name="fas-pause"[\s\S]*?Parar animações[\s\S]*?name="fas-magnifying-glass-plus"[\s\S]*?Zoom/;
     assert.match(painelHtml, a11yOrderPattern, 'Painel AVA segue os 7 ícones e ordem da camada acessibilidade');
-    const courseA11yOrderPattern = /name="fas-square-up-right"[\s\S]*?ifrn\.course\.highlightLinks[\s\S]*?name="fas-font"[\s\S]*?ifrn\.course\.dyslexiaFont[\s\S]*?name="fas-equals"[\s\S]*?ifrn\.course\.lineSpacing[\s\S]*?name="fas-palette"[\s\S]*?ifrn\.course\.colorMode[\s\S]*?name="fas-images"[\s\S]*?ifrn\.course\.hideIllustrativeImages[\s\S]*?name="fas-pause"[\s\S]*?ifrn\.course\.stopAnimations[\s\S]*?name="fas-magnifying-glass-plus"[\s\S]*?ifrn\.course\.zoom/;
-    assert.match(html, courseA11yOrderPattern, 'Curso usa traduções de interface e mantém ordem dos controles');
+    assert.match(html, a11yOrderPattern, 'Curso segue os 7 ícones e ordem da camada acessibilidade');
     assert.match(painelCss, /\.a11y-drawer__heading[\s\S]*?font-size:\s*21px;[\s\S]*?font-weight:\s*400/);
     assert.match(painelCss, /\.a11y-drawer__item[\s\S]*?font-size:\s*18px;[\s\S]*?font-weight:\s*400/);
     assert.match(headerCss, /\.ifrn-course-a11y-drawer__heading[\s\S]*?font-size:\s*21px;[\s\S]*?font-weight:\s*400/);
@@ -203,7 +202,6 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
         },
         '../academic-calendar/calendar-navigation.service': { IfrnCalendarNavigationService: 'IfrnCalendarNavigationService' },
         '../services_mobile/moodle-site.service': { MoodleSiteService: 'MoodleSiteService' },
-        './course-site-url': { getIfrnSiteHostname: site => site ? new URL(site.getURL()).hostname.toLowerCase() : undefined },
         '../services_mobile/suap-profile-browser.service': {
             SUAP_PROFILE_PAGE: { title: 'Perfil' },
             SuapProfileBrowserService: 'SuapProfileBrowserService',

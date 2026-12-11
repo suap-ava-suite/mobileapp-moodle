@@ -76,13 +76,6 @@ export class PainelNativeComponent {
             !hasData && previous?.value === 'filter' ? 'courses' : previous?.value ?? 'courses',
     });
 
-    readonly drawerOpen = computed(() => this.section() !== 'courses' && this.section() !== 'filter');
-    readonly progressAccountScope = computed<string | NativePainelModel | null>(() => {
-        const model = this.data();
-
-        return model ? (model.accountIdentity || model) : null;
-    });
-
     readonly group = signal<NativePainelGroup>('diarios');
     readonly favouriteRevision = signal(0);
     readonly preferenceError = signal('');
@@ -90,7 +83,6 @@ export class PainelNativeComponent {
     readonly fontScale = signal(100);
     readonly photoFailed = signal(false);
     readonly expandedFilter = signal<PainelFilterCategory | null>(null);
-    readonly filterResetRevision = signal(0);
     readonly accessibility = signal<Record<string, boolean>>({});
     readonly colorMode = signal('default');
     readonly colorModeLabel = computed(() => new Map([
@@ -139,18 +131,7 @@ export class PainelNativeComponent {
     });
 
     @ViewChild('filterPanel') private filterPanel?: ElementRef<HTMLElement>;
-    @ViewChild('mainContent') private mainContent?: ElementRef<HTMLElement>;
-    @ViewChild('drawerPanel') private drawerPanel?: ElementRef<HTMLElement>;
-    @ViewChild('drawerClose') set drawerCloseElement(element: ElementRef<HTMLButtonElement> | undefined) {
-        if (element && this.pendingDrawerFocus && this.drawerOpen()) {
-            this.pendingDrawerFocus = false;
-            element.nativeElement.focus({ preventScroll: true });
-        }
-    }
-
     private filterTrigger?: HTMLButtonElement;
-    private drawerTrigger?: HTMLButtonElement;
-    private pendingDrawerFocus = false;
     private readonly groupCourses = computed(() => {
         const courses = this.data()?.groups[this.group()] ?? [];
         const teachers = this.moodleTeacherNames();
@@ -208,7 +189,22 @@ export class PainelNativeComponent {
         filterPainelCourses(this.groupCourses(), this.appliedFilters(), course => this.isFavourite(course)));
 
     constructor() {
-        this.loadAccessibilityPreferences();
+        try {
+            const prefs: unknown = JSON.parse(localStorage.getItem('ifrn_a11y_prefs') || '{}');
+            if (prefs && typeof prefs === 'object' && !Array.isArray(prefs)) {
+                const saved = prefs as Record<string, unknown>;
+                this.accessibility.set(Object.fromEntries(
+                    this.accessibilityOptions.map(option => [option.key, saved[option.key] === true]),
+                ));
+                if ([100, 120, 130, 150, 160].includes(Number(saved['zoom_level']))) {
+                    this.fontScale.set(Number(saved['zoom_level']));
+                }
+                const colorModes = ['default', 'high_contrast', 'low_contrast', 'colorblind', 'grayscale'];
+                if (typeof saved['color_mode'] === 'string' && colorModes.includes(saved['color_mode'])) {
+                    this.colorMode.set(saved['color_mode']);
+                }
+            }
+        } catch { /* Preferências corrompidas não impedem a renderização. */ }
     }
 
     toggleFilters(trigger: HTMLButtonElement): void {
@@ -230,62 +226,14 @@ export class PainelNativeComponent {
         this.section.set('filter');
     }
 
-    onDrawerOpened(trigger: HTMLButtonElement): void {
-        this.drawerTrigger = trigger;
-        this.pendingDrawerFocus = true;
-    }
-
-    openAccessibility(trigger: HTMLButtonElement): void {
-        this.loadAccessibilityPreferences();
-        this.section.set('accessibility');
-        this.onDrawerOpened(trigger);
-    }
-
-    onDrawerKeydown(event: Event): void {
-        const keyboardEvent = event as KeyboardEvent;
-        if (keyboardEvent.key !== 'Tab') {
-            return;
-        }
-        const panel = this.drawerPanel?.nativeElement;
-        if (!panel || !this.drawerOpen()) {
-            return;
-        }
-        const focusables = Array.from(panel.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), '
-            + 'textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-        ));
-        if (!focusables.length) {
-            return;
-        }
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        const active = panel.ownerDocument.activeElement;
-        if (keyboardEvent.shiftKey) {
-            if (active === first || !panel.contains(active)) {
-                keyboardEvent.preventDefault();
-                last.focus({ preventScroll: true });
-            }
-        } else if (active === last || !panel.contains(active)) {
-            keyboardEvent.preventDefault();
-            first.focus({ preventScroll: true });
-        }
-    }
-
     closePanel(returnFocus?: HTMLButtonElement): void {
-        const current = this.section();
         const panel = this.filterPanel?.nativeElement;
-        this.pendingDrawerFocus = false;
-        if (current === 'filter' && panel?.contains(panel.ownerDocument.activeElement)) {
+        if (this.section() === 'filter' && panel?.contains(panel.ownerDocument.activeElement)) {
             returnFocus ??= this.filterTrigger;
-        } else if (current !== 'courses' && current !== 'filter') {
-            returnFocus ??= this.drawerTrigger;
-            this.drawerTrigger = undefined;
-            // Remove inert antes do focus() síncrono para que navegadores reais não ignorem o retorno de foco.
-            this.mainContent?.nativeElement.removeAttribute('inert');
         }
+        returnFocus?.focus({ preventScroll: true });
         this.filterTrigger = undefined;
         this.section.set('courses');
-        returnFocus?.focus({ preventScroll: true });
     }
 
     onHardwareBack(event: Event): void {
@@ -342,12 +290,8 @@ export class PainelNativeComponent {
     }
 
     clearFilters(returnFocus?: HTMLButtonElement): void {
-        const reset: PainelFilters = { ...DEFAULT_PAINEL_FILTERS, selected: {} };
-        this.filterState.set({ applied: reset, draft: { ...reset, selected: {} } });
-        this.filterResetRevision.update(version => version + 1);
-        if (returnFocus) {
-            this.closePanel(returnFocus);
-        }
+        this.filterState.set({ applied: DEFAULT_PAINEL_FILTERS, draft: DEFAULT_PAINEL_FILTERS });
+        this.closePanel(returnFocus);
     }
 
     async toggleAccessibility(key: string): Promise<void> {
@@ -359,7 +303,7 @@ export class PainelNativeComponent {
     }
 
     cycleZoom(): void {
-        const values = [100, 120, 130, 150, 160, 200];
+        const values = [100, 120, 130, 150, 160];
         this.fontScale.set(values[(values.indexOf(this.fontScale()) + 1) % values.length]);
         this.saveAccessibility();
     }
@@ -381,42 +325,6 @@ export class PainelNativeComponent {
             values['color_mode'] = this.colorMode();
             localStorage.setItem('ifrn_a11y_prefs', JSON.stringify(values));
         } catch { this.preferenceError.set('Não foi possível salvar as preferências de acessibilidade.'); }
-    }
-
-    private loadAccessibilityPreferences(): void {
-        const defaults = Object.fromEntries(this.accessibilityOptions.map(option => [option.key, false]));
-        this.accessibility.set(defaults);
-        this.fontScale.set(100);
-        this.colorMode.set('default');
-        this.preferenceError.set('');
-        try {
-            const saved: unknown = JSON.parse(localStorage.getItem('ifrn_a11y_prefs') || '{}');
-            if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
-                if (typeof document !== 'undefined') {
-                    document.body.classList.remove('stop_animations');
-                }
-                return;
-            }
-            const preferences = saved as Record<string, unknown>;
-            this.accessibility.set(Object.fromEntries(
-                this.accessibilityOptions.map(option => [option.key, preferences[option.key] === true]),
-            ));
-            if ([100, 120, 130, 150, 160, 200].includes(Number(preferences['zoom_level']))) {
-                this.fontScale.set(Number(preferences['zoom_level']));
-            }
-            const colorModes = ['default', 'high_contrast', 'low_contrast', 'colorblind', 'grayscale'];
-            if (typeof preferences['color_mode'] === 'string' && colorModes.includes(preferences['color_mode'])) {
-                this.colorMode.set(preferences['color_mode']);
-            }
-            if (typeof document !== 'undefined') {
-                document.body.classList.toggle('stop_animations', preferences['stop_animations'] === true);
-            }
-        } catch {
-            if (typeof document !== 'undefined') {
-                document.body.classList.remove('stop_animations');
-            }
-            this.preferenceError.set('Não foi possível ler as preferências de acessibilidade.');
-        }
     }
 
     moveTabFocus(tabList: HTMLElement, index: number, step: -1 | 1, event: Event): void {

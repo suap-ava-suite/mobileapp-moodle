@@ -7,15 +7,13 @@ import { CoreSites } from '@services/sites';
 import { CoreNavigator } from '@services/navigator';
 import { CoreModals } from '@services/overlays/modals';
 import { CoreAlerts } from '@services/overlays/alerts';
+import { CoreBlockHelper } from '@features/block/services/block-helper';
 import { CoreBlockDelegate } from '@features/block/services/block-delegate';
 import type { CoreCourseFormatComponent } from '@features/course/components/course-format/course-format';
 import { IfrnAcademicProgressComponent } from '../academic-progress/progress.component';
 import { IfrnCalendarNavigationService } from '../academic-calendar/calendar-navigation.service';
 import { IfrnCourseAccessibilityService } from './course-accessibility';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
-import { IfrnCourseBlocksCache } from './course-block-cache';
-import { getIfrnCurrentLanguage, translateIfrnUi } from '../services_mobile/ifrn-language';
-import { getIfrnSiteHostname } from './course-site-url';
 
 type CourseMenuAction = 'index' | 'blocks' | 'calendar' | 'summary';
 
@@ -77,7 +75,6 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
     menuOpen = false;
     busy = false;
     environment = '';
-    currentLanguage: 'pt-br' | 'en' = getIfrnCurrentLanguage();
 
     readonly menuEnterAnimation = (element: HTMLElement): Animation => this.drawerAnimation(element, true, 'left');
     readonly menuLeaveAnimation = (element: HTMLElement): Animation => this.drawerAnimation(element, false, 'left');
@@ -89,7 +86,6 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
     private verifiedHasBlocks?: boolean;
     private blocksCheckSeq = 0;
     private readonly calendar = inject(IfrnCalendarNavigationService);
-    private readonly courseBlocks = inject(IfrnCourseBlocksCache);
     private readonly onHeaderMenuRequest = (event: Event): void => {
         const detail = (event as CustomEvent<{ courseId?: number }>).detail;
         if (detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
@@ -137,9 +133,9 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
     get visible(): boolean {
         try {
             const site = CoreSites.getCurrentSite();
-            const host = getIfrnSiteHostname(site);
+            const host = new URL(site?.getURL() || '').hostname;
 
-            return !!site && !!host && !site.isLoggedOut() && Number.isSafeInteger(this.courseId) && this.courseId > 0
+            return !!site && !site.isLoggedOut() && Number.isSafeInteger(this.courseId) && this.courseId > 0
                 && (host === 'ava.ifrn.edu.br' || host.endsWith('.ava.ifrn.edu.br'));
         } catch {
             return false;
@@ -186,16 +182,11 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
             return;
         }
         this.siteId = site.getId();
-        this.currentLanguage = getIfrnCurrentLanguage();
         this.openedCourseId = this.courseId;
-        this.environment = getIfrnSiteHostname(site) || '';
+        this.environment = new URL(site.getURL()).hostname;
         this.pendingAction = undefined;
         this.menuOpen = true;
         void this.refreshVisibleBlocks();
-    }
-
-    t(key: string): string {
-        return translateIfrnUi(key, this.currentLanguage);
     }
 
     private async refreshVisibleBlocks(): Promise<void> {
@@ -206,9 +197,12 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
 
             return;
         }
+        if (typeof CoreBlockHelper?.getCourseBlocks !== 'function') {
+            return;
+        }
         const seq = ++this.blocksCheckSeq;
         try {
-            const blocks = await this.courseBlocks.getCourseBlocks(courseId);
+            const blocks = await CoreBlockHelper.getCourseBlocks(courseId);
             if (this.destroyed || seq !== this.blocksCheckSeq || this.courseId !== courseId
                 || CoreSites.getCurrentSiteId() !== siteId) {
                 return;
@@ -273,7 +267,7 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
         } catch (error) {
             if (!this.destroyed && CoreSites.getCurrentSiteId() === this.siteId) {
                 const message = typeof formatIfrnErrorMessage === 'function'
-                    ? formatIfrnErrorMessage(error, this.t('ifrn.course.error.openOption'))
+                    ? formatIfrnErrorMessage(error, 'Não foi possível abrir esta opção. Tente novamente.')
                     : error;
                 await CoreAlerts.showError(message);
             }

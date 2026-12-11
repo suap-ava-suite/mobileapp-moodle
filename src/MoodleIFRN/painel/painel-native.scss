@@ -94,10 +94,10 @@ ion-content { --background: var(--dsgov-bg-gray); }
     }
 
     &__action {
-        width: 44px;
-        min-width: 44px;
-        height: 44px;
-        min-height: 44px;
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        min-height: 40px;
     }
 
     &__action,
@@ -762,7 +762,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
         gap: var(--dsgov-spacing-sm);
         min-block-size: 44px;
         padding-inline: var(--dsgov-spacing-md);
-        border: 1px solid #6c757d;
+        border: 1px solid var(--dsgov-border-default);
         border-radius: var(--dsgov-radius-pill);
         background: var(--dsgov-bg-white);
         color: var(--dsgov-blue-70);
@@ -790,7 +790,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
 
     .native-filter-category {
         min-inline-size: 0;
-        border: 1px solid #6c757d;
+        border: 1px solid var(--dsgov-border-default);
         border-radius: var(--dsgov-radius-sm);
         background: var(--dsgov-bg-white);
     }
@@ -1140,7 +1140,7 @@ ion-content.diarios-content {
 
     .ava-topbar .ava-tab {
         gap: 8px;
-        min-height: 44px;
+        min-height: 33px;
         padding: 0 15px;
         border-bottom-color: var(--diarios-inactive-underline, rgba(0, 0, 0, 0.16));
         color: var(--dsgov-blue-70, #1351b4);
@@ -1276,8 +1276,8 @@ ion-content.diarios-content {
     }
 
     .painel-card .painel-card-open + ifrn-academic-progress {
-        --academic-compact-fill: #1351b4;
-        --academic-compact-fill-complete: #1b5e20;
+        --academic-compact-fill: linear-gradient(to right, #fef0c8, #ffcd07);
+        --academic-compact-fill-complete: linear-gradient(to right, #dfeacd, #168821);
         --academic-compact-meter-gap: 13px;
         --academic-compact-track-height: 4px;
         --academic-compact-track-radius: 0;
@@ -1323,7 +1323,7 @@ ion-content.diarios-content {
 
     .painel-card-details-info-published {
         background: #e3f5e1;
-        color: #1b5e20;
+        color: #168821;
     }
 
     .diarios-badge-icon--academic {

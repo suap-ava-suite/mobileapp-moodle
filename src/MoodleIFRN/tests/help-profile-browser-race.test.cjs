@@ -4,19 +4,17 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const test = require('node:test');
 const rxjs = require('rxjs');
-const { webcrypto } = require('node:crypto');
 
 const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const panelSource = compile('src/MoodleIFRN/services_mobile/painel-ava.service.ts');
 const browserSource = compile('src/MoodleIFRN/services_mobile/suap-profile-browser.service.ts');
-const loadErrorSource = compile('src/MoodleIFRN/services_mobile/inappbrowser-load-error.ts');
 const page = { title: 'AVA (Moodle)', url: 'https://suap.ifrn.edu.br/centralservicos/',
     allowedHosts: ['suap.ifrn.edu.br'] };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function setup(preferVerifiedSuapDisplayName = () => {}, activeIdentity = 'synthetic-owner') {
+function setup(preferVerifiedSuapDisplayName = () => {}) {
     const windows = [];
     const timers = new Set();
     const scripts = [];
@@ -41,37 +39,29 @@ function setup(preferVerifiedSuapDisplayName = () => {}, activeIdentity = 'synth
         windows.push(browser);
         return browser;
     }, closeInAppBrowser() { windows.at(-1)?.close(); } };
-    const common = { URL, console, performance, window: { crypto: webcrypto }, setTimeout: callback => { timers.add(callback); return callback; },
+    const common = { URL, console, performance, setTimeout: callback => { timers.add(callback); return callback; },
         clearTimeout: callback => timers.delete(callback) };
-    const loadErrorContext = { URL, exports: {} };
-    vm.runInNewContext(loadErrorSource, loadErrorContext);
     const panelMocks = {
         '@angular/core': { Injectable: () => value => value },
         '@static/opener': { CoreOpener: opener },
         rxjs,
-        './inappbrowser-load-error': loadErrorContext.exports,
         './suap-login-telemetry': { consumeFreshPanelProfile: () => false, reportSuapDuration() {} },
         './painel-ava.config': { PAINEL_AVA_CONFIG: {
             baseUrl: 'https://ava.ifrn.edu.br', usuarioInfoPath: '/api/v2/usuario/info/',
-            diariosPath: '/api/v1/diarios/', diariosQuery: '', suapEuPath: '/api/rh/eu/',
-            browserOrigins: ['https://ava.ifrn.edu.br', 'https://painel.ead.ifrn.edu.br'],
-        }, isGovBrAuthenticationUrl: () => false,
-        isPainelAvaBrowserUrl: url => ['https://ava.ifrn.edu.br', 'https://painel.ead.ifrn.edu.br'].includes(new URL(url).origin) },
-        '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => ({ identity: activeIdentity }) },
+        }, isGovBrAuthenticationUrl: () => false },
+        '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => ({ identity: 'synthetic-owner' }) },
         '../mobilemoodle/core_mobile/profile-refresh': { hasVerifiedSuapDisplayName: () => false, preferVerifiedSuapDisplayName },
     };
     const panelContext = { ...common, exports: {}, require: id => panelMocks[id] || {} };
     vm.runInNewContext(panelSource, panelContext);
     const panel = Object.create(panelContext.exports.PainelAvaService.prototype);
     panel.courseSsoBrowserLeaseCount = 0;
-    panel.authBrowserAttemptSequence = 0;
     panel.govBrRedirectHandoff = { clear() {} };
     class NgZone {}
     const browserMocks = {
         '@angular/core': { Injectable: () => value => value, NgZone,
             inject: token => token === NgZone ? { run: callback => callback() } : panel },
         '@static/opener': { CoreOpener: opener },
-        './inappbrowser-load-error': loadErrorContext.exports,
         './painel-ava.service': { PainelAvaService: panelContext.exports.PainelAvaService },
         './govbr-browser.service': { GovBrBrowserService: class {}, isGovBrAuthorizationUrl: () => false },
     };
@@ -81,20 +71,6 @@ function setup(preferVerifiedSuapDisplayName = () => {}, activeIdentity = 'synth
     return { panel, service, windows, timers, opener, scripts };
 }
 
-function verifyPanelIdentity(s, browser, identity) {
-    browser.emit('loadstop', { url: 'https://ava.ifrn.edu.br/' });
-    const preflight = s.scripts.at(-1);
-    assert.match(preflight, /usuario\/info/);
-    assert.doesNotMatch(preflight, /api\/v1\/diarios/);
-    const nonce = preflight.match(/var nonce = "([^"]+)"/)[1];
-    browser.emit('message', { data: { type: 'ifrn-panel-session-identity', nonce, identity } });
-    assert.match(s.scripts.at(-1), /window\.location\.reload\(\)/);
-    browser.emit('loadstop', { url: 'https://ava.ifrn.edu.br/' });
-    assert.match(s.scripts.at(-1), /api\/v1\/diarios/);
-
-    return nonce;
-}
-
 test('primeiro login consulta o SUAP na janela autenticada mesmo quando o AVA já informou a identidade', async () => {
     const old = { identificacao: 'conta-ficticia', nome_usual: 'Nom Antig' };
     const official = { identificacao: 'conta-ficticia', nome_usual: 'Nome Usual' };
@@ -102,16 +78,15 @@ test('primeiro login consulta o SUAP na janela autenticada mesmo quando o AVA j�
         assert.equal(panel, old);
         assert.equal(suap, official);
         return { ...panel, nome_exibicao: suap.nome_usual };
-    }, 'conta-ficticia');
+    });
     const response = rxjs.firstValueFrom(s.panel.authenticateWithBrowser({ readOnly: true, verifySuapDisplayName: true }));
     const browser = s.windows[0];
-    const nonce = verifyPanelIdentity(s, browser, 'conta-ficticia');
-    browser.emit('message', { data: { type: 'ifrn-painel-diarios', nonce, ok: true, profile: old, payload: { diarios: [] } } });
-    assert.match(s.scripts.at(-1), /location\.href = "https:\/\/suap\.ifrn\.edu\.br\//);
+    browser.emit('message', { data: { type: 'ifrn-painel-diarios', ok: true, profile: old, payload: { diarios: [] } } });
+    assert.match(s.scripts[0], /https:\/\/suap\.ifrn\.edu\.br\//);
     assert.equal(browser.closed, 0);
     browser.emit('loadstop', { url: 'https://suap.ifrn.edu.br/' });
-    assert.match(s.scripts.at(-1), /\/api\/rh\/eu\//);
-    browser.emit('message', { data: { type: 'ifrn-suap-identity', nonce, profile: official } });
+    assert.match(s.scripts[1], /\/api\/rh\/eu\//);
+    browser.emit('message', { data: { type: 'ifrn-suap-identity', profile: official } });
     const result = await response;
     assert.equal(result.diagnosticProfile.nome_exibicao, 'Nome Usual');
     assert.equal(result.diagnosticOwner, 'conta-ficticia');
@@ -121,39 +96,14 @@ test('primeiro login consulta o SUAP na janela autenticada mesmo quando o AVA j�
 
 test('erro na consulta complementar do SUAP mantém o perfil já autenticado do Painel', async () => {
     const profile = { identificacao: 'conta-ficticia', nome_usual: 'Nome Usual' };
-    const s = setup(() => {}, 'conta-ficticia');
+    const s = setup();
     const response = rxjs.firstValueFrom(s.panel.authenticateWithBrowser({ readOnly: true, verifySuapDisplayName: true }));
     const browser = s.windows[0];
-    const nonce = verifyPanelIdentity(s, browser, 'conta-ficticia');
-    browser.emit('message', { data: { type: 'ifrn-painel-diarios', nonce, ok: true, profile, payload: { diarios: [] } } });
+    browser.emit('message', { data: { type: 'ifrn-painel-diarios', ok: true, profile, payload: { diarios: [] } } });
     browser.emit('loaderror');
     assert.equal((await response).diagnosticProfile, profile);
     assert.equal(s.windows.length, 1);
     assert.equal(s.timers.size, 0);
-});
-
-test('identidade divergente bloqueia a consulta de diários antes de qualquer dado autenticado', async () => {
-    const s = setup(() => {}, 'conta-b');
-    const response = rxjs.firstValueFrom(s.panel.authenticateWithBrowser({ readOnly: true }));
-    const browser = s.windows[0];
-    browser.emit('loadstop', { url: 'https://ava.ifrn.edu.br/' });
-    const probe = s.scripts.at(-1);
-    const nonce = probe.match(/var nonce = "([^"]+)"/)[1];
-    assert.doesNotMatch(probe, /api\/v1\/diarios/);
-    browser.emit('message', { data: { type: 'ifrn-panel-session-identity', nonce, identity: 'conta-a' } });
-
-    await assert.rejects(response, /não corresponde à conta autenticada/i);
-    assert.equal(s.scripts.some(script => /api\/v1\/diarios/.test(script)), false);
-    assert.equal(browser.closed, 1);
-});
-
-test('não abre o Painel quando a identidade ativa não pode ser confirmada', async () => {
-    const s = setup(() => {}, '');
-    const response = rxjs.firstValueFrom(s.panel.authenticateWithBrowser({ readOnly: true }));
-
-    await assert.rejects(response, /confirmar a conta ativa/i);
-    assert.equal(s.windows.length, 0);
-    assert.equal(s.scripts.length, 0);
 });
 
 test('profile refresh cannot replace a visible Help browser and leave Angular waiting for its lost exit', async () => {

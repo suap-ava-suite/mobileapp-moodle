@@ -19,16 +19,15 @@ function setup() {
         Date:{now:()=>now}});
     const api=mod.exports;
     api.saveOAuthProfile({identificacao:'conta-a',nome:'Estudante'},60);
-    session.setItem('ifrn_painel_dashboard',JSON.stringify({diarios:Array.from({length:1000},(_,i)=>({id:i+1}))}));
-    session.setItem('ifrn_painel_owner','conta-a');
+    local.setItem('ifrn_painel_dashboard',JSON.stringify({diarios:Array.from({length:1000},(_,i)=>({id:i+1}))}));
+    local.setItem('ifrn_painel_owner','conta-a');
     return {api,session,local,expire:()=>now+=61000};
 }
 
 test('restaura lista persistida uma vez; leituras seguintes não regravam listas e perfil',()=>{
     const {api,session,local}=setup();
     assert.equal(api.readOAuthDashboard().diarios.length,1000);
-    assert.ok(session.getItem('ifrn_painel_dashboard'));
-    assert.equal(local.getItem('ifrn_painel_dashboard'),null,'o dashboard não deve ser duplicado em armazenamento persistente');
+    assert.equal(session.getItem('ifrn_painel_dashboard'),local.getItem('ifrn_painel_dashboard'));
     const writes=session.writes + local.writes;
     for(let i=0;i<100;i++) {
         assert.equal(api.readOAuthDashboard().diarios.length,1000);

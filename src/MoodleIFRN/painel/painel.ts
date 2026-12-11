@@ -17,7 +17,6 @@ import { Router } from '@angular/router';
 import { CoreSharedModule } from '@/core/shared.module';
 import { CoreNavigator } from '@services/navigator';
 import { CorePlatform } from '@services/platform';
-import { CoreSites } from '@services/sites';
 import { AuthService } from '@/MoodleIFRN/services_mobile/auth.service';
 import { PainelAvaService } from '@/MoodleIFRN/services_mobile/painel-ava.service';
 import { isCourseIndexPath, MoodleSiteService } from '@/MoodleIFRN/services_mobile/moodle-site.service';
@@ -40,7 +39,7 @@ import {
     type NativePainelModel,
 } from './painel-native-model';
 import { readOAuthProfile, type OAuthProfileSnapshot } from '../mobilemoodle/core_mobile/oauth-profile';
-import { clearMoodleTeacherNameCache, loadMoodleTeacherNames } from './painel-course-teachers';
+import { loadMoodleTeacherNames } from './painel-course-teachers';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
 import { IfrnCalendarNavigationService } from '../academic-calendar/calendar-navigation.service';
 
@@ -56,12 +55,6 @@ interface MoodleTeacherRequest {
     dashboard: NativePainelModel;
     pending: boolean;
     result: Promise<ReadonlyMap<string, string>>;
-}
-
-interface PainelCourseOpeningAttempt {
-    id: number;
-    siteUrl: string;
-    origin: AbortController;
 }
 
 @Component({
@@ -81,7 +74,6 @@ export class PainelPage implements OnInit, OnDestroy {
     private readonly suapProfileBrowser = inject(SuapProfileBrowserService);
     private readonly calendar = inject(IfrnCalendarNavigationService, { optional: true });
     private openingCourse = false;
-    private activeCourseOpening?: PainelCourseOpeningAttempt;
     private courseOpeningOrigin?: AbortController;
     private logoutInProgress = false;
     private bridgeApi?: MoodleIfrnBridgeApi;
@@ -127,15 +119,8 @@ export class PainelPage implements OnInit, OnDestroy {
             this.painelAva.refreshSavedProfile()
                 .catch(() => false)
                 .then(updated => this.applyProfileRefresh(updated)),
-            this.moodleSite.preparePanelLanguage().catch(() => undefined),
+            this.moodleSite.prepareCourseLanguage().catch(() => undefined),
         ]);
-        const oauth = readOAuthProfile();
-        if (oauth && !this.painelAva.hasDashboard()) {
-            const restored = await this.painelAva.restoreDashboardForCurrentIdentity();
-            if (restored && !this.destroyed && readOAuthProfile()?.identity === oauth.identity) {
-                this.applyProfileRefresh(true);
-            }
-        }
     }
 
     /** Revalida o perfil ao voltar do segundo plano. */
@@ -311,8 +296,6 @@ export class PainelPage implements OnInit, OnDestroy {
         this.destroyed = true;
         this.clearMoodleTeacherNames();
         this.courseOpeningOrigin?.abort();
-        this.activeCourseOpening?.origin.abort();
-        this.clearCourseOpening();
         document.removeEventListener('resume', this.onAppResume);
         this.painelAva.stopProfileRefresh();
         this.suapProfileBrowser.close();
@@ -329,9 +312,6 @@ export class PainelPage implements OnInit, OnDestroy {
     ionViewDidEnter(): void {
         if (!this.logoutInProgress && typeof this.authService?.isAuthenticated === 'function'
             && !this.authService.isAuthenticated()) {
-            this.courseOpeningOrigin?.abort();
-            this.activeCourseOpening?.origin.abort();
-            this.clearCourseOpening();
             this.moodleSite.hideNativeCourseHandoff();
             this.painelVisible = false;
             this.nativeDashboard = null;
@@ -339,9 +319,6 @@ export class PainelPage implements OnInit, OnDestroy {
             void CoreNavigator.navigate('/login/marketplace-ifrn', { reset: true, animated: false });
 
             return;
-        }
-        if (this.activeCourseOpening?.origin.signal.aborted) {
-            this.clearCourseOpening(this.activeCourseOpening);
         }
         this.painelVisible = true;
         this.registerBridge();
@@ -351,7 +328,7 @@ export class PainelPage implements OnInit, OnDestroy {
             void CorePlatform.ready()
                 .then(() => {
                     if (this.painelVisible && !this.destroyed) {
-                        return this.moodleSite.preparePanelLanguage();
+                        return this.moodleSite.prepareCourseLanguage();
                     }
 
                     return undefined;
@@ -495,36 +472,6 @@ export class PainelPage implements OnInit, OnDestroy {
         this.closeInternalPageScreen();
     }
 
-    private isCurrentCourseOpening(attempt: PainelCourseOpeningAttempt): boolean {
-        return !this.destroyed && this.activeCourseOpening === attempt;
-    }
-
-    private isActiveCourseSite(target: string): boolean {
-        if (typeof this.moodleSite?.hasPresencialSession === 'function') {
-            return this.moodleSite.hasPresencialSession(target);
-        }
-        if (typeof CoreSites?.getCurrentSite === 'function') {
-            const currentSite = CoreSites.getCurrentSite();
-            const loggedIn = typeof CoreSites.isLoggedIn === 'function' ? CoreSites.isLoggedIn() : true;
-            if (!currentSite || !loggedIn || (typeof currentSite.isLoggedOut === 'function' && currentSite.isLoggedOut())) {
-                return false;
-            }
-
-            return resolveCourseSite({ viewurl: currentSite.getURL?.() }) === target;
-        }
-
-        return false;
-    }
-
-    private clearCourseOpening(attempt?: PainelCourseOpeningAttempt): void {
-        if (attempt && this.activeCourseOpening !== attempt) {
-            return;
-        }
-        this.activeCourseOpening = undefined;
-        this.courseOpeningOrigin = undefined;
-        this.openingCourse = false;
-    }
-
     private async handleOpenCourse(
         courseId: number | string,
         courseName?: string,
@@ -542,8 +489,6 @@ export class PainelPage implements OnInit, OnDestroy {
         }
 
         const origin = new AbortController();
-        const attempt: PainelCourseOpeningAttempt = { id, siteUrl: target, origin };
-        this.activeCourseOpening = attempt;
         this.courseOpeningOrigin = origin;
         // Monta a cobertura compartilhada antes de o Painel marcar o cartão da disciplina como ocupado.
         // Evita um rótulo breve de carregamento somente no Painel antes de o handoff aparecer.
@@ -564,13 +509,8 @@ export class PainelPage implements OnInit, OnDestroy {
                     return;
                 }
             } catch (error) {
-                if (!this.isCurrentCourseOpening(attempt)) {
-                    return;
-                }
-
-                // Um handoff com falha ainda pode estar visível no curso e AVA desejados enquanto o Painel está em cache.
-                if (origin.signal.aborted && (!isCourseIndexPath(CoreNavigator.getCurrentPath() || '', id)
-                    || !this.isActiveCourseSite(target))) {
+                // Um handoff com falha ainda pode estar visível no curso desejado enquanto o Painel está em cache.
+                if (this.destroyed || (origin.signal.aborted && !isCourseIndexPath(CoreNavigator.getCurrentPath() || '', id))) {
                     return;
                 }
 
@@ -580,7 +520,7 @@ export class PainelPage implements OnInit, OnDestroy {
                     : error instanceof Error ? error.message : 'Não foi possível abrir o curso.';
                 identityOnly = true;
             }
-            if (!this.isCurrentCourseOpening(attempt) || (!identityOnly && origin.signal.aborted)) {
+            if (this.destroyed || (!identityOnly && origin.signal.aborted)) {
                 return;
             }
 
@@ -598,7 +538,8 @@ export class PainelPage implements OnInit, OnDestroy {
                 },
             });
         } finally {
-            this.clearCourseOpening(attempt);
+            this.courseOpeningOrigin = undefined;
+            this.openingCourse = false;
         }
     }
 
@@ -636,12 +577,9 @@ export class PainelPage implements OnInit, OnDestroy {
         }
 
         this.logoutInProgress = true;
-        clearMoodleTeacherNameCache();
         this.painelVisible = false;
         this.clearMoodleTeacherNames();
         this.courseOpeningOrigin?.abort();
-        this.activeCourseOpening?.origin.abort();
-        this.clearCourseOpening();
         this.painelAva.stopProfileRefresh?.();
         this.suapProfileBrowser?.close?.();
         this.internalPageScreenOpen = false;

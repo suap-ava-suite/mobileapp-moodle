@@ -596,20 +596,6 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
     border-bottom: 1px solid #cccccc;
     padding: 10px 0;
     box-shadow: none;
-    overflow: hidden;
-
-    /* Mantém o nome da disciplina fixo no lugar e tamanho originais ao rolar,
-     * sem o floating-title do Moodle encolhendo/cortando palavras. */
-    .collapsible-header-floating-title {
-        display: none !important;
-    }
-
-    .collapsible-header-original-title {
-        opacity: calc(1 - var(--collapsible-header-progress, 0)) !important;
-        visibility: visible !important;
-        pointer-events: auto;
-        user-select: text;
-    }
 
     ion-item.core-format-progress-list {
         --background: transparent;
@@ -673,7 +659,7 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
         --line-height: 16px;
         --bar-margin: 0;
         --progressbar-background: #e6e6e6;
-        --progressbar-color: #1351b4;
+        --progressbar-color: #ffcd07;
         --text-color: #333333;
         --text-size: 0.8125rem;
         --text-width: auto;
@@ -694,24 +680,24 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
 
             /* Disciplina não concluída (< 100%): gradiente amarelo documentado */
             &::-webkit-progress-value {
-                background: #1351b4;
+                background: linear-gradient(to right, #fef0c8, #ffcd07);
                 border-radius: 999px;
             }
 
             &::-moz-progress-bar {
-                background: #1351b4;
+                background: linear-gradient(to right, #fef0c8, #ffcd07);
                 border-radius: 999px;
             }
 
             /* Disciplina concluída (100%): gradiente verde documentado */
             &[aria-valuenow="100"]::-webkit-progress-value,
             &[value="100"]::-webkit-progress-value {
-                background: #1b5e20;
+                background: linear-gradient(to right, #dfeacd, #168821);
             }
 
             &[aria-valuenow="100"]::-moz-progress-bar,
             &[value="100"]::-moz-progress-bar {
-                background: #1b5e20;
+                background: linear-gradient(to right, #dfeacd, #168821);
             }
         }
 
@@ -889,25 +875,22 @@ page-core-course-index .core-tabs-bar ion-button.arrow-button {
 }
 
 /* Ao rolar o conteúdo do curso para baixo (CoreCollapsibleHeaderDirective),
- * recolhe continuamente a barra de abas (Course/Conteúdos, Participantes, Notas)
- * acompanhando o movimento do dedo (--collapsible-header-progress de 0 a 1),
- * sem degrau brusco nem puxão forçado.
+ * recolhe também a barra de abas (Course/Conteúdos, Participantes, Notas)
+ * e o respiro do banner para deixar o centro da tela livre para o conteúdo.
  * Nas demais abas (Participantes, Notas, Competências), o Moodle desabilita
  * o collapsible (`.collapsible-header-page-is-disabled` + `is-collapsed`)
  * apenas para ocultar o banner — a barra de abas deve permanecer visível. */
-html.ifrn-course-context page-core-course-index.collapsible-header-page-is-active:not(.collapsible-header-page-is-disabled) {
-    core-tabs-outlet {
-        --height: calc(38px * (1 - var(--collapsible-header-progress, 0)));
-        padding-top: calc(10px * (1 - var(--collapsible-header-progress, 0)));
-    }
+html.ifrn-course-context page-core-course-index > .core-course-header {
+    transition: padding 180ms ease, border-color 180ms ease;
+}
 
-    ion-tab-bar.core-tabs-bar,
-    .core-tabs-bar {
-        height: calc(38px * (1 - var(--collapsible-header-progress, 0)));
-        min-height: 0;
-        overflow: hidden;
-        opacity: calc(1 - var(--collapsible-header-progress, 0));
-    }
+html.ifrn-course-context page-core-course-index core-tabs-outlet {
+    transition: padding 180ms ease;
+}
+
+html.ifrn-course-context page-core-course-index ion-tab-bar.core-tabs-bar,
+html.ifrn-course-context page-core-course-index .core-tabs-bar {
+    transition: height 180ms ease, opacity 140ms ease, border-color 180ms ease;
 }
 
 html.ifrn-course-context page-core-course-index.collapsible-header-page-is-collapsed > .core-course-header {
@@ -932,6 +915,24 @@ html.ifrn-course-context page-core-course-index.collapsible-header-page-is-colla
         overflow: hidden;
         opacity: 0;
         pointer-events: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.ifrn-course-context page-core-course-index > .core-course-header,
+    html.ifrn-course-context page-core-course-index core-tabs-outlet,
+    html.ifrn-course-context page-core-course-index ion-tab-bar.core-tabs-bar,
+    html.ifrn-course-context page-core-course-index .core-tabs-bar {
+        transition: none;
+    }
+}
+
+html.ifrn-course-context body.stop_animations {
+    page-core-course-index > .core-course-header,
+    page-core-course-index core-tabs-outlet,
+    page-core-course-index ion-tab-bar.core-tabs-bar,
+    page-core-course-index .core-tabs-bar {
+        transition: none;
     }
 }
 
@@ -1379,11 +1380,6 @@ body[data-zoom="160"] page-addon-messages-discussion,
 body[data-zoom="160"] page-addon-notifications-list,
 body[data-zoom="160"] page-addon-notifications-notification { font-size: 160%; }
 
-body[data-zoom="200"] page-addon-messages-group-conversations,
-body[data-zoom="200"] page-addon-messages-discussion,
-body[data-zoom="200"] page-addon-notifications-list,
-body[data-zoom="200"] page-addon-notifications-notification { font-size: 200%; }
-
 /* Marcador DevTools: computed style de page-core-course-index deve ter --ifrn-ava: #1351b4 */
 
 /* =========================================================
@@ -1433,22 +1429,6 @@ page-core-course-contents:has(ifrn-course-menu[data-index-ready="true"])
 html.ifrn-course-context page-core-course-index core-block-side-blocks-button,
 html.ifrn-course-context page-core-course-contents core-block-side-blocks-button {
     display: none !important;
-}
-
-/* Oculta o rodapé nativo de navegação Anterior/Próxima seção (Unidade 1, 2, 3...) no curso.
- * CoreDom.slotOnContent move [collapsible-footer] para fora de core-course-format (filho direto de ion-content),
- * portanto o seletor precisa mirar [collapsible-footer]:has(.core-course-section-nav-buttons). */
-html.ifrn-course-context [collapsible-footer]:has(.core-course-section-nav-buttons),
-html.ifrn-course-context .core-course-section-nav-buttons,
-html.ifrn-course-context page-core-course-index core-course-format [collapsible-footer],
-html.ifrn-course-context page-core-course-contents core-course-format [collapsible-footer] {
-    display: none !important;
-}
-
-html.ifrn-course-context page-core-course-contents ion-content.has-collapsible-footer {
-    --core-collapsible-footer-max-height: 0px !important;
-    --core-collapsible-footer-height: 0px !important;
-    --padding-bottom: 0px;
 }
 
 /* Menu lateral esquerdo — igual Painel AVA (.ava-menu) */
@@ -1556,33 +1536,35 @@ body.high_line_height ion-label {
     line-height: 1.8 !important;
 }
 
-body[data-zoom="120"] page-core-course-index {
+body[data-zoom="120"] page-core-course-index,
+body[data-zoom="120"] page-core-course-contents {
     font-size: 120%;
 }
 
-body[data-zoom="130"] page-core-course-index {
+body[data-zoom="130"] page-core-course-index,
+body[data-zoom="130"] page-core-course-contents {
     font-size: 130%;
 }
 
-body[data-zoom="150"] page-core-course-index {
+body[data-zoom="150"] page-core-course-index,
+body[data-zoom="150"] page-core-course-contents {
     font-size: 150%;
 }
 
-body[data-zoom="160"] page-core-course-index {
+body[data-zoom="160"] page-core-course-index,
+body[data-zoom="160"] page-core-course-contents {
     font-size: 160%;
 }
 
-/* O índice é o ancestral de page-core-course-contents; aplicar zoom só aqui
-   evita multiplicar, por exemplo, 200% do índice por outros 200% no filho. */
-body[data-zoom="200"] page-core-course-index {
-    font-size: 200%;
-}
-
-body.color_mode_low_contrast ion-app {
+body.color_mode_low_contrast ion-app,
+body.color_mode_low_contrast page-core-course-index,
+body.color_mode_low_contrast page-core-course-contents {
     filter: saturate(0.5);
 }
 
-body.color_mode_grayscale ion-app {
+body.color_mode_grayscale ion-app,
+body.color_mode_grayscale page-core-course-index,
+body.color_mode_grayscale page-core-course-contents {
     filter: grayscale(100%);
 }
 
@@ -1636,8 +1618,7 @@ body.color_mode_high_contrast a {
 
 
 body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--left,
-body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--a11y,
-body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--right {
+body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--a11y {
     --background: #111;
     .ifrn-ava-sidebar, .ifrn-ava-a11y, .ifrn-ava-a11y__header,
     .ifrn-ava-sidebar__env, .ifrn-ava-check__label, .ifrn-ava-cycle__btn {
@@ -1653,34 +1634,6 @@ body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--right {
     .ifrn-ava-nav-btn:disabled ion-icon,
     .ifrn-course-a11y-drawer__item:disabled,
     .ifrn-course-a11y-drawer__item:disabled ion-icon { color: #999; opacity: 1; }
-
-    .ifrn-course-profile-drawer {
-        background: #111;
-        color: #fff;
-    }
-    .ifrn-course-profile-drawer__name,
-    .ifrn-course-profile-drawer__close,
-    .ifrn-course-profile-drawer__back,
-    .ifrn-course-profile-drawer__topic,
-    .ifrn-course-profile-drawer__topic ion-icon,
-    .ifrn-course-profile-drawer__pref-item,
-    .ifrn-course-profile-drawer__pref-item ion-icon,
-    .ifrn-course-profile-drawer__lang-item,
-    .ifrn-course-profile-drawer__logout { color: #ff0; }
-    .ifrn-course-profile-drawer__divider,
-    .ifrn-course-profile-drawer__radio { border-color: #777; }
-    .ifrn-course-profile-drawer__topic,
-    .ifrn-course-profile-drawer__pref-item,
-    .ifrn-course-profile-drawer__lang-item { background: #111; }
-    .ifrn-course-profile-drawer__section-title,
-    .ifrn-course-profile-drawer__pref-text,
-    .ifrn-course-profile-drawer__topic-label { color: #fff; }
-    .ifrn-course-profile-drawer__topic:focus-visible,
-    .ifrn-course-profile-drawer__pref-item:focus-visible,
-    .ifrn-course-profile-drawer__lang-item:focus-visible,
-    .ifrn-course-profile-drawer__close:focus-visible,
-    .ifrn-course-profile-drawer__back:focus-visible,
-    .ifrn-course-profile-drawer__logout:focus-visible { outline: 3px solid #ff0; outline-offset: 2px; }
 }
 
 /* =========================================================

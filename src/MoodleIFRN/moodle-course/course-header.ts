@@ -7,6 +7,7 @@ import { CoreSites } from '@services/sites';
 import { CoreNavigator } from '@services/navigator';
 import { CoreAlerts } from '@services/overlays/alerts';
 import { CoreModals } from '@services/overlays/modals';
+import { CoreBlockHelper } from '@features/block/services/block-helper';
 import { CoreBlockDelegate } from '@features/block/services/block-delegate';
 import { AddonMessages } from '@addons/messages/services/messages';
 import {
@@ -31,12 +32,9 @@ import {
     IFRN_SUPPORTED_LANGUAGES,
     type IfrnSupportedLanguage,
     setIfrnUserLanguage,
-    translateIfrnUi,
 } from '../services_mobile/ifrn-language';
 import { IfrnA11yBoolKey, IfrnCourseAccessibilityService } from './course-accessibility';
 import { IfrnCourseBreadcrumbBarComponent } from './course-breadcrumb-bar';
-import { IfrnCourseBlocksCache } from './course-block-cache';
-import { getIfrnSiteHostname } from './course-site-url';
 
 export const IFRN_OPEN_COURSE_MENU_EVENT = 'ifrn:course-menu-open';
 export const IFRN_OPEN_COURSE_SUMMARY_EVENT = 'ifrn:course-open-summary';
@@ -109,7 +107,6 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     private destroyed = false;
     private blocksCheckSeq = 0;
     private readonly moodleSite = inject(MoodleSiteService);
-    private readonly courseBlocks = inject(IfrnCourseBlocksCache);
     private readonly suapProfileBrowser = inject(SuapProfileBrowserService);
     private readonly calendar = inject(IfrnCalendarNavigationService);
     private readonly onSummaryRequest = (event: Event): void => {
@@ -131,7 +128,6 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     };
 
     constructor(readonly a11y: IfrnCourseAccessibilityService) {
-        this.currentLanguage = getIfrnCurrentLanguage();
         this.refreshUserIdentity();
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
             window.addEventListener(IFRN_OPEN_COURSE_SUMMARY_EVENT, this.onSummaryRequest);
@@ -142,9 +138,9 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     get visible(): boolean {
         try {
             const site = CoreSites.getCurrentSite();
-            const host = getIfrnSiteHostname(site);
+            const host = new URL(site?.getURL() || '').hostname;
 
-            return !!site && !!host && !site.isLoggedOut()
+            return !!site && !site.isLoggedOut()
                 && (host === 'ava.ifrn.edu.br' || host.endsWith('.ava.ifrn.edu.br'));
         } catch {
             return false;
@@ -153,11 +149,11 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
     get environmentLabel(): string {
         try {
-            const host = getIfrnSiteHostname(CoreSites.getCurrentSite());
-            if (host?.startsWith('presencial.')) {
+            const host = new URL(CoreSites.getCurrentSite()?.getURL() || '').hostname;
+            if (host.startsWith('presencial.')) {
                 return 'AVA-Presencial';
             }
-            if (host?.startsWith('academico.')) {
+            if (host.startsWith('academico.')) {
                 return 'AVA-Acadêmico';
             }
         } catch {
@@ -209,24 +205,6 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         const current = this.supportedLanguages.find((lang) => lang.code === this.currentLanguage);
 
         return this.formatLanguageOptionLabel(this.currentLanguage, current?.label ?? 'Português (Brasil)');
-    }
-
-    /** Translates custom course chrome while leaving the institution's Panel labels in Portuguese. */
-    t(key: string, params: Record<string, string | number> = {}): string {
-        return translateIfrnUi(key, this.currentLanguage, params);
-    }
-
-    helpLinkTitle(id: PainelHelpLinkId): string {
-        const keys: Record<PainelHelpLinkId, string> = {
-            'central-ajuda': 'ifrn.course.help.central',
-            'ouvidoria': 'ifrn.course.help.ombudsman',
-            'contatos': 'ifrn.course.help.contacts',
-            'ava-moodle': 'ifrn.course.help.ava',
-            'secretaria-academica': 'ifrn.course.help.secretariat',
-            'central-servico-suap': 'ifrn.course.help.suap',
-        };
-
-        return this.t(keys[id]);
     }
 
     formatLanguageOptionLabel(code: IfrnSupportedLanguage, fallback: string): string {
@@ -318,7 +296,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         }
         const site = CoreSites.getCurrentSite();
         if (!site || site.isFeatureDisabled(ADDONS_NOTIFICATIONS_MENU_FEATURE_NAME)) {
-            await CoreAlerts.showError(this.t('ifrn.course.error.notificationsDisabled'));
+            await CoreAlerts.showError('As notificações estão desativadas neste ambiente.');
 
             return;
         }
@@ -330,12 +308,12 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
                 preferCurrentTab: true,
             });
             if (!navigated) {
-                throw new Error(this.t('ifrn.course.error.openNotifications'));
+                throw new Error('Não foi possível abrir as notificações. Tente novamente.');
             }
         } catch (error) {
             if (!this.destroyed) {
                 await CoreAlerts.showError(
-                    formatIfrnErrorMessage(error, this.t('ifrn.course.error.openNotifications')),
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir as notificações. Tente novamente.'),
                 );
             }
         } finally {
@@ -349,7 +327,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         }
         const site = CoreSites.getCurrentSite();
         if (!site || site.isFeatureDisabled(ADDONS_MESSAGES_MENU_FEATURE_NAME)) {
-            await CoreAlerts.showError(this.t('ifrn.course.error.messagesUnavailable'));
+            await CoreAlerts.showError('As mensagens não estão disponíveis neste ambiente.');
 
             return;
         }
@@ -358,7 +336,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         try {
             const enabled = await AddonMessages.isPluginEnabled(site.getId());
             if (!enabled) {
-                await CoreAlerts.showError(this.t('ifrn.course.error.messagesDisabled'));
+                await CoreAlerts.showError('As mensagens não estão habilitadas neste ambiente.');
 
                 return;
             }
@@ -367,12 +345,12 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
                 preferCurrentTab: true,
             });
             if (!navigated) {
-                throw new Error(this.t('ifrn.course.error.openMessages'));
+                throw new Error('Não foi possível abrir as mensagens. Tente novamente.');
             }
         } catch (error) {
             if (!this.destroyed) {
                 await CoreAlerts.showError(
-                    formatIfrnErrorMessage(error, this.t('ifrn.course.error.openMessages')),
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir as mensagens. Tente novamente.'),
                 );
             }
         } finally {
@@ -431,7 +409,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         } catch (error) {
             if (!this.destroyed) {
                 await CoreAlerts.showError(
-                    formatIfrnErrorMessage(error, this.t('ifrn.course.error.changeLanguage')),
+                    formatIfrnErrorMessage(error, 'Não foi possível alterar o idioma. Tente novamente.'),
                 );
             }
         } finally {
@@ -445,7 +423,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         }
         const site = CoreSites.getCurrentSite();
         if (!site || site.isFeatureDisabled(ADDONS_NOTIFICATIONS_MENU_FEATURE_NAME)) {
-            await CoreAlerts.showError(this.t('ifrn.course.error.notificationPreferencesDisabled'));
+            await CoreAlerts.showError('As preferências de notificação estão desativadas neste ambiente.');
 
             return;
         }
@@ -460,12 +438,12 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
                 },
             );
             if (!navigated) {
-                throw new Error(this.t('ifrn.course.error.openNotificationPreferences'));
+                throw new Error('Não foi possível abrir as preferências de notificação. Tente novamente.');
             }
         } catch (error) {
             if (!this.destroyed) {
                 await CoreAlerts.showError(
-                    formatIfrnErrorMessage(error, this.t('ifrn.course.error.openNotificationPreferences')),
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir as preferências de notificação. Tente novamente.'),
                 );
             }
         } finally {
@@ -479,7 +457,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         }
         const site = CoreSites.getCurrentSite();
         if (!site || site.isFeatureDisabled(ADDONS_MESSAGES_MENU_FEATURE_NAME)) {
-            await CoreAlerts.showError(this.t('ifrn.course.error.messagePreferencesUnavailable'));
+            await CoreAlerts.showError('As preferências de mensagens não estão disponíveis neste ambiente.');
 
             return;
         }
@@ -488,7 +466,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         try {
             const enabled = await AddonMessages.isPluginEnabled(site.getId());
             if (!enabled) {
-                await CoreAlerts.showError(this.t('ifrn.course.error.messagesDisabled'));
+                await CoreAlerts.showError('As mensagens não estão habilitadas neste ambiente.');
 
                 return;
             }
@@ -500,12 +478,12 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
                 },
             );
             if (!navigated) {
-                throw new Error(this.t('ifrn.course.error.openMessagePreferences'));
+                throw new Error('Não foi possível abrir as preferências de mensagens. Tente novamente.');
             }
         } catch (error) {
             if (!this.destroyed) {
                 await CoreAlerts.showError(
-                    formatIfrnErrorMessage(error, this.t('ifrn.course.error.openMessagePreferences')),
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir as preferências de mensagens. Tente novamente.'),
                 );
             }
         } finally {
@@ -519,7 +497,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         }
         const site = CoreSites.getCurrentSite();
         if (!site || site.isFeatureDisabled(ADDONS_BADGES_USER_MENU_FEATURE_NAME)) {
-            await CoreAlerts.showError(this.t('ifrn.course.error.badgesUnavailable'));
+            await CoreAlerts.showError('Os emblemas não estão disponíveis neste ambiente.');
 
             return;
         }
@@ -535,12 +513,12 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
                 },
             });
             if (!navigated) {
-                throw new Error(this.t('ifrn.course.error.openBadges'));
+                throw new Error('Não foi possível abrir os emblemas. Tente novamente.');
             }
         } catch (error) {
             if (!this.destroyed) {
                 await CoreAlerts.showError(
-                    formatIfrnErrorMessage(error, this.t('ifrn.course.error.openBadges')),
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir os emblemas. Tente novamente.'),
                 );
             }
         } finally {
@@ -582,7 +560,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
                 this.busy = false;
                 if (!this.destroyed) {
                     void CoreAlerts.showError(
-                        formatIfrnErrorMessage(message, this.t('ifrn.course.error.openHelp')),
+                        formatIfrnErrorMessage(message, 'Não foi possível abrir o link de ajuda.'),
                     );
                 }
             },
@@ -629,7 +607,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         } catch (error) {
             if (!this.destroyed && CoreSites.getCurrentSiteId() === siteId) {
                 await CoreAlerts.showError(
-                    formatIfrnErrorMessage(error, this.t('ifrn.course.error.openBlocks')),
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir a gaveta de blocos. Tente novamente.'),
                 );
             }
         } finally {
@@ -646,9 +624,14 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
             return;
         }
+        if (typeof CoreBlockHelper?.getCourseBlocks !== 'function') {
+            this.hasVisibleBlocks = false;
+
+            return;
+        }
         const seq = ++this.blocksCheckSeq;
         try {
-            const blocks = await this.courseBlocks.getCourseBlocks(courseId);
+            const blocks = await CoreBlockHelper.getCourseBlocks(courseId);
             if (this.destroyed || seq !== this.blocksCheckSeq || this.courseId !== courseId
                 || CoreSites.getCurrentSite()?.getId() !== siteId) {
                 return;
@@ -692,7 +675,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         } catch (error) {
             if (!this.destroyed) {
                 await CoreAlerts.showError(
-                    formatIfrnErrorMessage(error, this.t('ifrn.course.error.openCalendar')),
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir o calendário. Tente novamente.'),
                 );
             }
         } finally {
@@ -729,7 +712,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         } catch (error) {
             if (!this.destroyed) {
                 await CoreAlerts.showError(
-                    formatIfrnErrorMessage(error, this.t('ifrn.course.error.openDetails')),
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir os detalhes da disciplina. Tente novamente.'),
                 );
             }
         } finally {
@@ -751,7 +734,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
                 this.busy = false;
                 if (!this.destroyed) {
                     void CoreAlerts.showError(
-                        formatIfrnErrorMessage(message, this.t('ifrn.course.error.openSuapProfile')),
+                        formatIfrnErrorMessage(message, 'Não foi possível abrir o perfil no SUAP.'),
                     );
                 }
             },
@@ -772,7 +755,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         } catch (error) {
             if (!this.destroyed) {
                 await CoreAlerts.showError(
-                    formatIfrnErrorMessage(error, this.t('ifrn.course.error.logout')),
+                    formatIfrnErrorMessage(error, 'Não foi possível encerrar a sessão. Tente novamente.'),
                 );
             }
         } finally {

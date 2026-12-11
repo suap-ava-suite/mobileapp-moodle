@@ -33,7 +33,6 @@ interface ProgressWatch {
     loading: boolean;
     refreshAfterPending: boolean;
     boundOwner: string;
-    lastRouteActive?: boolean;
 }
 
 /** Adaptador de leitura. Não ativa sites, não inicia SSO, não altera conclusão nem credenciais. */
@@ -58,7 +57,7 @@ export class IfrnAcademicProgressService {
         emit: ProgressWatch['emit'],
     ): () => void {
         const watch: ProgressWatch = { courseId, siteUrl, details, emit, revision: 0,
-            loading: false, refreshAfterPending: false, boundOwner: this.readOwner(), lastRouteActive: undefined };
+            loading: false, refreshAfterPending: false, boundOwner: this.readOwner() };
         emit(unavailableProgress());
         this.watches.add(watch);
         if (this.watches.size === 1) { this.startListeners(); }
@@ -121,9 +120,7 @@ export class IfrnAcademicProgressService {
             }
             for (const watch of this.watches) {
                 const active = isProgressRoute(this.router.url, watch.details ? watch.courseId : undefined);
-                const becameActive = active && watch.lastRouteActive !== true;
-                watch.lastRouteActive = active;
-                if (!active || (!invalidateRunning && !becameActive)) { continue; }
+                if (!active) { continue; }
                 if (watch.loading) { watch.refreshAfterPending ||= invalidateRunning; continue; }
                 void this.refreshWatch(watch);
             }
@@ -204,7 +201,7 @@ export class IfrnAcademicProgressService {
 
     private startListeners(): void {
         const subscription = this.router.events.subscribe(event => {
-            if (event instanceof NavigationEnd) { this.scheduleRefresh(); }
+            if (event instanceof NavigationEnd) { this.scheduleRefresh(true); }
         });
         this.cleanups.push(() => subscription.unsubscribe());
         const observe = (event: string, callback: (data: Record<string, unknown>) => void): void => {

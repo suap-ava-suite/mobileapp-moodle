@@ -111,8 +111,10 @@
     "ifrn_course_id"
   ];
   function clearCourseSessionFlags() {
-    const epoch = Number(sessionStorage.getItem(COURSE_SESSION_EPOCH_KEY)) || 0;
-    sessionStorage.setItem(COURSE_SESSION_EPOCH_KEY, String(epoch + 1));
+    if (COURSE_SESSION_FLAGS.some((key) => sessionStorage.getItem(key) !== null)) {
+      const epoch = Number(sessionStorage.getItem(COURSE_SESSION_EPOCH_KEY)) || 0;
+      sessionStorage.setItem(COURSE_SESSION_EPOCH_KEY, String(epoch + 1));
+    }
     for (const key of COURSE_SESSION_FLAGS) {
       sessionStorage.removeItem(key);
     }
@@ -121,139 +123,6 @@
   // src/MoodleIFRN/mobilemoodle/core_mobile/oauth-profile.ts
   var OAUTH_PROFILE_KEY = "ifrn_suap_oauth_profile_v1";
   var OAUTH_PROFILE_MAX_AGE_SECONDS = 30 * 24 * 3600;
-  var PERSISTED_PROFILE_FIELDS = [
-    "nome_exibicao",
-    "show_name",
-    "nome_usual",
-    "nome_social",
-    "nome_registro",
-    "nome_completo",
-    "nome",
-    "name",
-    "display_name",
-    "foto",
-    "url_foto_150x200",
-    "url_foto_75x100",
-    "_profile_origin",
-    "_name_source"
-  ];
-  function hasSameJsonValue(stored, expected) {
-    if (!stored) {
-      return false;
-    }
-    const sortKeys = (value) => {
-      if (Array.isArray(value)) {
-        return value.map(sortKeys);
-      }
-      if (value && typeof value === "object") {
-        return Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right)).map(([key, nested]) => [key, sortKeys(nested)]));
-      }
-      return value;
-    };
-    try {
-      return JSON.stringify(sortKeys(JSON.parse(stored))) === JSON.stringify(sortKeys(expected));
-    } catch {
-      return false;
-    }
-  }
-  function sanitizePersistedProfilePhoto(value) {
-    if (typeof value !== "string" || !value.trim() || value.length > 4096 || /tokenpluginfile\.php/i.test(value)) {
-      return void 0;
-    }
-    try {
-      const url = new URL(value.trim(), "https://suap.ifrn.edu.br");
-      const trustedHosts = /* @__PURE__ */ new Set([
-        "suap.ifrn.edu.br",
-        "ava.ifrn.edu.br",
-        "academico.ava.ifrn.edu.br",
-        "presencial.ava.ifrn.edu.br",
-        "painel.ead.ifrn.edu.br"
-      ]);
-      if (url.protocol !== "https:" || url.username || url.password || !trustedHosts.has(url.hostname.toLowerCase()) || [...url.searchParams.keys()].some((key) => /^(?:token|wstoken|filesaccesskey|filetoken|access_token)$/i.test(key))) {
-        return void 0;
-      }
-      url.hash = "";
-      return url.href;
-    } catch {
-      return void 0;
-    }
-  }
-  function minimizePersistedProfile(profile) {
-    const fallbackIdentity = profile["matricula"] ?? profile["username"];
-    const identity = profileIdentity(profile) || (typeof fallbackIdentity === "string" || typeof fallbackIdentity === "number" ? String(fallbackIdentity).trim() : "");
-    const minimal = {};
-    if (identity && identity.length <= 150) {
-      minimal["identificacao"] = identity;
-    }
-    for (const key of PERSISTED_PROFILE_FIELDS) {
-      const value = profile[key];
-      if (key === "foto" || key === "url_foto_150x200" || key === "url_foto_75x100") {
-        const photo = sanitizePersistedProfilePhoto(value);
-        if (photo) {
-          minimal[key] = photo;
-        }
-      } else if (key === "_profile_origin" && typeof value === "string") {
-        try {
-          const origin = new URL(value).origin;
-          if (["https://ava.ifrn.edu.br", "https://painel.ead.ifrn.edu.br"].includes(origin)) {
-            minimal[key] = origin;
-          }
-        } catch {
-        }
-      } else if (key === "_name_source" && typeof value === "string" && value.length <= 80) {
-        minimal[key] = value;
-      } else if (typeof value === "string" && value.trim() && value.length <= 250) {
-        minimal[key] = value.trim();
-      }
-    }
-    const campus = profile["campus"];
-    if (typeof campus === "string" && campus.trim() && campus.length <= 80) {
-      minimal["campus"] = campus.trim();
-    } else if (campus && typeof campus === "object" && !Array.isArray(campus)) {
-      const sigla = campus["sigla"];
-      if (typeof sigla === "string" && sigla.trim() && sigla.length <= 20) {
-        minimal["campus"] = { sigla: sigla.trim() };
-      }
-    }
-    return minimal;
-  }
-  function sanitizePersistedDashboard(value) {
-    if (Array.isArray(value)) {
-      return value.map(sanitizePersistedDashboard);
-    }
-    if (value && typeof value === "object") {
-      const safe = {};
-      for (const [key, nested] of Object.entries(value)) {
-        if (/(?:access|refresh|ws|private)?token|password|secret|filesaccesskey/i.test(key)) {
-          continue;
-        }
-        safe[key] = sanitizePersistedDashboard(nested);
-      }
-      return safe;
-    }
-    if (typeof value !== "string") {
-      return value;
-    }
-    if (/tokenpluginfile\.php/i.test(value)) {
-      return "";
-    }
-    const redacted = value.replace(/([?&](?:wstoken|token|access_token|filesAccessKey|filetoken)=)[^&#\s"']+/gi, "$1[redacted]");
-    if (!/^https?:\/\//i.test(redacted)) {
-      return redacted;
-    }
-    try {
-      const url = new URL(redacted);
-      for (const key of [...url.searchParams.keys()]) {
-        if (/^(?:wstoken|token|access_token|refresh_token|filesaccesskey|filetoken)$/i.test(key)) {
-          url.searchParams.set(key, "[redacted]");
-        }
-      }
-      url.hash = "";
-      return url.href;
-    } catch {
-      return redacted;
-    }
-  }
   function profileIdentity(profile) {
     const value = profile["identificacao"];
     return typeof value === "string" || typeof value === "number" && Number.isSafeInteger(value) ? String(value).trim() : "";
@@ -270,37 +139,18 @@
       const value = JSON.parse(raw || "null");
       const currentUsername = sessionStorage.getItem("ifrn_username") || localStorage.getItem("ifrn_username");
       if (!value || !value.profile || typeof value.profile !== "object" || Array.isArray(value.profile) || !value.identity || profileIdentity(value.profile) !== value.identity || !Number.isFinite(value.expiresAt) || value.expiresAt <= Date.now() || currentUsername && currentUsername !== value.identity) {
-        clearOAuthProfile();
-        sessionStorage.removeItem("ifrn_painel_profile");
-        localStorage.removeItem("ifrn_painel_profile");
         return null;
       }
       if (!sessionStorage.getItem("ifrn_username")) {
         sessionStorage.setItem("ifrn_username", value.identity);
       }
-      const minimalProfile = minimizePersistedProfile(value.profile);
-      const sanitized = { ...value, profile: minimalProfile };
-      if (!hasSameJsonValue(sessionStorage.getItem(OAUTH_PROFILE_KEY), sanitized)) {
-        sessionStorage.setItem(OAUTH_PROFILE_KEY, JSON.stringify(sanitized));
+      if (raw && sessionStorage.getItem(OAUTH_PROFILE_KEY) !== raw) {
+        sessionStorage.setItem(OAUTH_PROFILE_KEY, raw);
       }
-      if (!hasSameJsonValue(localStorage.getItem(OAUTH_PROFILE_KEY), sanitized)) {
-        localStorage.setItem(OAUTH_PROFILE_KEY, JSON.stringify(sanitized));
-      }
-      const serializedProfile = JSON.stringify(minimalProfile);
-      for (const storage of [sessionStorage, localStorage]) {
-        const existingProfile = storage.getItem("ifrn_painel_profile");
-        if (existingProfile && !hasSameJsonValue(existingProfile, minimalProfile)) {
-          storage.setItem("ifrn_painel_profile", serializedProfile);
-        }
-      }
-      return { ...value, profile: minimalProfile };
+      return value;
     } catch {
       return null;
     }
-  }
-  function clearOAuthProfile() {
-    sessionStorage.removeItem(OAUTH_PROFILE_KEY);
-    localStorage.removeItem(OAUTH_PROFILE_KEY);
   }
   function readOAuthDashboard() {
     const snapshot = readOAuthProfile();
@@ -308,19 +158,18 @@
       return null;
     }
     try {
-      localStorage.removeItem("ifrn_painel_dashboard");
-      localStorage.removeItem("ifrn_painel_owner");
-      const raw = sessionStorage.getItem("ifrn_painel_dashboard");
-      const owner = sessionStorage.getItem("ifrn_painel_owner");
+      const storage = sessionStorage.getItem("ifrn_painel_dashboard") !== null ? sessionStorage : localStorage;
+      const raw = storage.getItem("ifrn_painel_dashboard");
+      const owner = storage.getItem("ifrn_painel_owner");
       if (!raw || !owner || owner.trim().toLowerCase() !== snapshot.identity.trim().toLowerCase()) {
         return null;
       }
-      const dashboard = sanitizePersistedDashboard(JSON.parse(raw));
+      const dashboard = JSON.parse(raw);
       if (!dashboard || typeof dashboard !== "object") {
         return null;
       }
       const restored = {
-        ifrn_painel_dashboard: JSON.stringify(dashboard),
+        ifrn_painel_dashboard: raw,
         ifrn_painel_owner: owner,
         ifrn_painel_profile: JSON.stringify(snapshot.profile)
       };

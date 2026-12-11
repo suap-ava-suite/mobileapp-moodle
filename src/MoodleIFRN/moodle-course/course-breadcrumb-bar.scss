@@ -43,11 +43,11 @@
 
 .ifrn-breadcrumb__home {
     display: inline-flex;
-    flex: 0 0 44px;
+    flex: 0 0 30px;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: 30px;
+    height: 30px;
     margin: 0;
     padding: 0;
     border: 0;
@@ -139,12 +139,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.ifrn-breadcrumb__link {
-    display: inline-flex;
-    min-block-size: 44px;
-    align-items: center;
 }
 
 .ifrn-breadcrumb__item:not(.ifrn-breadcrumb__item--course) .ifrn-breadcrumb__link {

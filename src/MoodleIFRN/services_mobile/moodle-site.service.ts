@@ -36,8 +36,6 @@ import {
 } from '@/MoodleIFRN/navigation/logout-transition';
 import { markNativeSuapEntryAuthenticated } from '@/MoodleIFRN/navigation/suap-entry-state';
 import { isNativeMoodleLanding } from '@/MoodleIFRN/navigation/navigation-policy';
-import { StaleCourseAlertGuard, installStaleCourseAlertGuard } from '@/MoodleIFRN/navigation/stale-course-alert-guard';
-import { CoreAlerts } from '@services/overlays/alerts';
 import { CoreNavigator, CoreRedirectPayload } from '@services/navigator';
 import { CoreSites, CoreSiteCheckResponse, CoreSitesSessionAttempt } from '@services/sites';
 import { CoreSitesFactory } from '@services/sites-factory';
@@ -47,7 +45,7 @@ import { CoreOpener } from '@static/opener';
 import { CoreUrl } from '@static/url';
 import { CoreEvents } from '@static/events';
 import { CoreLogger } from '@static/logger';
-import { installIfrnLanguageSynchronizer, useIfrnBrazilianPortuguese } from './ifrn-language';
+import { useIfrnBrazilianPortuguese } from './ifrn-language';
 import { handleIfrnSessionSSOCallback } from './ifrn-session-sso-callback';
 import { CourseOpeningAttempt } from '../navigation/course-opening-attempt';
 import {
@@ -194,9 +192,7 @@ export function resolveMoodleSiteUrl(candidate?: string | null): string {
             return IFRN_MOODLE_PRESENCIAL_URL;
         }
 
-        const isIfrnMoodleHost = host === 'ava.ifrn.edu.br' || host.endsWith('.ava.ifrn.edu.br');
-        if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')
-                || !isIfrnMoodleHost) {
+        if (url.protocol !== 'https:' && url.protocol !== 'http:') {
             return IFRN_MOODLE_PRESENCIAL_URL;
         }
 
@@ -582,9 +578,9 @@ export class MoodleSiteService {
 
     private readonly logger = CoreLogger.getInstance('MoodleSiteService');
 
-    /** Mantém as telas fora de cursos em português, sem apagar a preferência salva para cursos. */
-    preparePanelLanguage(): Promise<void> {
-        return useIfrnBrazilianPortuguese(true);
+    /** Prepara o idioma IFRN durante a tela do Painel, fora do caminho do clique no curso. */
+    prepareCourseLanguage(): Promise<void> {
+        return useIfrnBrazilianPortuguese();
     }
     private readonly authService = inject(AuthService);
     private readonly painelAva = inject(PainelAvaService);
@@ -632,18 +628,11 @@ export class MoodleSiteService {
     async returnToIfrnLogin(): Promise<void> {
         const expectedLogin = this.describeExpectedIdentity().value;
         this.clearAccountSwitchState();
-        const destination = '/login/ifrn-login';
-        const options = { reset: true, animated: false, params: { forceLogin: true, username: expectedLogin || undefined } };
-        if (CoreSites.getCurrentSite()) {
-            await CoreSites.logout({
-                forceLogout: true,
-                removeAccount: false,
-                redirectPath: destination,
-                redirectOptions: options,
-            });
-        } else {
-            await CoreNavigator.navigate(destination, options);
-        }
+        await CoreNavigator.navigate('/login/ifrn-login', {
+            reset: true,
+            animated: false,
+            params: { forceLogin: true, username: expectedLogin || undefined },
+        });
     }
 
     /**
@@ -652,18 +641,11 @@ export class MoodleSiteService {
      */
     async switchSuapAccount(): Promise<void> {
         this.clearAccountSwitchState();
-        const destination = '/login/marketplace-ifrn';
-        const options = { reset: true, animated: false, params: { forceLogin: true } };
-        if (CoreSites.getCurrentSite()) {
-            await CoreSites.logout({
-                forceLogout: true,
-                removeAccount: false,
-                redirectPath: destination,
-                redirectOptions: { reset: true, animated: false },
-            });
-        } else {
-            await CoreNavigator.navigate(destination, options);
-        }
+        await CoreNavigator.navigate('/login/marketplace-ifrn', {
+            reset: true,
+            animated: false,
+            params: { forceLogin: true },
+        });
     }
 
     /** Informa se há um processo de logout institucional em andamento. */
@@ -789,9 +771,6 @@ export class MoodleSiteService {
     private cancelledCourseId?: number;
     private cancelledOpeningForPanelCourseId?: number;
     private disposeCourseProgression?: () => void;
-    private readonly staleCourseAlerts = typeof StaleCourseAlertGuard === 'function'
-        ? new StaleCourseAlertGuard()
-        : undefined;
 
     private navigationShellInitialized = false;
     private activeLogout?: Promise<void>;
@@ -872,19 +851,10 @@ export class MoodleSiteService {
 
         this.navigationShellInitialized = true;
         document.addEventListener('ionBackButton', this.onIfrnCourseBackButton);
-        if (this.staleCourseAlerts && typeof installStaleCourseAlertGuard === 'function') {
-            installStaleCourseAlertGuard(CoreAlerts, this.staleCourseAlerts, () => ({
-                currentPath: this.router?.url || '',
-                activeOpeningCourseId: this.courseOpening?.courseId || this.sessionOpening?.courseId,
-            }));
-        }
         // O ion-back-button usa o histórico por aba do router outlet do Ionic e
         // pode revelar uma página de curso anterior após retornar ao Painel IFRN.
         // Trata o botão da barra do índice do curso antes que o Ionic desempilhe essa pilha.
         document.addEventListener('click', this.onIfrnCourseBackClick, true);
-        if (typeof installIfrnLanguageSynchronizer === 'function') {
-            installIfrnLanguageSynchronizer();
-        }
         if (typeof installQuizNavigationSwipe === 'function') {
             installQuizNavigationSwipe(document);
         }
@@ -1028,7 +998,6 @@ export class MoodleSiteService {
 
         this.cancelledCourseId = courseId;
         this.cancelledOpeningForPanelCourseId = courseId;
-        this.staleCourseAlerts?.markCancelled(courseId);
         operation.attempt.cancel();
         this.clearPendingOpenCourse();
         this.clearCourseOriginFlags();
@@ -1047,7 +1016,6 @@ export class MoodleSiteService {
         this.cancelCourseOAuthBrowser();
         void this.deleteCourseLaunchIfAvailable().catch(() => undefined);
         this.cancelledCourseId = this.courseOpening?.courseId;
-        this.staleCourseAlerts?.markCancelled(this.courseOpening?.courseId || this.sessionOpening?.courseId);
         this.courseOpening?.attempt.cancel();
         this.sessionOpening?.attempt.cancel();
         this.openingAttempt?.cancel();
@@ -1664,7 +1632,6 @@ export class MoodleSiteService {
         if (this.courseSessionQuarantined) {
             return Promise.reject(new Error('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.'));
         }
-        this.staleCourseAlerts?.clearCancelled(courseId);
         if (origin?.aborted) {
             return Promise.resolve('cancelled');
         }

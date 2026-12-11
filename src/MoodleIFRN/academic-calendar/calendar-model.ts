@@ -78,27 +78,10 @@ export type CalendarMonthView = {
 };
 
 const UTC = { timeZone: 'UTC' };
-const formatters = new Map<string, {
-    month: Intl.DateTimeFormat;
-    day: Intl.DateTimeFormat;
-    weekShort: Intl.DateTimeFormat;
-    weekFull: Intl.DateTimeFormat;
-}>();
-
-function calendarFormatters(locale = 'pt-BR') {
-    let value = formatters.get(locale);
-    if (!value) {
-        value = {
-            month: new Intl.DateTimeFormat(locale, { ...UTC, month: 'long', year: 'numeric' }),
-            day: new Intl.DateTimeFormat(locale, { ...UTC, dateStyle: 'full' }),
-            weekShort: new Intl.DateTimeFormat(locale, { ...UTC, weekday: 'short' }),
-            weekFull: new Intl.DateTimeFormat(locale, { ...UTC, weekday: 'long' }),
-        };
-        formatters.set(locale, value);
-    }
-
-    return value;
-}
+const monthFormat = new Intl.DateTimeFormat('pt-BR', { ...UTC, month: 'long', year: 'numeric' });
+const dayFormat = new Intl.DateTimeFormat('pt-BR', { ...UTC, dateStyle: 'full' });
+const weekShort = new Intl.DateTimeFormat('pt-BR', { ...UTC, weekday: 'short' });
+const weekFull = new Intl.DateTimeFormat('pt-BR', { ...UTC, weekday: 'long' });
 
 export function positiveId(value: unknown): value is number {
     return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
@@ -170,12 +153,12 @@ export function shiftCalendarMonth(month: CalendarMonth, step: -1 | 1): Calendar
     return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
 }
 
-export function calendarMonthLabel(month: CalendarMonth, locale = 'pt-BR'): string {
-    return calendarFormatters(locale).month.format(civilDate(month));
+export function calendarMonthLabel(month: CalendarMonth): string {
+    return monthFormat.format(civilDate(month));
 }
 
-export function calendarDayLabel(date: CalendarDate, locale = 'pt-BR'): string {
-    return calendarFormatters(locale).day.format(civilDate(date, date.day));
+export function calendarDayLabel(date: CalendarDate): string {
+    return dayFormat.format(civilDate(date, date.day));
 }
 
 export function sameCalendarMonth(a: CalendarMonth, b: CalendarMonth): boolean {
@@ -226,8 +209,7 @@ export function calendarEvent(
     }
     const eventCourse = positiveId(event.course?.id) ? event.course.id : undefined;
     const type = event.normalisedeventtype || event.eventtype;
-    const isOwnUserEvent = type === 'user' && (!positiveId(event.userid) || event.userid === scope.userId);
-    if ((courseId !== null && eventCourse !== courseId && !isOwnUserEvent)
+    if ((courseId !== null && eventCourse !== courseId)
         || (type === 'user' && positiveId(event.userid) && event.userid !== scope.userId)) {
         return;
     }
@@ -259,14 +241,12 @@ export function calendarMonthView(
     scope: Pick<CalendarSiteScope, 'siteUrl' | 'userId'> & Partial<Pick<CalendarSiteScope, 'siteId' | 'label'>>,
     courseId: number | null,
     plainText: (value?: string) => string,
-    locale = 'pt-BR',
 ): CalendarMonthView {
     if (!response || !Array.isArray(response.weeks) || response.date?.year !== month.year || response.date.mon !== month.month) {
         throw new Error('Resposta mensal inválida');
     }
     const startingDay = response.daynames?.[0]?.dayno;
     const first = Number.isInteger(startingDay) && startingDay >= 0 && startingDay < 7 ? startingDay : 0;
-    const { weekShort, weekFull } = calendarFormatters(locale);
     const weekdays = Array.from({ length: 7 }, (_, i) => {
         const date = new Date(Date.UTC(2024, 0, 7 + (first + i) % 7, 12));
 
@@ -306,13 +286,11 @@ export function mergeCalendarMonthViews(
     views: CalendarMonthView[],
     month: CalendarMonth,
     today: CalendarDate,
-    locale = 'pt-BR',
 ): CalendarMonthView {
     if (views.length === 1) {
         return views[0];
     }
     const base = views[0];
-    const { weekShort, weekFull } = calendarFormatters(locale);
     const weekdays = base?.weekdays ?? Array.from({ length: 7 }, (_, i) => {
         const date = new Date(Date.UTC(2024, 0, 7 + i, 12));
 

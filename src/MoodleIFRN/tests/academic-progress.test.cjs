@@ -251,17 +251,6 @@ test('retorno curso/painel durante consulta não dispara uma cascata de atualiza
     await tick(); await tick(); assert.equal(h.calls.courses.length, completed);
     assert.equal(h.snapshots.at(-1).total, 2); panel(); course();
 });
-test('NavigationEnd no mesmo curso não repete consultas; saída e retorno reativa uma atualização', async () => {
-    const h = serviceHarness(); const release = h.watch(); await tick();
-    const baseline = h.calls.courses.length;
-    h.route('/main/home/course/7/contents?section=2'); await tick();
-    assert.equal(h.calls.courses.length, baseline, 'navegação interna no curso mantém o snapshot sem nova consulta');
-    h.route('/main/home/course/7/mod/assign'); await tick();
-    assert.equal(h.calls.courses.length, baseline, 'rota de atividade fica fora do watcher de progresso');
-    h.route('/main/home/course/7/contents'); await tick();
-    assert.equal(h.calls.courses.length, baseline + 1, 'voltar ao conteúdo do curso atualiza uma vez');
-    release();
-});
 test('eventos de outro site não causam consulta nem misturam o curso de ID igual', async () => {
     const h = serviceHarness(); const release = h.watch(); await tick(); const before = h.calls.completion.length;
     h.event('COMPLETION_MODULE_VIEWED', { siteId: 'OUTRO_SITE', courseId: 7 }); await tick();
@@ -459,23 +448,18 @@ test('normalização do Painel rejeita valores inválidos sem limitar silenciosa
 test('indicador nativo só é oculto na aba ativa com o resumo IFRN, evitando duas barras', () => {
     const { JSDOM } = require('jsdom'); const source = fs.readFileSync('src/MoodleIFRN/moodle-course/moodle-course.scss', 'utf8');
     const start = source.indexOf('html.ifrn-course-context page-core-course-index:has(');
-    assert.ok(start > 0);
-    const sass = require('sass');
-    const stylesheet = sass.compile(path.resolve('src/MoodleIFRN/moodle-course/moodle-course.scss')).css;
-    assert.match(stylesheet, /html\.ifrn-course-context page-core-course-index:has\(/);
-    const css = stylesheet;
+    const rule = source.slice(start, source.indexOf('}', start) + 1);
+    assert.ok(start > 0); const css = require('sass').compileString(rule).css;
     const dom = new JSDOM(`<html class="ifrn-course-context"><head><style>${css}</style></head><body>
         <page-core-course-index><div class="core-course-header"><div class="core-course-progress"></div></div>
-        <page-core-course-contents><ifrn-course-menu><ifrn-academic-progress data-progress-context="course"></ifrn-academic-progress></ifrn-course-menu></page-core-course-contents>
+        <page-core-course-contents><ifrn-academic-progress data-progress-context="course"></ifrn-academic-progress></page-core-course-contents>
         </page-core-course-index></body></html>`);
     const win = dom.window; const bar = win.document.querySelector('.core-course-progress');
-    const academicProgress = win.document.querySelector('ifrn-academic-progress');
-    assert.equal(win.getComputedStyle(bar).display, 'block', 'o progresso nativo do cabeçalho permanece visível');
-    assert.equal(win.getComputedStyle(academicProgress).display, 'none', 'o progresso duplicado abaixo das abas é ocultado');
+    assert.equal(win.getComputedStyle(bar).display, 'none');
     win.document.querySelector('page-core-course-contents').classList.add('ion-page-hidden');
-    assert.equal(win.getComputedStyle(academicProgress).display, 'none', 'regra atual não depende do estado visual da aba');
-    academicProgress.remove();
-    assert.equal(win.getComputedStyle(bar).display, 'block'); dom.window.close();
+    assert.notEqual(win.getComputedStyle(bar).display, 'none');
+    win.document.querySelector('ifrn-academic-progress').remove();
+    assert.notEqual(win.getComputedStyle(bar).display, 'none'); dom.window.close();
 });
 test('course-menu não lê format.sections no template e evita NG0100 quando o irmão popula seções', async () => {
     const courseMenuHtml = fs.readFileSync('src/MoodleIFRN/moodle-course/course-menu.html', 'utf8');
@@ -536,7 +520,6 @@ test('course-menu não lê format.sections no template e evita NG0100 quando o i
             zoomLabel = '100%';
             colorModeLabel = 'Padrão';
             a11y = { isEnabled: () => false, zoomLevel: 100, colorMode: 'default' };
-            t(key) { return key; }
             menuEnterAnimation = () => ({});
             menuLeaveAnimation = () => ({});
             a11yEnterAnimation = () => ({});

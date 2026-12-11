@@ -397,12 +397,11 @@ test('troca SUAP exige nova entrada e não fixa a identidade antiga', async () =
 
     assert.deepEqual(h.calls, ['cancel-suap', 'dismiss-course-flow', 'clear-app-auth', 'clear-panel-session']);
     assert.equal(h.sessionStorage.getItem('ifrn_mobile_suap_error_v1'), null);
-    assert.equal(h.navigations.length, 0, 'CoreSites.logout controla o redirecionamento do site ativo');
-    assert.equal(h.logouts.length, 1);
-    assert.equal(h.logouts[0].forceLogout, true);
-    assert.equal(h.logouts[0].removeAccount, false, 'preserva as sessões Moodle salvas das demais contas/ambientes');
-    assert.equal(h.logouts[0].redirectPath, '/login/marketplace-ifrn');
-    assert.equal(h.logouts[0].redirectOptions?.reset, true);
+    assert.equal(h.navigations.length, 1);
+    assert.equal(h.navigations[0][0], '/login/marketplace-ifrn');
+    assert.equal(h.navigations[0][1].params.forceLogin, true);
+    assert.equal('username' in h.navigations[0][1].params, false);
+    assert.equal(h.logouts.length, 0, 'a troca preserva os sites Moodle salvos de cada conta');
 });
 
 test('Sair invalida operações IFRN e desativa somente o site Moodle ativo, sem excluir conta', async () => {
