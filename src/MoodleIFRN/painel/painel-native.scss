@@ -18,6 +18,8 @@
 
 }
 
+:host button { min-height: 44px; }
+
 .native-panel-frame { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 ion-content { --background: var(--dsgov-bg-gray); }
 // Cabeçalho do Painel AVA baseado no Figma. Mantém a altura no fluxo Ionic
@@ -94,10 +96,10 @@ ion-content { --background: var(--dsgov-bg-gray); }
     }
 
     &__action {
-        width: 40px;
-        min-width: 40px;
-        height: 40px;
-        min-height: 40px;
+        width: 48px;
+        min-width: 48px;
+        height: 48px;
+        min-height: 48px;
     }
 
     &__action,
@@ -452,7 +454,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
 
     .a11y-drawer__help-link {
         gap: 8px;
-        min-height: 36px;
+        min-height: 44px;
         padding: 3px 0;
         align-items: center;
         font-family: var(--dsgov-font-family, 'Rawline', sans-serif);
@@ -589,7 +591,7 @@ ion-content { --background: var(--dsgov-bg-gray); }
     display: flex;
     align-items: center;
     width: 100%;
-    min-height: 42px;
+    min-height: 44px;
     padding: 6px 4px;
     border: 0;
     border-radius: 8px;

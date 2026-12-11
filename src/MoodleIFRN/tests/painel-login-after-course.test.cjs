@@ -21,6 +21,12 @@ test('login principal retoma redirects após curso e preserva a política de coo
         _loadAfterBeforeload: url => resumedUrls.push(url),
         hide() {}, show() { shown++; }, executeScript: async () => [],
     };
+    // Módulo real, sem dependências próprias, exposto pelo require simulado do serviço.
+    const loadErrorModule = { exports: {} };
+    vm.runInNewContext(ts.transpileModule(
+        fs.readFileSync('src/MoodleIFRN/services_mobile/inappbrowser-load-error.ts', 'utf8'),
+        { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+    ).outputText, { exports: loadErrorModule.exports, console: { log() {} }, URL });
     const mocks = {
         '@angular/common/http': {},
         '@angular/core': { Injectable: () => value => value },
@@ -51,6 +57,7 @@ test('login principal retoma redirects após curso e preserva a política de coo
             consume() { return null; }
         } },
         './painel-courses': {},
+        './inappbrowser-load-error': loadErrorModule.exports,
         '../mobilemoodle/core_mobile/oauth-profile': {},
         '../mobilemoodle/core_mobile/profile-refresh': {},
     };

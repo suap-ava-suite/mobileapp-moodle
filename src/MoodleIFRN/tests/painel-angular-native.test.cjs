@@ -67,7 +67,7 @@ test('header usa dimensões e ícones do Figma sem divisor entre acessibilidade 
     assert.match(headerStyles, /flex: 0 0 35px;[\s\S]*?width: 35px;[\s\S]*?height: 40px;/);
     assert.match(headerStyles, /font-size: 16px;[\s\S]*?font-weight: 700;[\s\S]*?line-height: 13px;/);
     assert.match(headerStyles, /&__actions \{[\s\S]*?gap: 8px;/);
-    assert.match(headerStyles, /&__action \{[\s\S]*?width: 40px;[\s\S]*?height: 40px;/);
+    assert.match(headerStyles, /&__action \{[\s\S]*?width: 48px;[\s\S]*?height: 48px;[\s\S]*?min-height: 48px;/);
     assert.match(headerStyles, /&__icon--accessibility \{[\s\S]*?width: 20px;[\s\S]*?height: 20px;[\s\S]*?fa5-solid\/universal-access\.svg/);
     assert.match(headerStyles, /&__icon--help \{[\s\S]*?width: 20px;[\s\S]*?height: 20px;[\s\S]*?fa5-solid\/question\.svg/);
     assert.match(headerStyles, /&__user \{[\s\S]*?gap: 2px;[\s\S]*?min-width: 76px;[\s\S]*?padding-inline: 0;/);

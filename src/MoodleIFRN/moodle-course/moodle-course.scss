@@ -307,8 +307,8 @@ page-core-course-index ion-toolbar ion-buttons.ifrn-course-back {
 }
 
 page-core-course-index ion-toolbar .ifrn-course-back ion-back-button {
-    min-width: 44px;
-    min-height: 44px;
+    --min-width: 44px;
+    --min-height: 44px;
 }
 
 page-core-course-index ion-title h1,
@@ -1896,10 +1896,12 @@ page-addon-notifications-list .addon-notification-item ion-note ion-icon {
 }
 
 page-addon-notifications-list .mark-all-as-read ion-chip {
+    --min-height: 44px;
+    --border-radius: 999px;
+    --padding-start: 12px;
+    --padding-end: 12px;
     --background: var(--ifrn-web-menu);
     --color: var(--ifrn-primary-contrast, #fff);
-    min-height: 42px;
-    border-radius: 999px;
     box-shadow: 0 4px 12px rgba(var(--ifrn-primary-rgb, 19, 81, 180), 0.22);
 }
 
@@ -2162,11 +2164,12 @@ page-addon-mod-quiz-player > ion-header ion-buttons[slot="end"] ion-button:has(i
     --border-radius: 10px;
     --padding-start: 10px;
     --padding-end: 10px;
-    min-height: 36px;
-    min-width: 36px;
+    --min-height: 48px;
+    --min-width: 48px;
+    --padding-top: 8px;
+    --padding-bottom: 8px;
     margin-inline-end: 4px;
     border: 1px solid var(--ifrn-quiz-border);
-    border-radius: 10px;
 }
 
 /* Cabeçalhos de resumo de tentativas e resumo da prova. */
@@ -2339,7 +2342,7 @@ addon-mod-quiz-navigation-modal ion-item[aria-current="page"] {
 
 addon-mod-quiz-navigation-modal ion-footer ion-button {
     --border-radius: var(--ifrn-radius-lg, 8px);
-    min-height: 46px;
+    --min-height: 48px;
     font-weight: 700;
 }
 

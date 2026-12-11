@@ -588,7 +588,12 @@ Commit(s):</code></pre><p>Acrescente um registro cronológico conciso nesta pág
         <h2>ESLint — Vigésimo quinto lote: encerramento oficial</h2>
         <p>Na base <code>f2d246e1a</code>, as abas do Painel Angular passaram a responder às setas horizontais. O teste reproduziu a falha de foco antes da correção e passou depois. Validação: 40 testes do Painel, TypeScript, Angular e diff. O lint permaneceu em 471 erros gerais, 460 erros e 449 avisos no IFRN. O lote 24 segue separado, com 112 testes repetidos com sucesso. A próxima validação no Android deve usar uma APK que identifique a inclusão dos dois lotes. <a href="progresso-projeto.html#eslint-vigesimo-quinto-lote">Evidências e roteiro físico</a>.</p>
       </section>
-      <footer class="footer">Moodle IFRN Mobile · Continuidade entre IAs · 04/12/2026</footer>
+      <section class="doc-section searchable" id="mobile-touch-targets-20261210">
+        <h2>Próximo lote: alvos de toque</h2>
+        <p>10/12/2026 · <code>release_Interface_DsGov</code>, HEAD <code>51e104714</code>. Correções SCSS para propriedades internas de <code>ion-button</code>/<code>ion-chip</code> e alvos HTML menores que 44 px; ações circulares em 48 px. Focados: <code>painel-usability-perf.test.cjs</code> 3/3, <code>painel-angular-native.test.cjs</code> (expectativa de 48 px) aprovado e <code>ngc --noEmit</code> aprovado. A suíte inteira não concluiu: última tentativa cobriu 35/88 arquivos (30 pass, cinco fail) antes de ficar pendente em <code>help-profile-browser-race</code> (assert em <code>scripts[0]</code> indefinido e processo aberto). Falha também observada na release, não no backup.</p>
+        <p>Triagem das cinco falhas pedidas comparou worktrees de <code>origin/release/2.0.1</code> e <code>backup-antes-merge-2.0.1-2026-12-10</code>; ver resumo no progresso. Sem falha exclusiva da união identificada. Não executar build/instalação antes de aprovação. Próxima ação: conferir a aprovação para build e instalação, e depois inspecionar a WebView via <code>chrome://inspect/#devices</code> se o aparelho ainda mostrar alvos pequenos.</p>
+      </section>
+      <footer class="footer">Moodle IFRN Mobile · Continuidade entre IAs · 10/12/2026</footer>
     </main>
   </div>
   <p id="live-status" class="visually-hidden" role="status" aria-live="polite"></p>

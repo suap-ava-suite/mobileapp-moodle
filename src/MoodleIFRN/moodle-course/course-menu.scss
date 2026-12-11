@@ -5,6 +5,8 @@
     display: contents;
 }
 
+:host button { min-height: 44px; }
+
 :host(:not([data-menu-ready="true"])) { display: none; }
 
 /* Tokens iguais ao Painel AVA / DS-GOV */
