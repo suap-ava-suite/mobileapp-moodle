@@ -2,10 +2,13 @@ import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleCha
 import { createAnimation, type Animation } from '@ionic/core';
 
 import { CoreSharedModule } from '@/core/shared.module';
+import { ContextLevel } from '@/core/constants';
 import { CoreSites } from '@services/sites';
 import { CoreNavigator } from '@services/navigator';
 import { CoreAlerts } from '@services/overlays/alerts';
 import { CoreModals } from '@services/overlays/modals';
+import { CoreBlockHelper } from '@features/block/services/block-helper';
+import { CoreBlockDelegate } from '@features/block/services/block-delegate';
 import { AddonMessages } from '@addons/messages/services/messages';
 import {
     ADDON_MESSAGES_PAGE_NAME,
@@ -72,6 +75,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     a11yOpen = false;
     helpOpen = false;
     fallbackMenuOpen = false;
+    hasVisibleBlocks = false;
     busy = false;
     photoFailed = false;
     userName = 'Estudante';
@@ -93,14 +97,15 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     readonly menuLeaveAnimation = (element: HTMLElement): Animation => this.drawerAnimation(element, false, 'left');
 
     readonly a11yToggles: A11yToggle[] = [
+        { key: 'highlight_links', label: 'Destacar links', icon: 'fas-square-up-right' },
         { key: 'dyslexia_friendly', label: 'Fonte amigável a disléxicos', icon: 'fas-font' },
-        { key: 'highlight_links', label: 'Destacar links', icon: 'fas-link' },
+        { key: 'high_line_height', label: 'Linhas mais distantes', icon: 'fas-equals' },
+        { key: 'hidden_illustrative_image', label: 'Ocultar imagens ilustrativas', icon: 'fas-images' },
         { key: 'stop_animations', label: 'Parar animações', icon: 'fas-pause' },
-        { key: 'hidden_illustrative_image', label: 'Ocultar imagens ilustrativas', icon: 'fas-image' },
-        { key: 'high_line_height', label: 'Linhas mais distantes', icon: 'fas-align-left' },
     ];
 
     private destroyed = false;
+    private blocksCheckSeq = 0;
     private readonly moodleSite = inject(MoodleSiteService);
     private readonly suapProfileBrowser = inject(SuapProfileBrowserService);
     private readonly calendar = inject(IfrnCalendarNavigationService);
@@ -186,6 +191,10 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         return this.calendar.available && Number.isSafeInteger(this.courseId) && this.courseId > 0;
     }
 
+    get blocksEnabled(): boolean {
+        return this.visible && Number.isSafeInteger(this.courseId) && this.courseId > 0 && this.hasVisibleBlocks;
+    }
+
     get badgesAvailable(): boolean {
         const site = CoreSites.getCurrentSite();
 
@@ -219,9 +228,12 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
     ngOnChanges(changes: SimpleChanges): void {
         if (changes['courseId']) {
+            this.hasVisibleBlocks = false;
+            this.blocksCheckSeq++;
             this.refreshUserIdentity();
             if (this.visible) {
                 this.a11y.init();
+                void this.refreshVisibleBlocks();
             }
         }
     }
@@ -266,6 +278,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         }
 
         this.fallbackMenuOpen = true;
+        void this.refreshVisibleBlocks();
     }
 
     openAccessibility(): void {
@@ -571,6 +584,83 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
     cycleColorMode(): void {
         this.a11y.cycleColorMode();
+    }
+
+    async openCourseBlocks(): Promise<void> {
+        if (!this.blocksEnabled || this.busy || this.destroyed) {
+            return;
+        }
+        const siteId = CoreSites.getCurrentSiteId();
+        const courseId = this.courseId;
+        this.fallbackMenuOpen = false;
+        this.busy = true;
+        try {
+            const { CoreBlockSideBlocksComponent } = await import('@features/block/components/side-blocks/side-blocks');
+            if (this.destroyed || !this.visible || CoreSites.getCurrentSiteId() !== siteId || this.courseId !== courseId) {
+                return;
+            }
+            await CoreModals.openSideModal({
+                component: CoreBlockSideBlocksComponent,
+                componentProps: { contextLevel: ContextLevel.COURSE, instanceId: courseId },
+                cssClass: 'core-modal-lateral ifrn-course-block-modal',
+            });
+        } catch (error) {
+            if (!this.destroyed && CoreSites.getCurrentSiteId() === siteId) {
+                await CoreAlerts.showError(
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir a gaveta de blocos. Tente novamente.'),
+                );
+            }
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    private async refreshVisibleBlocks(): Promise<void> {
+        const courseId = this.courseId;
+        const site = CoreSites.getCurrentSite();
+        const siteId = site?.getId() || '';
+        if (!this.visible || !siteId || !Number.isSafeInteger(courseId) || courseId <= 0) {
+            this.hasVisibleBlocks = false;
+
+            return;
+        }
+        if (typeof CoreBlockHelper?.getCourseBlocks !== 'function') {
+            this.hasVisibleBlocks = false;
+
+            return;
+        }
+        const seq = ++this.blocksCheckSeq;
+        try {
+            const blocks = await CoreBlockHelper.getCourseBlocks(courseId);
+            if (this.destroyed || seq !== this.blocksCheckSeq || this.courseId !== courseId
+                || CoreSites.getCurrentSite()?.getId() !== siteId) {
+                return;
+            }
+            const isSupported = typeof CoreBlockDelegate?.isBlockSupported === 'function'
+                ? (name: string) => CoreBlockDelegate.isBlockSupported(name)
+                : undefined;
+            this.hasVisibleBlocks = Array.isArray(blocks) && blocks.some((block) => {
+                if (!block || block.visible === false || typeof block.name !== 'string' || !block.name) {
+                    return false;
+                }
+                if (isSupported && !isSupported(block.name)) {
+                    return false;
+                }
+                if (block.name === 'html') {
+                    const raw = block.contents?.content ?? '';
+                    const text = raw.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
+                    const hasMedia = /<(?:img|iframe|video|audio|object|embed|svg)\b/i.test(raw);
+
+                    return text.length > 0 || hasMedia;
+                }
+
+                return true;
+            });
+        } catch {
+            if (!this.destroyed && seq === this.blocksCheckSeq && this.courseId === courseId) {
+                this.hasVisibleBlocks = false;
+            }
+        }
     }
 
     async openCourseCalendar(): Promise<void> {

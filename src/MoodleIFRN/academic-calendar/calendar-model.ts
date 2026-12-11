@@ -209,7 +209,8 @@ export function calendarEvent(
     }
     const eventCourse = positiveId(event.course?.id) ? event.course.id : undefined;
     const type = event.normalisedeventtype || event.eventtype;
-    if ((courseId !== null && eventCourse !== courseId)
+    const isOwnUserEvent = type === 'user' && (!positiveId(event.userid) || event.userid === scope.userId);
+    if ((courseId !== null && eventCourse !== courseId && !isOwnUserEvent)
         || (type === 'user' && positiveId(event.userid) && event.userid !== scope.userId)) {
         return;
     }

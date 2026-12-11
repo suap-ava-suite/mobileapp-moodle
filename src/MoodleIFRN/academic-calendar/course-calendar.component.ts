@@ -193,21 +193,6 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
         void this.loadMonth();
     }
 
-    currentMonth(): void {
-        if (!this.initialized() || !this.hasConnectedSites || !this.active()) {
-            return;
-        }
-        const today = calendarToday(new Date(), this.timeZone);
-        const previous = this.today();
-        const dateChanged = !sameCalendarMonth(today, previous) || today.day !== previous.day;
-        this.today.set(today);
-        const reload = dateChanged || !sameCalendarMonth(today, this.selection()) || !this.monthView();
-        this.selection.update(selection => ({ ...selection, ...today }));
-        if (reload) {
-            void this.loadMonth(dateChanged && this.isOnline());
-        }
-    }
-
     selectDay(day: number): void {
         if (this.monthView()?.days.some(date => date.day === day) && this.active()) {
             this.selection.update(selection => ({ ...selection, day }));

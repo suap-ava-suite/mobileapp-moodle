@@ -61,6 +61,7 @@ export class CoreRemindersService {
     static readonly DEFAULT_NOTIFICATION_TIME_CHANGED = REMINDERS_DEFAULT_NOTIFICATION_TIME_CHANGED;
 
     protected remindersTables: LazyMap<AsyncInstance<CoreDatabaseTable<CoreReminderDBRecord>>>;
+    protected pendingReminderAdds = new Map<string, Promise<void>>();
 
     constructor() {
         this.remindersTables = lazyMap(
@@ -118,11 +119,44 @@ export class CoreRemindersService {
     async addReminder(reminder: CoreReminderData, siteId?: string): Promise<void> {
         siteId ??= CoreSites.getCurrentSiteId();
 
-        const reminderId = await this.remindersTables[siteId].insert(reminder);
+        const key = `${siteId}#${reminder.component}#${reminder.instanceId}#${reminder.timebefore}`;
+        const previous = this.pendingReminderAdds.get(key) ?? Promise.resolve();
 
-        const reminderRecord: CoreReminderDBRecord = Object.assign(reminder, { id: reminderId });
+        const task = previous
+            .catch(() => undefined)
+            .then(async () => {
+                const existing = await this.remindersTables[siteId].getMany({
+                    component: reminder.component,
+                    instanceId: reminder.instanceId,
+                    timebefore: reminder.timebefore,
+                });
 
-        await this.scheduleNotification(reminderRecord, siteId);
+                if (existing.length > 0) {
+                    const existingRecord: CoreReminderDBRecord = Object.assign({}, existing[0], reminder, {
+                        id: existing[0].id,
+                    });
+
+                    await this.remindersTables[siteId].update(existingRecord, { id: existingRecord.id });
+                    await this.scheduleNotification(existingRecord, siteId);
+
+                    return;
+                }
+
+                const reminderId = await this.remindersTables[siteId].insert(reminder);
+                const reminderRecord: CoreReminderDBRecord = Object.assign({}, reminder, { id: reminderId });
+
+                await this.scheduleNotification(reminderRecord, siteId);
+            });
+
+        this.pendingReminderAdds.set(key, task);
+
+        try {
+            await task;
+        } finally {
+            if (this.pendingReminderAdds.get(key) === task) {
+                this.pendingReminderAdds.delete(key);
+            }
+        }
     }
 
     /**

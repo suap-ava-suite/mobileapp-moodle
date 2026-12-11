@@ -22,7 +22,25 @@ import {
     GOVBR_MOBILE_UNAVAILABLE_MESSAGE, PAINEL_AVA_CONFIG, isGovBrAuthenticationUrl, isPainelAvaBrowserUrl,
 } from './painel-ava.config';
 import { GovBrRedirectHandoff } from './govbr-redirect-handoff';
+import {
+    classifyInAppBrowserLoadError,
+    type InAppBrowserLoadErrorClassification,
+    type InAppBrowserLoadErrorEvent,
+    isIosPlatform,
+    sanitizeDiagnosticUrl,
+} from './inappbrowser-load-error';
 import { PAINEL_COURSES_SCRIPT } from './painel-courses';
+
+function classifyPainelLoadError(event: unknown, isIos?: boolean): InAppBrowserLoadErrorClassification {
+    if (typeof classifyInAppBrowserLoadError === 'function') {
+        return classifyInAppBrowserLoadError(
+            event as InAppBrowserLoadErrorEvent | null | undefined,
+            isIos === undefined ? {} : { isIos },
+        );
+    }
+
+    return { code: null, domain: 'unknown', ignorable: false, reason: 'real-error' };
+}
 import { hasOAuthProfileMode, readOAuthDashboard, readOAuthProfile } from '../mobilemoodle/core_mobile/oauth-profile';
 import { COURSE_SESSION_EPOCH_KEY } from '../mobilemoodle/core_mobile/course-session-flags';
 import { hasVerifiedSuapDisplayName, preferVerifiedSuapDisplayName, refreshSavedProfileNames }
@@ -79,6 +97,7 @@ export interface PainelAvaV1Result {
 
 const REQUEST_TIMEOUT_MS = 20000;
 const SUAP_DISPLAY_NAME_TIMEOUT_MS = 8000;
+const CANCEL_RECOVERY_TIMEOUT_MS = 10000;
 const PAINEL_TOKEN_KEY = 'ifrn_painel_token';
 const PAINEL_PROFILE_KEY = 'ifrn_painel_profile';
 const JWT_SHAPE = /^[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+$/;
@@ -484,6 +503,7 @@ export class PainelAvaService {
     private courseSsoBrowserLeaseCount = 0;
     private enrolmentSequence = 0;
     private enrolmentController?: AbortController;
+    private authBrowserAttemptSequence = 0;
     private readonly govBrRedirectHandoff = new GovBrRedirectHandoff();
 
     /** Consome uma vez o redirect HTTPS recebido do SUAP, sem persistir parâmetros OAuth. */
@@ -624,7 +644,12 @@ export class PainelAvaService {
                 }
             }));
             subscriptions.push(browser.on('exit').subscribe(() => finish(false)));
-            subscriptions.push(browser.on('loaderror').subscribe(() => finish(false)));
+            subscriptions.push(browser.on('loaderror').subscribe(event => {
+                if (classifyPainelLoadError(event).ignorable) {
+                    return;
+                }
+                finish(false);
+            }));
         }).catch(() => false).finally(() => {
             this.profileRefresh = undefined;
             this.cancelProfileRefresh = undefined;
@@ -642,9 +667,12 @@ export class PainelAvaService {
         readOnly?: boolean;
         verifySuapDisplayName?: boolean;
         preferGovBr?: boolean;
+        cancelRecoveryTimeoutMs?: number;
+        isIos?: boolean;
     } = {}): Observable<PainelAvaV1Result> {
         return new Observable<PainelAvaV1Result>((subscriber) => {
             this.govBrRedirectHandoff.clear();
+            const attemptId = ++this.authBrowserAttemptSequence;
             const browserFlowStartedAt = performance.now();
             const baseUrl = PAINEL_AVA_CONFIG.baseUrl.replace(/\/$/, '');
             const diariosPath = PAINEL_AVA_CONFIG.diariosPath;
@@ -652,6 +680,7 @@ export class PainelAvaService {
             const diariosUrl = `${baseUrl}${diariosPath}${query}`;
             const suapOrigin = SUAP_ORIGIN;
             let finished = false;
+            const isCurrentAttempt = (): boolean => !finished && attemptId === this.authBrowserAttemptSequence;
             let probing = false;
             let painelHidden = true;
             let hasEnteredSuapAuthentication = false;
@@ -660,6 +689,13 @@ export class PainelAvaService {
             let awaitingSuapIdentity = false;
             let probingSuapIdentity = false;
             let displayNameTimeout: ReturnType<typeof setTimeout> | undefined;
+            let cancelRecoveryTimeout: ReturnType<typeof setTimeout> | undefined;
+            const clearCancelRecoveryTimeout = (): void => {
+                if (cancelRecoveryTimeout) {
+                    clearTimeout(cancelRecoveryTimeout);
+                    cancelRecoveryTimeout = undefined;
+                }
+            };
             let pendingRaw: unknown = null;
             let pendingProfile: Record<string, unknown> | null = null;
             let pendingProbeLog: unknown[] = [];
@@ -724,6 +760,7 @@ export class PainelAvaService {
                 if (!painelHidden) {
                     return;
                 }
+                clearCancelRecoveryTimeout();
                 painelHidden = false;
                 suapVisibleStartedAt ??= performance.now();
                 try {
@@ -755,7 +792,26 @@ export class PainelAvaService {
                 finished = true;
                 awaitingSuapIdentity = false;
                 clearTimeout(displayNameTimeout);
+                clearCancelRecoveryTimeout();
                 subscriber.error(new Error(message));
+            };
+
+            const armCancelRecoveryTimeout = (): void => {
+                if (!painelHidden || !isCurrentAttempt() || cancelRecoveryTimeout) {
+                    return;
+                }
+                const recoveryMs = options.cancelRecoveryTimeoutMs ?? CANCEL_RECOVERY_TIMEOUT_MS;
+                cancelRecoveryTimeout = setTimeout(() => {
+                    cancelRecoveryTimeout = undefined;
+                    if (!isCurrentAttempt()) {
+                        return;
+                    }
+                    if (displayNameTimeout) {
+                        finishWithDashboard(pendingRaw, pendingProfile, pendingProbeLog);
+                    } else {
+                        finishWithError('Não foi possível carregar o login SUAP. Verifique sua conexão e tente novamente.');
+                    }
+                }, recoveryMs);
             };
 
             const hasCordova = typeof window !== 'undefined'
@@ -784,9 +840,10 @@ export class PainelAvaService {
 
             const beforeLoadSubscription = browser.on('beforeload').subscribe((event) => {
                 const url = event.url || '';
-                if (!url || finished) {
+                if (!url || !isCurrentAttempt()) {
                     return;
                 }
+                clearCancelRecoveryTimeout();
                 if (displayNameTimeout && !url.startsWith(`${suapOrigin}/`)) {
                     finishWithDashboard(pendingRaw, pendingProfile, pendingProbeLog);
 
@@ -852,6 +909,7 @@ export class PainelAvaService {
                 finished = true;
                 awaitingSuapIdentity = false;
                 clearTimeout(displayNameTimeout);
+                clearCancelRecoveryTimeout();
                 // eslint-disable-next-line no-console
                 console.log('[IFRN-PANEL]', JSON.stringify({
                     diariosCount: result.diariosCount,
@@ -900,6 +958,10 @@ export class PainelAvaService {
             // e mostra o SUAP apenas em loadstop, quando a página já pode ser pintada.
             // Páginas intermediárias ficam ocultas e recebem CSS antes do paint.
             const loadStartSubscription = browser.on('loadstart').subscribe((event) => {
+                if (!isCurrentAttempt()) {
+                    return;
+                }
+                clearCancelRecoveryTimeout();
                 const url = event.url || '';
                 navigationStartedAt.set(stageForUrl(url), performance.now());
 
@@ -923,6 +985,10 @@ export class PainelAvaService {
             });
 
             const loadStopSubscription = browser.on('loadstop').subscribe((event) => {
+                if (!isCurrentAttempt()) {
+                    return;
+                }
+                clearCancelRecoveryTimeout();
                 const url = event.url || '';
                 const navigationStage = stageForUrl(url);
                 const navigationStart = navigationStartedAt.get(navigationStage);
@@ -1307,7 +1373,7 @@ export class PainelAvaService {
             });
 
             const messageSubscription = browser.on('message').subscribe((event) => {
-                if (finished) {
+                if (!isCurrentAttempt()) {
                     return;
                 }
 
@@ -1366,12 +1432,35 @@ export class PainelAvaService {
             });
 
             const exitSubscription = browser.on('exit').subscribe(() => {
-                if (!finished) {
+                if (isCurrentAttempt()) {
                     finishWithError('Autenticação do Painel AVA cancelada.');
                 }
             });
 
-            const loadErrorSubscription = browser.on('loaderror').subscribe(() => {
+            const loadErrorSubscription = browser.on('loaderror').subscribe((event) => {
+                if (!isCurrentAttempt()) {
+                    return;
+                }
+                const classification = classifyPainelLoadError(event, options.isIos);
+                const url = event?.url || '';
+                const ios = options.isIos ?? (typeof isIosPlatform === 'function' && isIosPlatform());
+                // eslint-disable-next-line no-console
+                console.log('[IFRN-PANEL-IAB] loaderror', JSON.stringify({
+                    attemptId,
+                    platform: ios ? 'ios' : 'other',
+                    stage: stageForUrl(url),
+                    code: classification.code,
+                    domain: classification.domain,
+                    ignorable: classification.ignorable,
+                    reason: classification.reason,
+                    url: typeof sanitizeDiagnosticUrl === 'function' ? sanitizeDiagnosticUrl(url) : '',
+                    awaitingSuapIdentity,
+                }));
+                if (classification.ignorable) {
+                    armCancelRecoveryTimeout();
+
+                    return;
+                }
                 if (displayNameTimeout) {
                     finishWithDashboard(pendingRaw, pendingProfile, pendingProbeLog);
                 } else {
@@ -1382,13 +1471,16 @@ export class PainelAvaService {
             return () => {
                 finished = true;
                 clearTimeout(displayNameTimeout);
+                clearCancelRecoveryTimeout();
                 beforeLoadSubscription.unsubscribe();
                 loadStartSubscription.unsubscribe();
                 loadStopSubscription.unsubscribe();
                 messageSubscription.unsubscribe();
                 exitSubscription.unsubscribe();
                 loadErrorSubscription.unsubscribe();
-                CoreOpener.closeInAppBrowser();
+                if (attemptId === this.authBrowserAttemptSequence) {
+                    CoreOpener.closeInAppBrowser();
+                }
             };
         }).pipe(timeout({
             each: 300000,
@@ -1655,7 +1747,12 @@ export class PainelAvaService {
                     fail('Autoinscrição cancelada.');
                 }
             });
-            const errorSubscription = browser.on('loaderror').subscribe(() => fail('Não foi possível conectar ao Painel AVA.'));
+            const errorSubscription = browser.on('loaderror').subscribe((event) => {
+                if (classifyPainelLoadError(event).ignorable) {
+                    return;
+                }
+                fail('Não foi possível conectar ao Painel AVA.');
+            });
 
             return () => {
                 finished = true;

@@ -36,6 +36,8 @@ import {
 } from '@/MoodleIFRN/navigation/logout-transition';
 import { markNativeSuapEntryAuthenticated } from '@/MoodleIFRN/navigation/suap-entry-state';
 import { isNativeMoodleLanding } from '@/MoodleIFRN/navigation/navigation-policy';
+import { StaleCourseAlertGuard, installStaleCourseAlertGuard } from '@/MoodleIFRN/navigation/stale-course-alert-guard';
+import { CoreAlerts } from '@services/overlays/alerts';
 import { CoreNavigator, CoreRedirectPayload } from '@services/navigator';
 import { CoreSites, CoreSiteCheckResponse, CoreSitesSessionAttempt } from '@services/sites';
 import { CoreSitesFactory } from '@services/sites-factory';
@@ -771,6 +773,9 @@ export class MoodleSiteService {
     private cancelledCourseId?: number;
     private cancelledOpeningForPanelCourseId?: number;
     private disposeCourseProgression?: () => void;
+    private readonly staleCourseAlerts = typeof StaleCourseAlertGuard === 'function'
+        ? new StaleCourseAlertGuard()
+        : undefined;
 
     private navigationShellInitialized = false;
     private activeLogout?: Promise<void>;
@@ -851,6 +856,12 @@ export class MoodleSiteService {
 
         this.navigationShellInitialized = true;
         document.addEventListener('ionBackButton', this.onIfrnCourseBackButton);
+        if (this.staleCourseAlerts && typeof installStaleCourseAlertGuard === 'function') {
+            installStaleCourseAlertGuard(CoreAlerts, this.staleCourseAlerts, () => ({
+                currentPath: this.router?.url || '',
+                activeOpeningCourseId: this.courseOpening?.courseId || this.sessionOpening?.courseId,
+            }));
+        }
         // O ion-back-button usa o histórico por aba do router outlet do Ionic e
         // pode revelar uma página de curso anterior após retornar ao Painel IFRN.
         // Trata o botão da barra do índice do curso antes que o Ionic desempilhe essa pilha.
@@ -998,6 +1009,7 @@ export class MoodleSiteService {
 
         this.cancelledCourseId = courseId;
         this.cancelledOpeningForPanelCourseId = courseId;
+        this.staleCourseAlerts?.markCancelled(courseId);
         operation.attempt.cancel();
         this.clearPendingOpenCourse();
         this.clearCourseOriginFlags();
@@ -1016,6 +1028,7 @@ export class MoodleSiteService {
         this.cancelCourseOAuthBrowser();
         void this.deleteCourseLaunchIfAvailable().catch(() => undefined);
         this.cancelledCourseId = this.courseOpening?.courseId;
+        this.staleCourseAlerts?.markCancelled(this.courseOpening?.courseId || this.sessionOpening?.courseId);
         this.courseOpening?.attempt.cancel();
         this.sessionOpening?.attempt.cancel();
         this.openingAttempt?.cancel();
@@ -1632,6 +1645,7 @@ export class MoodleSiteService {
         if (this.courseSessionQuarantined) {
             return Promise.reject(new Error('Resultado da publicação Moodle desconhecido. Reinicie para recuperar a sessão.'));
         }
+        this.staleCourseAlerts?.clearCancelled(courseId);
         if (origin?.aborted) {
             return Promise.resolve('cancelled');
         }

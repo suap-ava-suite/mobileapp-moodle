@@ -11,8 +11,8 @@ const root = path.join(__dirname, '..');
 const file = path.join(root, 'services_mobile', 'ifrn-language.ts');
 const text = fs.readFileSync(file, 'utf8');
 const sha256 = content => createHash('sha256').update(content).digest('hex');
-const orderedPairsHash = 'f094921b382d320df72cdad5e2d42d5695a4a3853fc8f65639aee85e61a0611d';
-const androidJsonHash = '3ccb742c306801fca4721e43d1b882d5f60b3cfdd57803fe0a199e912960d733';
+const orderedPairsHash = '6b54855f64bc7623a445b78ff4fb6913c45e5e583d9c20f0b3759f4cc046120a';
+const androidJsonHash = 'b490a0c1752d14e5b0845a380d6451a77d9106a61beb2c8c9611276ef91cc6e5';
 
 const asSource = properties => `const IFRN_PT_BR = { ${properties} };`;
 
@@ -36,6 +36,12 @@ test('the real catalog preserves its unique entries and both reference hashes', 
     assert.equal(new Set(entries.map(([key]) => key)).size, entries.length);
     assert.equal(sha256(JSON.stringify(entries)), orderedPairsHash);
     assert.equal(sha256(JSON.stringify(Object.fromEntries(entries))), androidJsonHash);
+
+    const catalog = Object.fromEntries(entries);
+    assert.equal(catalog['core.confirmleavepagetitle'], 'Sair da página?');
+    assert.equal(catalog['core.confirmleavepagedescription'], 'Alterações não salvas serão perdidas.');
+    assert.equal(catalog['core.leave'], 'Sair');
+    assert.equal(catalog['addon.calendar.monthlyview'], 'Visão mensal');
 });
 
 test('single and double quoted fixtures preserve Unicode, escapes, whitespace, empty text and placeholders', () => {

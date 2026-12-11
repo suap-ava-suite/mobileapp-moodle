@@ -596,6 +596,20 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
     border-bottom: 1px solid #cccccc;
     padding: 10px 0;
     box-shadow: none;
+    overflow: hidden;
+
+    /* Mantém o nome da disciplina fixo no lugar e tamanho originais ao rolar,
+     * sem o floating-title do Moodle encolhendo/cortando palavras. */
+    .collapsible-header-floating-title {
+        display: none !important;
+    }
+
+    .collapsible-header-original-title {
+        opacity: calc(1 - var(--collapsible-header-progress, 0)) !important;
+        visibility: visible !important;
+        pointer-events: auto;
+        user-select: text;
+    }
 
     ion-item.core-format-progress-list {
         --background: transparent;
@@ -728,16 +742,6 @@ html.ifrn-course-context page-core-course-index:has(> .core-course-header .core-
     page-core-course-contents ifrn-course-menu ifrn-academic-progress {
         display: none;
     }
-}
-
-/* Suspende somente as animações simultâneas de altura dos acordeões durante
- * Expandir tudo / Recolher tudo em lote, evitando travadas na WebView Android. */
-html.ifrn-course-bulk-toggling page-core-course-contents ion-accordion,
-html.ifrn-course-bulk-toggling page-core-course-contents ion-accordion::part(content),
-html.ifrn-course-bulk-toggling page-core-course-contents ion-accordion::part(header) {
-    --transition: none;
-    transition: none !important;
-    animation: none !important;
 }
 
 /* Modo escuro para o banner da disciplina DSGOV */
@@ -885,22 +889,25 @@ page-core-course-index .core-tabs-bar ion-button.arrow-button {
 }
 
 /* Ao rolar o conteúdo do curso para baixo (CoreCollapsibleHeaderDirective),
- * recolhe também a barra de abas (Course/Conteúdos, Participantes, Notas)
- * e o respiro do banner para deixar o centro da tela livre para o conteúdo.
+ * recolhe continuamente a barra de abas (Course/Conteúdos, Participantes, Notas)
+ * acompanhando o movimento do dedo (--collapsible-header-progress de 0 a 1),
+ * sem degrau brusco nem puxão forçado.
  * Nas demais abas (Participantes, Notas, Competências), o Moodle desabilita
  * o collapsible (`.collapsible-header-page-is-disabled` + `is-collapsed`)
  * apenas para ocultar o banner — a barra de abas deve permanecer visível. */
-html.ifrn-course-context page-core-course-index > .core-course-header {
-    transition: padding 180ms ease, border-color 180ms ease;
-}
+html.ifrn-course-context page-core-course-index.collapsible-header-page-is-active:not(.collapsible-header-page-is-disabled) {
+    core-tabs-outlet {
+        --height: calc(38px * (1 - var(--collapsible-header-progress, 0)));
+        padding-top: calc(10px * (1 - var(--collapsible-header-progress, 0)));
+    }
 
-html.ifrn-course-context page-core-course-index core-tabs-outlet {
-    transition: padding 180ms ease;
-}
-
-html.ifrn-course-context page-core-course-index ion-tab-bar.core-tabs-bar,
-html.ifrn-course-context page-core-course-index .core-tabs-bar {
-    transition: height 180ms ease, opacity 140ms ease, border-color 180ms ease;
+    ion-tab-bar.core-tabs-bar,
+    .core-tabs-bar {
+        height: calc(38px * (1 - var(--collapsible-header-progress, 0)));
+        min-height: 0;
+        overflow: hidden;
+        opacity: calc(1 - var(--collapsible-header-progress, 0));
+    }
 }
 
 html.ifrn-course-context page-core-course-index.collapsible-header-page-is-collapsed > .core-course-header {
@@ -925,24 +932,6 @@ html.ifrn-course-context page-core-course-index.collapsible-header-page-is-colla
         overflow: hidden;
         opacity: 0;
         pointer-events: none;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    html.ifrn-course-context page-core-course-index > .core-course-header,
-    html.ifrn-course-context page-core-course-index core-tabs-outlet,
-    html.ifrn-course-context page-core-course-index ion-tab-bar.core-tabs-bar,
-    html.ifrn-course-context page-core-course-index .core-tabs-bar {
-        transition: none;
-    }
-}
-
-html.ifrn-course-context body.stop_animations {
-    page-core-course-index > .core-course-header,
-    page-core-course-index core-tabs-outlet,
-    page-core-course-index ion-tab-bar.core-tabs-bar,
-    page-core-course-index .core-tabs-bar {
-        transition: none;
     }
 }
 
@@ -1441,6 +1430,22 @@ html.ifrn-course-context page-core-course-contents core-block-side-blocks-button
     display: none !important;
 }
 
+/* Oculta o rodapé nativo de navegação Anterior/Próxima seção (Unidade 1, 2, 3...) no curso.
+ * CoreDom.slotOnContent move [collapsible-footer] para fora de core-course-format (filho direto de ion-content),
+ * portanto o seletor precisa mirar [collapsible-footer]:has(.core-course-section-nav-buttons). */
+html.ifrn-course-context [collapsible-footer]:has(.core-course-section-nav-buttons),
+html.ifrn-course-context .core-course-section-nav-buttons,
+html.ifrn-course-context page-core-course-index core-course-format [collapsible-footer],
+html.ifrn-course-context page-core-course-contents core-course-format [collapsible-footer] {
+    display: none !important;
+}
+
+html.ifrn-course-context page-core-course-contents ion-content.has-collapsible-footer {
+    --core-collapsible-footer-max-height: 0px !important;
+    --core-collapsible-footer-height: 0px !important;
+    --padding-bottom: 0px;
+}
+
 /* Menu lateral esquerdo — igual Painel AVA (.ava-menu) */
 ion-modal.ifrn-ava-side-modal--left {
     --width: min(380px, 100vw);
@@ -1639,7 +1644,11 @@ body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--a11y {
     .ifrn-ava-a11y__title, .ifrn-ava-a11y__title ion-icon { color: #ff0; }
     .ifrn-ava-sidebar__divider { background: #777; }
     .ifrn-ava-nav-btn small { color: #ddd; }
-    .ifrn-ava-nav-btn:hover { background: #222; }
+    .ifrn-ava-nav-btn:hover:not(:disabled) { background: #222; }
+    .ifrn-ava-nav-btn:disabled,
+    .ifrn-ava-nav-btn:disabled ion-icon,
+    .ifrn-course-a11y-drawer__item:disabled,
+    .ifrn-course-a11y-drawer__item:disabled ion-icon { color: #999; opacity: 1; }
 }
 
 /* =========================================================

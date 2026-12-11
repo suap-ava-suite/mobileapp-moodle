@@ -427,9 +427,15 @@ test('alternar os dois gatilhos mantém o foco correto e deixa os cards disponí
 
 test('SCSS do filtro recolhe a altura no fluxo e respeita movimento reduzido', () => {
     const css = require('sass').compile(path.join(root, 'painel/painel-native.scss')).css;
+    const html = fs.readFileSync(path.join(root, 'painel/painel-native.html'), 'utf8');
     assert.match(css, /\.native-filter-panel\s*\{[^}]*grid-template-rows: 0fr[^}]*pointer-events: none/);
     assert.match(css, /\.native-filter-panel\.is-open\s*\{[^}]*grid-template-rows: 1fr/);
     assert.match(css, /\.native-filter-panel__clip\s*\{[^}]*min-block-size: 0[^}]*overflow: clip/);
+    assert.match(css, /\.native-filter-panel \.sidebar-modal__header\s*\{[^}]*border-bottom:\s*0/);
+    assert.match(css, /\.native-filter-panel \.native-filter-actions\s*\{[^}]*border-block-start:\s*0/);
+    assert.match(css, /\.native-filter-panel \.native-filter-actions \.modal-content-body-filter-clear\s*\{[^}]*background:\s*var\(--dsgov-bg-white\)[^}]*color:\s*var\(--dsgov-blue-70\)[^}]*border-color:\s*var\(--dsgov-blue-70\)/);
+    assert.doesNotMatch(css, /modal-content-body-filter-clear[^}]*danger-dark/);
+    assert.match(html, /class="modal-content-body-filter-clear"[^>]*>Limpar<\/button>/);
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.native-filter-panel\s*\{\s*transition: none/);
     assert.match(css, /--dsgov-blue-70/);
     assert.match(css, /min-block-size: 44px/);

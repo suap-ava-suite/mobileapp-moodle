@@ -2,6 +2,7 @@
 import { inject, Injectable, NgZone } from '@angular/core';
 import { CoreOpener } from '@static/opener';
 import { GovBrBrowserService, isGovBrAuthorizationUrl } from './govbr-browser.service';
+import { classifyInAppBrowserLoadError, type InAppBrowserLoadErrorEvent } from './inappbrowser-load-error';
 import { PainelAvaService } from './painel-ava.service';
 
 export const SUAP_PROFILE_URL = 'https://suap.ifrn.edu.br/comum/minha_conta/';
@@ -42,7 +43,10 @@ interface BrowserAttempt {
     terminal: boolean;
     govRedirect?: string;
     releaseBrowserLease?: () => void;
+    cancelRecoveryTimer?: ReturnType<typeof setTimeout>;
 }
+
+const PROFILE_CANCEL_RECOVERY_TIMEOUT_MS = 10000;
 
 /**
  * Aceita somente navegações HTTPS do host oficial do SUAP.
@@ -177,13 +181,37 @@ export class SuapProfileBrowserService {
                 hardwareback: 'yes',
             });
 
-            this.subscribe(attempt, 'beforeload', event => this.handleNavigation(attempt, event.url, true));
-            this.subscribe(attempt, 'loadstart', event => this.handleNavigation(attempt, event.url, false));
-            this.subscribe(attempt, 'loadstop', event => this.handleLoadStop(attempt, event.url));
-            this.subscribe(attempt, 'loaderror', () => this.fail(
-                attempt,
-                `Não foi possível carregar ${page.title}. Verifique a conexão e tente novamente.`,
-            ));
+            this.subscribe(attempt, 'beforeload', event => {
+                this.clearCancelRecoveryTimer(attempt);
+                this.handleNavigation(attempt, event.url, true);
+            });
+            this.subscribe(attempt, 'loadstart', event => {
+                this.clearCancelRecoveryTimer(attempt);
+                this.handleNavigation(attempt, event.url, false);
+            });
+            this.subscribe(attempt, 'loadstop', event => {
+                this.clearCancelRecoveryTimer(attempt);
+                this.handleLoadStop(attempt, event.url);
+            });
+            this.subscribe(attempt, 'loaderror', event => {
+                if (typeof classifyInAppBrowserLoadError === 'function' && classifyInAppBrowserLoadError(event).ignorable) {
+                    if (!attempt.shown && !attempt.cancelRecoveryTimer && !attempt.terminal) {
+                        attempt.cancelRecoveryTimer = setTimeout(() => {
+                            attempt.cancelRecoveryTimer = undefined;
+                            this.fail(
+                                attempt,
+                                `Não foi possível carregar ${page.title}. Verifique a conexão e tente novamente.`,
+                            );
+                        }, PROFILE_CANCEL_RECOVERY_TIMEOUT_MS);
+                    }
+
+                    return;
+                }
+                this.fail(
+                    attempt,
+                    `Não foi possível carregar ${page.title}. Verifique a conexão e tente novamente.`,
+                );
+            });
             this.subscribe(attempt, 'exit', () => this.finish(attempt));
         } catch {
             this.fail(attempt, `Não foi possível abrir ${page.title} dentro do aplicativo.`);
@@ -212,7 +240,7 @@ export class SuapProfileBrowserService {
     private subscribe(
         attempt: BrowserAttempt,
         eventName: string,
-        callback: (event: { url: string }) => void,
+        callback: (event: InAppBrowserLoadErrorEvent & { url: string }) => void,
     ): void {
         if (!attempt.browser) {
             return;
@@ -338,7 +366,15 @@ export class SuapProfileBrowserService {
         }
     }
 
+    private clearCancelRecoveryTimer(attempt: BrowserAttempt): void {
+        if (attempt.cancelRecoveryTimer) {
+            clearTimeout(attempt.cancelRecoveryTimer);
+            attempt.cancelRecoveryTimer = undefined;
+        }
+    }
+
     private dispose(attempt: BrowserAttempt): void {
+        this.clearCancelRecoveryTimer(attempt);
         attempt.subscriptions.forEach(subscription => subscription.unsubscribe());
         attempt.subscriptions = [];
         attempt.releaseBrowserLease?.();

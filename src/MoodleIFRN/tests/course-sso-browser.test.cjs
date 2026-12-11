@@ -6,11 +6,17 @@ const test = require('node:test');
 const js = ts.transpileModule(fs.readFileSync('src/MoodleIFRN/services_mobile/course-sso-browser.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+const loadErrorHelperJs = ts.transpileModule(fs.readFileSync('src/MoodleIFRN/services_mobile/inappbrowser-load-error.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
 function setup(overrides = {}, inspect) {
+    const loadErrorHelperExports = {};
+    vm.runInNewContext(loadErrorHelperJs, { exports: loadErrorHelperExports, URL });
     const exports = {};
     const timers = new Set();
     vm.runInNewContext(js, {
         exports, URL,
+        require: id => (id === './inappbrowser-load-error' ? loadErrorHelperExports : {}),
         setTimeout: (callback, delay) => {
             const timer = setTimeout(() => {
                 timers.delete(timer);

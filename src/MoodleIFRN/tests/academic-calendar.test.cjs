@@ -95,8 +95,8 @@ test('filtro pelo ID da disciplina, Todos deste AVA, eventos do dia inteiro, sim
         event({ id: 17, course: undefined, normalisedeventtype: 'user', userid: 11 }),
     ];
     const selected = render(month(feb, items)).days.at(-1).events;
-    assert.deepEqual(Array.from(selected, item => item.id), [11, 12, 13]);
-    assert.deepEqual(Array.from(selected, item => item.time), ['Dia inteiro', '', 'Até 23:59']);
+    assert.deepEqual(Array.from(selected, item => item.id), [11, 12, 13, 17]);
+    assert.deepEqual(Array.from(selected.slice(0, 3), item => item.time), ['Dia inteiro', '', 'Até 23:59']);
     assert.equal(selected[2].overdue, true);
     const all = render(month(feb, items), null).days.at(-1).events;
     assert.deepEqual(Array.from(all, item => item.id), [11, 12, 13, 14, 15, 17]);
@@ -544,6 +544,8 @@ function navigationFixture() {
         '@angular/core': { ...stubCore, inject: () => service }, '@ionic/core': {}, '@/core/shared.module': {}, '@/core/constants': {},
         '@services/sites': { CoreSites: dependencies.CoreSites }, '@services/navigator': { CoreNavigator },
         '@services/overlays/modals': { CoreModals }, '@services/overlays/alerts': { CoreAlerts },
+        '@features/block/services/block-helper': { CoreBlockHelper: { getCourseBlocks: async () => [] } },
+        '@features/block/services/block-delegate': { CoreBlockDelegate: { isBlockSupported: () => true } },
         '@addons/messages/services/messages': { AddonMessages: { isPluginEnabled: async () => true } },
         '@addons/messages/constants': {}, '@addons/notifications/constants': {},
         '../academic-progress/progress.component': {}, '../academic-calendar/calendar-navigation.service': nav, './course-accessibility': {},
@@ -707,6 +709,8 @@ test('template Angular delega sanitização ao Moodle e SCSS compila grade de se
     assert.doesNotMatch(html, /innerHTML|iframe/);
     for (const label of ['Voltar à disciplina', 'Voltar ao Painel', '@if (isPanelMode)', 'Todos os cursos',
         'aria-current', 'aria-pressed', 'role="status"', 'role="alert"']) assert.ok(html.includes(label), label);
+    assert.ok(!html.includes('Voltar ao mês atual'), 'botão Hoje removido do cabeçalho do calendário');
+    assert.ok(!html.includes('>Hoje</ion-button>'), 'texto Hoje removido do canto superior direito do calendário');
     const css = require('sass').compile(path.join(root, 'course-calendar.component.scss')).css;
     for (const declaration of ['repeat(7, minmax(0, 1fr))', 'overflow-wrap: anywhere', 'ion-safe-area', ':focus-visible',
         '.ion-palette-dark', 'prefers-reduced-motion', 'forced-colors: active', 'var(--ifrn-primary, #1351b4)',
