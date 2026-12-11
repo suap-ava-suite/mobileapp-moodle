@@ -26,12 +26,10 @@ const COURSE_SESSION_FLAGS = [
     'ifrn_course_id',
 ];
 
-/** Invalida tentativas anteriores ao logout sem apagar preferências ou sites nativos salvos. */
+/** Invalida callbacks em andamento a cada logout/troca, mesmo se flags já foram removidas. */
 export function clearCourseSessionFlags(): void {
-    if (COURSE_SESSION_FLAGS.some(key => sessionStorage.getItem(key) !== null)) {
-        const epoch = Number(sessionStorage.getItem(COURSE_SESSION_EPOCH_KEY)) || 0;
-        sessionStorage.setItem(COURSE_SESSION_EPOCH_KEY, String(epoch + 1));
-    }
+    const epoch = Number(sessionStorage.getItem(COURSE_SESSION_EPOCH_KEY)) || 0;
+    sessionStorage.setItem(COURSE_SESSION_EPOCH_KEY, String(epoch + 1));
     for (const key of COURSE_SESSION_FLAGS) {
         sessionStorage.removeItem(key);
     }

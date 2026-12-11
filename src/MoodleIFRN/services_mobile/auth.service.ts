@@ -15,6 +15,8 @@
 import { HttpBackend, HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { CoreNavigator } from '@services/navigator';
+import { CorePlatform } from '@services/platform';
+import { CoreNative } from '@features/native/services/native';
 import { Observable, firstValueFrom, map, throwError, timeout } from 'rxjs';
 import { clearCourseSessionFlags } from '../mobilemoodle/core_mobile/course-session-flags';
 import { clearOAuthProfile, hasOAuthProfileMode, OAUTH_PROFILE_KEY, readOAuthProfile, saveOAuthProfile, profileIdentity }
@@ -53,6 +55,8 @@ const REFRESH_KEY = 'ifrn_refresh_token';
 const USERNAME_KEY = 'ifrn_username';
 const JWT_SHAPE = /^[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+$/;
 const MAX_TOKEN_LENGTH = 4096;
+const SECURE_AUTH_COLLECTION = 'ifrn-suap-auth-v1';
+const SECURE_REFRESH_KEY = 'refreshToken';
 
 /**
  * API oficial do SUAP (IFRN).
@@ -129,6 +133,25 @@ export class AuthService {
 
     private readonly apiUrl = SUAP_API_URL;
     private accessToken: string | null = null;
+    private authGeneration = 0;
+    private secureStorageQueue: Promise<void> = Promise.resolve();
+
+    /** Serializa mutações do cofre para uma limpeza antiga não apagar uma sessão nova. */
+    private enqueueSecureStorage<T>(operation: () => Promise<T>): Promise<T> {
+        const result = this.secureStorageQueue.then(operation, operation);
+        this.secureStorageQueue = result.then(() => undefined, () => undefined);
+
+        return result;
+    }
+
+    private deleteSecureAuthCollection(): void {
+        if (!CorePlatform.isMobile()) {
+            return;
+        }
+        void this.enqueueSecureStorage(async () => {
+            await CoreNative.plugin('secureStorage')?.deleteCollection(SECURE_AUTH_COLLECTION);
+        }).catch(() => undefined);
+    }
 
     /**
      * Autentica com matrícula/CPF (IFRN-id) e senha do SUAP.
@@ -213,7 +236,7 @@ export class AuthService {
     }
 
     /**
-     * Mantém o access token no WebView e persiste a sessão entre aberturas.
+     * Mantém o access token somente na sessão atual do WebView.
      */
     saveToken(token: string): void {
         if (!isValidAccessToken(token)) {
@@ -224,7 +247,7 @@ export class AuthService {
 
         this.accessToken = token;
         sessionStorage.setItem(TOKEN_KEY, token);
-        localStorage.setItem(TOKEN_KEY, token);
+        localStorage.removeItem(TOKEN_KEY);
     }
 
     /**
@@ -241,11 +264,11 @@ export class AuthService {
         }
 
         sessionStorage.setItem(USERNAME_KEY, value);
-        localStorage.setItem(USERNAME_KEY, value);
+        localStorage.removeItem(USERNAME_KEY);
     }
 
     getUsername(): string | null {
-        return sessionStorage.getItem(USERNAME_KEY) || localStorage.getItem(USERNAME_KEY);
+        return sessionStorage.getItem(USERNAME_KEY);
     }
 
     /**
@@ -259,7 +282,7 @@ export class AuthService {
             return this.accessToken;
         }
 
-        const stored = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
+        const stored = sessionStorage.getItem(TOKEN_KEY);
 
         if (stored && isValidAccessToken(stored)) {
             this.accessToken = stored;
@@ -279,41 +302,159 @@ export class AuthService {
         return null;
     }
 
-    /** Guarda apenas tokens; a senha nunca é persistida. */
-    saveSession(response: AuthResponse): void {
+    /** Access token fica na sessão do WebView; refresh token usa o SecureStorage nativo. */
+    async saveSession(response: AuthResponse): Promise<void> {
         clearOAuthProfile();
         this.saveToken(response.access_token);
-        if (JWT_SHAPE.test(response.refresh_token) && response.refresh_token.length < MAX_TOKEN_LENGTH) {
-            localStorage.setItem(REFRESH_KEY, response.refresh_token);
-        } else {
+        if (!this.getToken()) {
+            return;
+        }
+        const generation = ++this.authGeneration;
+        localStorage.removeItem(REFRESH_KEY);
+        if (!this.isValidRefreshToken(response.refresh_token) || !CorePlatform.isMobile()) {
+            return;
+        }
+        const secureStorage = CoreNative.plugin('secureStorage');
+        if (!secureStorage) {
+            return;
+        }
+        try {
+            await this.enqueueSecureStorage(async () => {
+                if (generation === this.authGeneration) {
+                    await secureStorage.store({ [SECURE_REFRESH_KEY]: response.refresh_token }, SECURE_AUTH_COLLECTION);
+                }
+            });
+        } catch {
+            // Não persistir um refresh token em armazenamento web como fallback.
             localStorage.removeItem(REFRESH_KEY);
+        }
+    }
+
+    private isValidRefreshToken(token: string): boolean {
+        return typeof token === 'string' && JWT_SHAPE.test(token) && token.length < MAX_TOKEN_LENGTH;
+    }
+
+    private async readRefreshToken(): Promise<string | null> {
+        return this.readSecureRefreshToken();
+    }
+
+    /** Migra somente um refresh legado cuja identidade já foi comparada à sessão atual. */
+    private async migrateLegacyRefreshToken(legacy: string, generation: number): Promise<string | null> {
+        if (!this.isValidRefreshToken(legacy)) {
+            return this.readSecureRefreshToken();
+        }
+
+        const secureStorage = CorePlatform.isMobile() ? CoreNative.plugin('secureStorage') : null;
+        if (!secureStorage) {
+            return null;
+        }
+
+        try {
+            return await this.enqueueSecureStorage(async () => {
+                if (generation !== this.authGeneration) {
+                    return null;
+                }
+                await secureStorage.store({ [SECURE_REFRESH_KEY]: legacy }, SECURE_AUTH_COLLECTION);
+                const stored = await secureStorage.get(SECURE_REFRESH_KEY, SECURE_AUTH_COLLECTION);
+
+                return generation === this.authGeneration ? stored?.[SECURE_REFRESH_KEY] ?? null : null;
+            });
+        } catch {
+            return null;
+        }
+    }
+
+    private async readSecureRefreshToken(): Promise<string | null> {
+        const generation = this.authGeneration;
+        const secureStorage = CorePlatform.isMobile() ? CoreNative.plugin('secureStorage') : null;
+        if (!secureStorage) {
+            return null;
+        }
+        try {
+            const token = await this.enqueueSecureStorage(async () => {
+                if (generation !== this.authGeneration) {
+                    return null;
+                }
+                const stored = await secureStorage.get(SECURE_REFRESH_KEY, SECURE_AUTH_COLLECTION);
+
+                return generation === this.authGeneration ? stored?.[SECURE_REFRESH_KEY] : null;
+            });
+
+            return token && this.isValidRefreshToken(token) ? token : null;
+        } catch {
+            return null;
         }
     }
 
     /** Retoma a sessão, renovando access expirado e refresh rotacionado. */
     async restoreSession(): Promise<boolean> {
+        const generation = this.authGeneration;
         if (hasOAuthProfileMode()) {
-            return readOAuthProfile() !== null;
+            const oauthProfile = readOAuthProfile();
+            if (oauthProfile) {
+                this.accessToken = null;
+                sessionStorage.removeItem(TOKEN_KEY);
+                localStorage.removeItem(TOKEN_KEY);
+                localStorage.removeItem(REFRESH_KEY);
+                localStorage.removeItem(USERNAME_KEY);
+                this.deleteSecureAuthCollection();
+
+                return true;
+            }
+
+            return false;
         }
-        if (this.getToken()) {
-            return true;
+        const legacyUsername = localStorage.getItem(USERNAME_KEY);
+        let currentUsername = sessionStorage.getItem(USERNAME_KEY);
+        if (!currentUsername && legacyUsername) {
+            sessionStorage.setItem(USERNAME_KEY, legacyUsername);
+            currentUsername = legacyUsername;
+        }
+        const sameLegacyOwner = !!legacyUsername && !!currentUsername
+            && legacyUsername.trim().toLowerCase() === currentUsername.trim().toLowerCase();
+        const legacyAccessToken = localStorage.getItem(TOKEN_KEY);
+        const legacyRefreshToken = localStorage.getItem(REFRESH_KEY);
+        localStorage.removeItem(USERNAME_KEY);
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(REFRESH_KEY);
+
+        // Tokens legados sem dono correspondente não são adotados por uma conta já ativa.
+        if (!this.getToken() && sameLegacyOwner && legacyAccessToken && isValidAccessToken(legacyAccessToken)) {
+            this.accessToken = legacyAccessToken;
+            sessionStorage.setItem(TOKEN_KEY, legacyAccessToken);
         }
 
-        const refreshToken = localStorage.getItem(REFRESH_KEY);
+        if (this.getToken()) {
+            if (sameLegacyOwner && legacyRefreshToken) {
+                await this.migrateLegacyRefreshToken(legacyRefreshToken, generation);
+            }
+
+            return generation === this.authGeneration && !!this.getToken();
+        }
+
+        const refreshToken = sameLegacyOwner && legacyRefreshToken
+            ? await this.migrateLegacyRefreshToken(legacyRefreshToken, generation)
+            : await this.readRefreshToken();
         if (!refreshToken) {
             return false;
         }
 
         try {
             const response = await firstValueFrom(this.refresh(refreshToken));
-            this.saveSession(response);
+            if (generation !== this.authGeneration) {
+                return false;
+            }
+            await this.saveSession(response);
+            if (generation + 1 !== this.authGeneration || !this.getToken()) {
+                return false;
+            }
             const username = this.getUsername();
             if (username) {
                 this.saveUsername(username);
             }
             return true;
         } catch (error) {
-            if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 401)) {
+            if (generation === this.authGeneration && error instanceof HttpErrorResponse && (error.status === 400 || error.status === 401)) {
                 this.logout();
             }
             // Falha de rede não elimina a credencial: permite tentar novamente.
@@ -332,11 +473,13 @@ export class AuthService {
     saveOAuthSession(profile: Record<string, unknown>, expiresIn: number): void {
         saveOAuthProfile(profile, expiresIn);
         this.accessToken = null;
+        this.authGeneration++;
         sessionStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(REFRESH_KEY);
+        this.deleteSecureAuthCollection();
         this.saveUsername(profileIdentity(profile));
-        const serialized = JSON.stringify(profile);
+        const serialized = JSON.stringify(readOAuthProfile()?.profile || {});
         sessionStorage.setItem('ifrn_painel_profile', serialized);
         localStorage.setItem('ifrn_painel_profile', serialized);
     }
@@ -361,11 +504,14 @@ export class AuthService {
         sessionStorage.removeItem(OAUTH_PROFILE_KEY);
         localStorage.removeItem(OAUTH_PROFILE_KEY);
         this.accessToken = null;
+        this.authGeneration++;
         localStorage.removeItem(REFRESH_KEY);
         sessionStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(TOKEN_KEY);
         sessionStorage.removeItem(USERNAME_KEY);
         localStorage.removeItem(USERNAME_KEY);
+        sessionStorage.removeItem('ifrn_biometric_login_enabled');
+        localStorage.removeItem('ifrn_biometric_login_enabled');
         // JWT / perfil / dashboard do Painel AVA (não é wstoken Moodle).
         sessionStorage.removeItem('ifrn_painel_token');
         localStorage.removeItem('ifrn_painel_token');
@@ -376,6 +522,7 @@ export class AuthService {
         sessionStorage.removeItem('ifrn_painel_owner');
         localStorage.removeItem('ifrn_painel_owner');
         clearCourseSessionFlags();
+        this.deleteSecureAuthCollection();
     }
 
     /**
@@ -391,7 +538,7 @@ export class AuthService {
 
         if (token) {
             sessionStorage.setItem(TOKEN_KEY, token);
-            localStorage.setItem(TOKEN_KEY, token);
+            localStorage.removeItem(TOKEN_KEY);
         }
 
         void CoreNavigator.navigate('/login/painel');

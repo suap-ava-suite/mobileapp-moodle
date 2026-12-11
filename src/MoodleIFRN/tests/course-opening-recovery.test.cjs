@@ -191,6 +191,7 @@ function setup({ saved = true, navigationShell = false, acceptCourseToken } = {}
         getSites: async () => [...stored.keys()].map(id => ({ id, siteUrl })),
         createSiteID: (_url, username) => username,
         getSite: async id => stored.get(id),
+        async logout() { current = undefined; },
         async loadSite(id) { loads.push(id); current = stored.get(id); return !!current; },
     };
     const courses = { getUserCourses: async () => [{ id: courseId }, { id: otherCourseId }] };

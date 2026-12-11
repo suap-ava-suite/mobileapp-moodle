@@ -4,6 +4,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const test = require('node:test');
 const rxjs = require('rxjs');
+const { webcrypto } = require('node:crypto');
 
 test('login principal retoma redirects após curso e preserva a política de cookies', () => {
     let nativeBeforeload = 'get'; // Estado deixado pela janela anterior de curso no Android.
@@ -35,8 +36,10 @@ test('login principal retoma redirects após curso e preserva a política de coo
         './painel-ava.config': {
             GOVBR_MOBILE_UNAVAILABLE_MESSAGE: 'Gov.br usa navegador seguro.',
             isGovBrAuthenticationUrl: url => new URL(url).hostname === 'sso.acesso.gov.br',
+            isPainelAvaBrowserUrl: url => ['https://ava.ifrn.edu.br', 'https://painel.ead.ifrn.edu.br'].includes(new URL(url).origin),
             PAINEL_AVA_CONFIG: {
             baseUrl: 'https://ava.ifrn.edu.br', diariosPath: '/api/v1/diarios/',
+            browserOrigins: ['https://ava.ifrn.edu.br', 'https://painel.ead.ifrn.edu.br'],
             },
         },
         './suap-login-telemetry': {
@@ -70,17 +73,18 @@ test('login principal retoma redirects após curso e preserva a política de coo
         exports: mod.exports, require: name => {
             assert.ok(name in mocks, name);
             return mocks[name];
-        }, console: { log() {} }, URL, setTimeout, clearTimeout, performance: { now: () => 1 },
+        }, console: { log() {} }, URL, window: { crypto: webcrypto }, setTimeout, clearTimeout, performance: { now: () => 1 },
     });
     const service = new mod.exports.PainelAvaService();
     for (const reuseSession of [false, true]) {
         nativeBeforeload = 'get';
-        const subscription = service.authenticateWithBrowser({ reuseSession, readOnly: true }).subscribe();
+        const subscription = service.authenticateWithBrowser({ reuseSession, readOnly: true,
+            expectedIdentity: 'test-account' }).subscribe();
         assert.equal(nativeBeforeload, 'get', 'intercepta o redirecionamento Gov.br antes do carregamento');
         assert.equal(opened.url, 'https://ava.ifrn.edu.br/');
         assert.equal(opened.options.hidden, 'yes');
-        assert.equal(opened.options.clearcache, reuseSession ? 'no' : 'yes');
-        assert.equal(opened.options.clearsessioncache, reuseSession ? 'no' : 'yes');
+        assert.equal(opened.options.clearcache, 'no', 'não limpar cookies globais compartilhados entre contas');
+        assert.equal(opened.options.clearsessioncache, 'no', 'não limpar cookies de sessão globais');
         const normalRedirect = 'https://suap.ifrn.edu.br/o/authorize/';
         listeners.get('beforeload')({ url: normalRedirect });
         assert.equal(resumedUrls.at(-1), normalRedirect, 'redirecionamentos normais continuam no InAppBrowser');
@@ -89,7 +93,7 @@ test('login principal retoma redirects após curso e preserva a política de coo
     }
 
     let govError = '';
-    const govSubscription = service.authenticateWithBrowser({ readOnly: true }).subscribe({
+    const govSubscription = service.authenticateWithBrowser({ readOnly: true, expectedIdentity: 'test-account' }).subscribe({
         error: error => { govError = error.message; },
     });
     const suapLoginUrl = 'https://suap.ifrn.edu.br/accounts/login/';

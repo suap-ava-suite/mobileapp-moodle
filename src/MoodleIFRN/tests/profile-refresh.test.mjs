@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const code = buildSync({entryPoints:[fileURLToPath(new URL('../mobilemoodle/core_mobile/profile-refresh.ts', import.meta.url))], bundle:true,
     write:false, platform:'node', format:'cjs'}).outputFiles[0].text;
+const oauthProfileCode = buildSync({entryPoints:[fileURLToPath(new URL('../mobilemoodle/core_mobile/oauth-profile.ts', import.meta.url))], bundle:true,
+    write:false, platform:'node', format:'cjs'}).outputFiles[0].text;
 const origin = 'https://ava.ifrn.edu.br';
 const key = 'ifrn_suap_oauth_profile_v1';
 function setup(profileOrigin = origin) {
@@ -24,6 +26,9 @@ function setup(profileOrigin = origin) {
         s.setItem('ifrn_painel_dashboard',JSON.stringify({diarios:[{id:99}]}));
     }
     const context={module:{exports:{}},URL,sessionStorage,localStorage};
+    const oauthContext={module:{exports:{}},URL,sessionStorage,localStorage,Date};
+    vm.runInNewContext(oauthProfileCode,oauthContext);
+    oauthContext.module.exports.readOAuthProfile();
     vm.runInNewContext(code,context);
     const {refreshSavedProfileNames: update, preferVerifiedSuapDisplayName} = context.module.exports;
     return {update,preferVerifiedSuapDisplayName,sessionStorage,localStorage,old};
@@ -58,11 +63,11 @@ test('perfil idêntico não grava snapshots nem solicita recarregar o Painel',()
     }
     assert.equal(verified,false);
     assert.equal(sessionStorage.writes + localStorage.writes,before);
-    assert.equal(localStorage.getItem(key),saved);
+    assert.deepEqual(JSON.parse(localStorage.getItem(key)),JSON.parse(saved));
     // Repara cópia persistida ausente sem obrigar a recarregar a tela inalterada.
     localStorage.removeItem(key);
     assert.equal(update(incoming,origin+'/api/v2/usuario/info/',origin),false);
-    assert.equal(localStorage.getItem(key),saved);
+    assert.deepEqual(JSON.parse(localStorage.getItem(key)),JSON.parse(saved));
     // Uma mudança posterior ainda precisa atualizar a interface.
     assert.equal(update({...incoming,nome_usual:'Outro nome oficial'},origin+'/api/v2/usuario/info/',origin),true);
 });
@@ -143,5 +148,5 @@ test('a revalidação do AVA não sobrescreve o nome curto já confirmado pelo S
     const verified = JSON.stringify({ ...old, profile });
     for (const store of [sessionStorage, localStorage]) store.setItem(key, verified);
     assert.equal(update({ id: 7, matricula: '123', nome_usual: 'Nom Antig' }, origin + '/api/v2/usuario/info/', origin), false);
-    for (const store of [sessionStorage, localStorage]) assert.equal(store.getItem(key), verified);
+    for (const store of [sessionStorage, localStorage]) assert.deepEqual(JSON.parse(store.getItem(key)), JSON.parse(verified));
 });

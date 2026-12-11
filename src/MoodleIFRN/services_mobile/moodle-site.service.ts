@@ -194,7 +194,9 @@ export function resolveMoodleSiteUrl(candidate?: string | null): string {
             return IFRN_MOODLE_PRESENCIAL_URL;
         }
 
-        if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+        const isIfrnMoodleHost = host === 'ava.ifrn.edu.br' || host.endsWith('.ava.ifrn.edu.br');
+        if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')
+                || !isIfrnMoodleHost) {
             return IFRN_MOODLE_PRESENCIAL_URL;
         }
 
@@ -630,11 +632,18 @@ export class MoodleSiteService {
     async returnToIfrnLogin(): Promise<void> {
         const expectedLogin = this.describeExpectedIdentity().value;
         this.clearAccountSwitchState();
-        await CoreNavigator.navigate('/login/ifrn-login', {
-            reset: true,
-            animated: false,
-            params: { forceLogin: true, username: expectedLogin || undefined },
-        });
+        const destination = '/login/ifrn-login';
+        const options = { reset: true, animated: false, params: { forceLogin: true, username: expectedLogin || undefined } };
+        if (CoreSites.getCurrentSite()) {
+            await CoreSites.logout({
+                forceLogout: true,
+                removeAccount: false,
+                redirectPath: destination,
+                redirectOptions: options,
+            });
+        } else {
+            await CoreNavigator.navigate(destination, options);
+        }
     }
 
     /**
@@ -643,11 +652,18 @@ export class MoodleSiteService {
      */
     async switchSuapAccount(): Promise<void> {
         this.clearAccountSwitchState();
-        await CoreNavigator.navigate('/login/marketplace-ifrn', {
-            reset: true,
-            animated: false,
-            params: { forceLogin: true },
-        });
+        const destination = '/login/marketplace-ifrn';
+        const options = { reset: true, animated: false, params: { forceLogin: true } };
+        if (CoreSites.getCurrentSite()) {
+            await CoreSites.logout({
+                forceLogout: true,
+                removeAccount: false,
+                redirectPath: destination,
+                redirectOptions: { reset: true, animated: false },
+            });
+        } else {
+            await CoreNavigator.navigate(destination, options);
+        }
     }
 
     /** Informa se há um processo de logout institucional em andamento. */
