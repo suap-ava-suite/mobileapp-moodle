@@ -57,41 +57,18 @@
         </main>
     } @else {
     <main class="welcome">
-        <header class="welcome__header">
-            <div class="brand" aria-label="Instituto Federal do Rio Grande do Norte">
-                <span class="ifrn-mark" aria-hidden="true">
-                    <i class="ifrn-mark__dot"></i>
-                    <i class="ifrn-mark__b1"></i>
-                    <i class="ifrn-mark__b2"></i>
-                    <i class="ifrn-mark__b3"></i>
-                    <i class="ifrn-mark__b4"></i>
-                    <i class="ifrn-mark__b5"></i>
-                    <i class="ifrn-mark__b6"></i>
-                    <i class="ifrn-mark__b7"></i>
-                    <i class="ifrn-mark__b8"></i>
-                    <i class="ifrn-mark__b9"></i>
-                </span>
-                <span class="brand__name">
-                    <strong>INSTITUTO FEDERAL</strong>
-                    <small>Rio Grande do Norte</small>
-                </span>
-            </div>
-            <span class="ava-label">Painel AVA</span>
-        </header>
-
         <div class="welcome__hero">
-            <img
-                [src]="welcomeImageSrc"
-                alt="Três estudantes do IFRN estudando juntos na biblioteca"
-                fetchpriority="high" />
+            <img [src]="welcomeImageSrc" alt="Prédio do Campus de Educação a Distância do IFRN" fetchpriority="high" />
         </div>
 
         <section class="welcome__content" aria-labelledby="welcome-title">
-            <p class="welcome__eyebrow">Ambiente Virtual de Aprendizagem</p>
-            <h1 id="welcome-title">Seu aprendizado<br />continua aqui.</h1>
-            <p class="welcome__description">
-                Acesse suas disciplinas, atividades e conteúdos do IFRN em um só lugar.
-            </p>
+            <div class="welcome__intro">
+                <p class="welcome__eyebrow"><strong>AVA</strong> - Ambiente Virtual de Aprendizagem</p>
+                <h1 id="welcome-title">Seu aprendizado<br />continua aqui.</h1>
+                <p class="welcome__description">
+                    Acesse suas disciplinas, atividades e conteúdos do IFRN em um só lugar.
+                </p>
+            </div>
 
             <div class="welcome__actions" role="group" aria-label="Acesso ao AVA">
                 <ion-button
@@ -100,23 +77,18 @@
                     [disabled]="showTransition || govBrUnavailable"
                     (click)="canContinue ? continueSession() : enterAva()">
                     <span class="btn-enter__content">
-                        <span>{{ showTransition ? 'Autenticando...' : (canContinue ? continueLabel : 'Entrar no AVA') }}</span>
-                        <span class="btn-enter__arrow" aria-hidden="true">
-                            <ion-icon name="arrow-forward-outline" aria-hidden="true" />
-                        </span>
+                        <img class="btn-enter__icon" src="assets/fonts/font-awesome/solid/up-right-from-square.svg" alt="" />
+                        <span>{{ showTransition ? 'Autenticando...' : (canContinue ? continueLabel : 'Entrar') }}</span>
                     </span>
                 </ion-button>
 
+                <p class="welcome__account">Acesse com a sua conta SUAP</p>
                 @if (statusMessage) {
                     <p class="welcome__account" role="status" aria-live="polite">{{ statusMessage }}</p>
                 }
                 @if (formError) {
                     <p class="welcome__error" role="alert">{{ formError }}</p>
                 }
-                <p class="welcome__account">Acesse com sua conta SUAP</p>
-
-
-
             </div>
         </section>
 

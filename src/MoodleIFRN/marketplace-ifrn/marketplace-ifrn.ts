@@ -114,7 +114,7 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
     }
 
     readonly currentYear = new Date().getFullYear();
-    readonly welcomeImageSrc = 'mobilemoodle/static/theme/ifrn/img/alunos-ifrn-biblioteca-enhanced.webp';
+    readonly welcomeImageSrc = 'mobilemoodle/static/theme/ifrn/img/marketplace-campus-ead.png';
     readonly transitionLogoSrc = 'mobilemoodle/static/theme/ifrn/img/splash-logo.png';
 
     private readonly canContinueState = signal(false);
