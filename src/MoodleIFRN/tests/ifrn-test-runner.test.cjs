@@ -25,14 +25,15 @@ test('runner descobre suítes CJS e ESM em ordem determinística e detecta suít
 
     fs.writeFileSync(path.join(dir, 'c-stuck.test.cjs'), `
         const test = require('node:test');
-        test('travada por promise pendente', () => new Promise(() => {}));
+        setInterval(() => {}, 1000);
+        test('mantém event loop ativo até o timeout', () => new Promise(() => {}));
     `, 'utf8');
 
     const discovered = discoverSuites(dir, []).map(p => path.basename(p));
     assert.deepEqual(discovered, ['a-fail.test.cjs', 'b-esm.test.mjs', 'c-stuck.test.cjs']);
 
     const report = await runIfrnTests({
-        timeoutMs: 600,
+        timeoutMs: 1200,
         concurrency: 2,
         coverage: false,
         coverageJson: null,
