@@ -15,6 +15,8 @@ import { CoreCourseHelper, type CoreCourseModuleData } from '@features/course/se
 import { CORE_COURSE_ALL_SECTIONS_ID, CORE_COURSE_SELECT_TAB } from '@features/course/constants';
 import { CoreEventObserver, CoreEvents } from '@static/events';
 import { MoodleSiteService } from '../services_mobile/moodle-site.service';
+import { getIfrnCurrentLanguage, translateIfrnUi } from '../services_mobile/ifrn-language';
+import { getIfrnSiteHostname } from './course-site-url';
 
 export interface IfrnBreadcrumbItem {
     id: string;
@@ -30,13 +32,13 @@ interface CourseBreadcrumbMeta {
 }
 
 const TAB_LABELS: Record<string, string> = {
-    participants: 'Participantes',
-    grades: 'Notas',
-    competencies: 'Competências',
-    completion: 'Conclusão',
-    notes: 'Anotações',
-    overview: 'Atividades',
-    badges: 'Emblemas',
+    participants: 'ifrn.course.tab.participants',
+    grades: 'ifrn.course.tab.grades',
+    competencies: 'ifrn.course.tab.competencies',
+    completion: 'ifrn.course.tab.completion',
+    notes: 'ifrn.course.tab.notes',
+    overview: 'ifrn.course.tab.overview',
+    badges: 'ifrn.course.tab.badges',
 };
 
 const courseMetaCache = new Map<string, CourseBreadcrumbMeta>();
@@ -144,9 +146,14 @@ export class IfrnCourseBreadcrumbBarComponent implements OnInit, OnChanges, OnDe
     @Input() courseTitle = '';
     @Input() module?: CoreCourseModuleData;
     @Input() mode: 'course' | 'module' = 'course';
+    @Input() language: 'pt-br' | 'en' = getIfrnCurrentLanguage();
 
     items: IfrnBreadcrumbItem[] = [];
     busy = false;
+
+    t(key: string): string {
+        return translateIfrnUi(key, this.language);
+    }
 
     private courseShortname = '';
     private activeSectionId?: number;
@@ -162,9 +169,9 @@ export class IfrnCourseBreadcrumbBarComponent implements OnInit, OnChanges, OnDe
     get visible(): boolean {
         try {
             const site = CoreSites.getCurrentSite();
-            const host = new URL(site?.getURL() || '').hostname;
+            const host = getIfrnSiteHostname(site);
 
-            return !!site && !site.isLoggedOut()
+            return !!site && !!host && !site.isLoggedOut()
                 && Number.isSafeInteger(this.effectiveCourseId) && this.effectiveCourseId > 0
                 && (host === 'ava.ifrn.edu.br' || host.endsWith('.ava.ifrn.edu.br'));
         } catch {
@@ -180,6 +187,10 @@ export class IfrnCourseBreadcrumbBarComponent implements OnInit, OnChanges, OnDe
         if (this.router?.events) {
             this.routerSub = this.router.events.subscribe((event) => {
                 if (event instanceof NavigationEnd && !this.destroyed && this.mode === 'course') {
+                    const path = event.urlAfterRedirects || event.url;
+                    if (!this.navigationTargetsCurrentCourse(path)) {
+                        return;
+                    }
                     this.syncRouteContext();
                     void this.refreshTrail();
                 }
@@ -211,6 +222,11 @@ export class IfrnCourseBreadcrumbBarComponent implements OnInit, OnChanges, OnDe
     }
 
     ngOnChanges(changes: SimpleChanges): void {
+        if (changes['language'] && !changes['courseId'] && !changes['courseTitle'] && !changes['module'] && !changes['mode']) {
+            this.items = this.items.map((item) => item.kind === 'tab' && this.activeTabSegment in TAB_LABELS
+                ? { ...item, label: this.t(TAB_LABELS[this.activeTabSegment]) }
+                : item);
+        }
         if (changes['courseId'] || changes['courseTitle'] || changes['module'] || changes['mode']) {
             if (changes['courseId']) {
                 this.courseShortname = '';
@@ -323,6 +339,17 @@ export class IfrnCourseBreadcrumbBarComponent implements OnInit, OnChanges, OnDe
         }
     }
 
+    private navigationTargetsCurrentCourse(path: string): boolean {
+        const courseId = this.effectiveCourseId;
+        if (!Number.isSafeInteger(courseId) || courseId <= 0) {
+            return false;
+        }
+
+        const route = (path || '').split(/[?#]/)[0];
+
+        return new RegExp(`/course(?:/deep)*/${courseId}(?:/|$)`).test(route);
+    }
+
     private async refreshTrail(): Promise<void> {
         if (!this.visible) {
             this.items = [];
@@ -410,7 +437,7 @@ export class IfrnCourseBreadcrumbBarComponent implements OnInit, OnChanges, OnDe
 
     private resolveActiveTabLabel(): string {
         if (this.activeTabSegment in TAB_LABELS) {
-            return TAB_LABELS[this.activeTabSegment];
+            return this.t(TAB_LABELS[this.activeTabSegment]);
         }
         if (typeof document !== 'undefined') {
             const activeTab = document.querySelector(

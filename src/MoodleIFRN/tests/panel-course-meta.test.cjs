@@ -144,7 +144,7 @@ test('reads Moodle teachers for the same account and exact course without replac
         getUserId: () => 42,
         isLoggedOut: () => false,
     });
-    const { loadMoodleTeacherNames } = load('painel/painel-course-teachers.ts', {
+    const { loadMoodleTeacherNames, clearMoodleTeacherNameCache } = load('painel/painel-course-teachers.ts', {
         '../mobilemoodle/core_mobile/course-target': target,
         '@services/sites': { CoreSites: {
             getSites: async () => [
@@ -195,6 +195,54 @@ test('reads Moodle teachers for the same account and exact course without replac
     assert.equal(updated[3].teacherNames, 'Docente do diário');
     assert.equal(updated[4].teacherNames, undefined);
     assert.equal(updated[5].teacherNames, '');
+    await loadMoodleTeacherNames(model.groups.diarios, owner, () => true);
+    assert.equal(requests.length, 1, 'retornar ao Painel reutiliza o docente em cache dentro do escopo da conta/AVA/curso');
+    clearMoodleTeacherNameCache();
+    await loadMoodleTeacherNames(model.groups.diarios, owner, () => true);
+    assert.equal(requests.length, 2, 'logout/atualização explícita invalida os metadados transitórios');
+});
+
+test('bounds participant lookups while resolving teacher names for several courses', async (t) => {
+    const url = 'https://academico.ava.ifrn.edu.br';
+    const owner = 'aluno-ficticio';
+    let activeRequests = 0;
+    let maxConcurrentRequests = 0;
+    let requestCount = 0;
+    const site = {
+        getURL: () => url,
+        getInfo: () => ({ username: owner }),
+        getToken: () => 'simulated-session',
+        getUserId: () => 42,
+        isLoggedOut: () => false,
+        wsAvailable: method => method === 'core_enrol_get_enrolled_users',
+    };
+    const { loadMoodleTeacherNames } = load('painel/painel-course-teachers.ts', {
+        '../mobilemoodle/core_mobile/course-target': target,
+        '@services/sites': { CoreSites: {
+            getSites: async () => [{ id: 'academic', siteUrl: url, info: { username: owner } }],
+            getSite: async () => site,
+        } },
+        '@services/ws': { CoreWS: { call: async () => {
+            activeRequests++;
+            requestCount++;
+            maxConcurrentRequests = Math.max(maxConcurrentRequests, activeRequests);
+            await new Promise(resolve => setTimeout(resolve, 5));
+            activeRequests--;
+
+            return [{ fullname: `Docente ${requestCount}`, roles: [{ shortname: 'editingteacher' }] }];
+        } } },
+    });
+    const model = buildNativePainelModel({ diarios: Array.from({ length: 7 }, (_, index) => ({
+        id: 100 + index,
+        viewurl: `${url}/course/view.php?id=${100 + index}`,
+    })) }, null, owner);
+
+    const names = await loadMoodleTeacherNames(model.groups.diarios, owner, () => true);
+
+    assert.equal(requestCount, 7, 'cada curso autorizado sem contatos recebe sua consulta de participantes');
+    assert.equal(maxConcurrentRequests, 3, 'o pool inicia exatamente três consultas concorrentes neste cenário');
+    t.diagnostic(`consultas simultâneas observadas: ${maxConcurrentRequests}; limite configurado: 3`);
+    assert.equal(names.size, 7);
 });
 
 test('consults advertised theme, core contacts and teacher roles in order, for authorized enrolled IDs only', async () => {
@@ -324,7 +372,7 @@ test('Diários uses the exported Figma badge colors and its own compact meter sp
     assert.match(template, /diarios-badge-icon--published/);
     assert.match(diariosPageStyles, /padding:\s*4px 8px;[\s\S]*?border-radius:\s*4px;[\s\S]*?font-size:\s*0\.75rem;[\s\S]*?font-weight:\s*500;/);
     assert.match(diariosPageStyles, /\.painel-card-info-icon--academic,\s*\.painel-card-info-icon--environment,\s*\.painel-card-info-icon--open\s*\{\s*background:\s*#d4e5ff;\s*color:\s*#155bcb;\s*\}/);
-    assert.match(diariosPageStyles, /\.painel-card-details-info-published\s*\{\s*background:\s*#e3f5e1;\s*color:\s*#168821;\s*\}/);
+    assert.match(diariosPageStyles, /\.painel-card-details-info-published\s*\{\s*background:\s*#e3f5e1;\s*color:\s*#1b5e20;\s*\}/);
     assert.match(diariosPageStyles, /fa5-solid\/graduation-cap\.svg/);
     assert.match(diariosPageStyles, /fa5-solid\/check\.svg/);
     assert.match(diariosStyles, /--academic-compact-meter-gap: 13px;/);

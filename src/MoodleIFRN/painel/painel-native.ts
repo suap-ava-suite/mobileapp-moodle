@@ -208,22 +208,7 @@ export class PainelNativeComponent {
         filterPainelCourses(this.groupCourses(), this.appliedFilters(), course => this.isFavourite(course)));
 
     constructor() {
-        try {
-            const prefs: unknown = JSON.parse(localStorage.getItem('ifrn_a11y_prefs') || '{}');
-            if (prefs && typeof prefs === 'object' && !Array.isArray(prefs)) {
-                const saved = prefs as Record<string, unknown>;
-                this.accessibility.set(Object.fromEntries(
-                    this.accessibilityOptions.map(option => [option.key, saved[option.key] === true]),
-                ));
-                if ([100, 120, 130, 150, 160].includes(Number(saved['zoom_level']))) {
-                    this.fontScale.set(Number(saved['zoom_level']));
-                }
-                const colorModes = ['default', 'high_contrast', 'low_contrast', 'colorblind', 'grayscale'];
-                if (typeof saved['color_mode'] === 'string' && colorModes.includes(saved['color_mode'])) {
-                    this.colorMode.set(saved['color_mode']);
-                }
-            }
-        } catch { /* Preferências corrompidas não impedem a renderização. */ }
+        this.loadAccessibilityPreferences();
     }
 
     toggleFilters(trigger: HTMLButtonElement): void {
@@ -248,6 +233,12 @@ export class PainelNativeComponent {
     onDrawerOpened(trigger: HTMLButtonElement): void {
         this.drawerTrigger = trigger;
         this.pendingDrawerFocus = true;
+    }
+
+    openAccessibility(trigger: HTMLButtonElement): void {
+        this.loadAccessibilityPreferences();
+        this.section.set('accessibility');
+        this.onDrawerOpened(trigger);
     }
 
     onDrawerKeydown(event: Event): void {
@@ -368,7 +359,7 @@ export class PainelNativeComponent {
     }
 
     cycleZoom(): void {
-        const values = [100, 120, 130, 150, 160];
+        const values = [100, 120, 130, 150, 160, 200];
         this.fontScale.set(values[(values.indexOf(this.fontScale()) + 1) % values.length]);
         this.saveAccessibility();
     }
@@ -390,6 +381,42 @@ export class PainelNativeComponent {
             values['color_mode'] = this.colorMode();
             localStorage.setItem('ifrn_a11y_prefs', JSON.stringify(values));
         } catch { this.preferenceError.set('Não foi possível salvar as preferências de acessibilidade.'); }
+    }
+
+    private loadAccessibilityPreferences(): void {
+        const defaults = Object.fromEntries(this.accessibilityOptions.map(option => [option.key, false]));
+        this.accessibility.set(defaults);
+        this.fontScale.set(100);
+        this.colorMode.set('default');
+        this.preferenceError.set('');
+        try {
+            const saved: unknown = JSON.parse(localStorage.getItem('ifrn_a11y_prefs') || '{}');
+            if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+                if (typeof document !== 'undefined') {
+                    document.body.classList.remove('stop_animations');
+                }
+                return;
+            }
+            const preferences = saved as Record<string, unknown>;
+            this.accessibility.set(Object.fromEntries(
+                this.accessibilityOptions.map(option => [option.key, preferences[option.key] === true]),
+            ));
+            if ([100, 120, 130, 150, 160, 200].includes(Number(preferences['zoom_level']))) {
+                this.fontScale.set(Number(preferences['zoom_level']));
+            }
+            const colorModes = ['default', 'high_contrast', 'low_contrast', 'colorblind', 'grayscale'];
+            if (typeof preferences['color_mode'] === 'string' && colorModes.includes(preferences['color_mode'])) {
+                this.colorMode.set(preferences['color_mode']);
+            }
+            if (typeof document !== 'undefined') {
+                document.body.classList.toggle('stop_animations', preferences['stop_animations'] === true);
+            }
+        } catch {
+            if (typeof document !== 'undefined') {
+                document.body.classList.remove('stop_animations');
+            }
+            this.preferenceError.set('Não foi possível ler as preferências de acessibilidade.');
+        }
     }
 
     moveTabFocus(tabList: HTMLElement, index: number, step: -1 | 1, event: Event): void {

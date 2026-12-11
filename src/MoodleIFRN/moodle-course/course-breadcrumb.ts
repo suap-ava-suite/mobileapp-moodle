@@ -4,6 +4,7 @@ import { CoreNavigator } from '@services/navigator';
 import { type CoreCourseModuleData } from '@features/course/services/course-helper';
 import { IfrnCourseHeaderComponent } from './course-header';
 import { IfrnCourseBreadcrumbBarComponent } from './course-breadcrumb-bar';
+import { getIfrnSiteHostname } from './course-site-url';
 
 export {
     cleanBreadcrumbLabel,
@@ -70,9 +71,9 @@ export class IfrnCourseBreadcrumbComponent {
     get visible(): boolean {
         try {
             const site = CoreSites.getCurrentSite();
-            const host = new URL(site?.getURL() || '').hostname;
+            const host = getIfrnSiteHostname(site);
 
-            return !!site && !site.isLoggedOut()
+            return !!site && !!host && !site.isLoggedOut()
                 && Number.isSafeInteger(this.effectiveCourseId) && this.effectiveCourseId > 0
                 && (host === 'ava.ifrn.edu.br' || host.endsWith('.ava.ifrn.edu.br'));
         } catch {

@@ -11,7 +11,7 @@ const page = (diarios = [], extra = {}) => ({ diarios, autoinscricoes: [course(3
 function setup(pages, progress = { progresso: [] }) {
     const calls = [];
     const context = vm.createContext({
-        module: { exports: {} }, URL, AbortController, AbortSignal, Map, Set, setTimeout, clearTimeout,
+        module: { exports: {} }, URL, AbortController, Map, Set, setTimeout, clearTimeout,
         location: { origin: 'https://ava.ifrn.edu.br' },
         fetch: async (path, options) => {
             assert.equal(options.credentials, 'same-origin');
@@ -77,7 +77,7 @@ test('script continua autônomo após transformação async de produção e mini
     const exportsContext = vm.createContext({ module: { exports: {} } });
     vm.runInContext(production, exportsContext);
     const browser = vm.createContext({
-        URL, AbortController, AbortSignal, setTimeout, clearTimeout,
+        URL, AbortController, setTimeout, clearTimeout,
         location: { origin: 'https://ava.ifrn.edu.br' },
         fetch: async () => ({ ok: true, headers: { get: () => 'application/json' }, json: async () => ({ diarios: [] }) }),
     });

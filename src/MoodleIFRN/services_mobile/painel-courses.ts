@@ -59,11 +59,17 @@ export const PAINEL_COURSES_SCRIPT = `(async function fetchPainelCourses(endpoin
   };
   let page = 1;
   let pageRequest = request(pageUrl(page));
+  // AbortSignal.timeout() is unavailable in Safari/WKWebView 16.0–16.3.
+  // Use the same broadly supported controller pattern as the paginated reads.
+  const progressController = new AbortController();
+  const progressTimer = setTimeout(() => progressController.abort(), 2500);
   const progressRequest = fetch("/api/v1/progresso/", {
     headers: { accept: "application/json" },
     credentials: "same-origin",
-    signal: AbortSignal.timeout(2500)
-  }).then((response) => response.ok ? response.json() : null).catch(() => null);
+    signal: progressController.signal
+  }).then((response) => response.ok ? response.json() : null)
+    .catch(() => null)
+    .finally(() => clearTimeout(progressTimer));
   for (;; page++) {
     const data = await pageRequest;
     if (page === 1) {

@@ -140,7 +140,7 @@ test('Painel prewarm and first course click share one pending language change', 
     assert.equal(harness.changeCalls, 1);
 });
 
-test('explicit user language preference persists and is respected by useIfrnBrazilianPortuguese', async () => {
+test('course language preference persists while Panel entry remains Portuguese', async () => {
     const harness = loadLanguageService();
     harness.setImmediateMode();
     harness.setAccount('conta-a');
@@ -152,7 +152,16 @@ test('explicit user language preference persists and is respected by useIfrnBraz
     assert.equal(harness.currentLanguage, 'en');
     assert.equal(harness.service.getIfrnCurrentLanguage(), 'en');
 
-    // Reentrar no Painel ou abrir outro curso não sobrescreve o idioma escolhido pelo usuário.
+    // Course-to-course navigation retains the course language preference.
+    await harness.service.useIfrnBrazilianPortuguese();
+    assert.equal(harness.currentLanguage, 'en');
+
+    // Returning to the Panel switches Moodle chrome to Portuguese without changing the saved preference.
+    await harness.service.useIfrnBrazilianPortuguese(true);
+    assert.equal(harness.currentLanguage, 'pt-br');
+    assert.equal(harness.service.getIfrnCurrentLanguage(), 'en');
+
+    // Entering a course restores the selected language.
     await harness.service.useIfrnBrazilianPortuguese();
     assert.equal(harness.currentLanguage, 'en');
 
@@ -220,7 +229,7 @@ test('seeds MoodleTranslateLoader so reloadLang on AVA login/logout never wipes 
     assert.equal(harness.Translate.instant('core.grades.grades'), 'Notas');
 });
 
-test('synchronizer prevents iOS/CoreCourseForceLanguage drift to en-us and respects explicit English selection', async () => {
+test('synchronizer keeps Panel Portuguese and course screens in the selected language', async () => {
     const harness = loadLanguageService();
     harness.setImmediateMode();
     harness.setAccount('conta-a');
@@ -246,6 +255,18 @@ test('synchronizer prevents iOS/CoreCourseForceLanguage drift to en-us and respe
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(harness.currentLanguage, 'en');
     assert.equal(harness.Translate.instant('core.user.participants'), 'Participants');
+
+    // Returning to the Panel changes the core Moodle language, but not the account preference.
+    await harness.service.useIfrnBrazilianPortuguese(true);
+    assert.equal(harness.currentLanguage, 'pt-br');
+    harness.simulateExternalLangChange('en-us');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(harness.currentLanguage, 'pt-br');
+    assert.equal(harness.service.getIfrnCurrentLanguage(), 'en');
+
+    // Opening a course again restores the account's English preference.
+    await harness.service.useIfrnBrazilianPortuguese();
+    assert.equal(harness.currentLanguage, 'en');
 });
 
 test('recovers pt-BR translations if ngx-translate table was cleared while currentLanguage stayed pt-br', async () => {

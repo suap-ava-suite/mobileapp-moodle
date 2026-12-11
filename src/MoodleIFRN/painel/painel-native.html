@@ -14,7 +14,7 @@
                 <nav class="ifrn-panel-header__actions" aria-label="Ações do Painel AVA">
                     <button #a11yTrigger type="button" class="ava-header-action ifrn-panel-header__action"
                         aria-label="Acessibilidade" aria-haspopup="dialog" [attr.aria-expanded]="section() === 'accessibility'"
-                        (click)="section.set('accessibility'); onDrawerOpened(a11yTrigger)">
+                        (click)="openAccessibility(a11yTrigger)">
                         <span class="ifrn-panel-header__icon ifrn-panel-header__icon--accessibility" aria-hidden="true"></span>
                     </button>
                     <button #helpTrigger type="button" class="ava-header-action ifrn-panel-header__action"

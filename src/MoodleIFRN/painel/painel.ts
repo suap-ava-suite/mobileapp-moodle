@@ -40,7 +40,7 @@ import {
     type NativePainelModel,
 } from './painel-native-model';
 import { readOAuthProfile, type OAuthProfileSnapshot } from '../mobilemoodle/core_mobile/oauth-profile';
-import { loadMoodleTeacherNames } from './painel-course-teachers';
+import { clearMoodleTeacherNameCache, loadMoodleTeacherNames } from './painel-course-teachers';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
 import { IfrnCalendarNavigationService } from '../academic-calendar/calendar-navigation.service';
 
@@ -127,7 +127,7 @@ export class PainelPage implements OnInit, OnDestroy {
             this.painelAva.refreshSavedProfile()
                 .catch(() => false)
                 .then(updated => this.applyProfileRefresh(updated)),
-            this.moodleSite.prepareCourseLanguage().catch(() => undefined),
+            this.moodleSite.preparePanelLanguage().catch(() => undefined),
         ]);
         const oauth = readOAuthProfile();
         if (oauth && !this.painelAva.hasDashboard()) {
@@ -351,7 +351,7 @@ export class PainelPage implements OnInit, OnDestroy {
             void CorePlatform.ready()
                 .then(() => {
                     if (this.painelVisible && !this.destroyed) {
-                        return this.moodleSite.prepareCourseLanguage();
+                        return this.moodleSite.preparePanelLanguage();
                     }
 
                     return undefined;
@@ -636,6 +636,7 @@ export class PainelPage implements OnInit, OnDestroy {
         }
 
         this.logoutInProgress = true;
+        clearMoodleTeacherNameCache();
         this.painelVisible = false;
         this.clearMoodleTeacherNames();
         this.courseOpeningOrigin?.abort();

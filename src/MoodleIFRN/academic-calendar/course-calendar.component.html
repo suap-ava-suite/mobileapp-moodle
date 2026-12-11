@@ -1,17 +1,17 @@
 <ion-header>
     <ion-toolbar>
         <ion-buttons slot="start">
-            <ion-button (click)="close()" [attr.aria-label]="isPanelMode ? 'Voltar ao Painel' : 'Voltar à disciplina'">
+            <ion-button (click)="close()" [attr.aria-label]="translate(isPanelMode ? 'ifrn.calendar.backToDashboard' : 'ifrn.calendar.backToCourse')">
                 <ion-icon slot="icon-only" name="fas-arrow-left" aria-hidden="true" />
             </ion-button>
         </ion-buttons>
-        <ion-title>Calendário</ion-title>
+        <ion-title>{{ translate('ifrn.calendar.title') }}</ion-title>
     </ion-toolbar>
 </ion-header>
 
 <ion-content class="calendar-scroll">
     <ion-refresher slot="fixed" [disabled]="!initialized() || !hasConnectedSites || loading()" (ionRefresh)="refresh($event.target)">
-        <ion-refresher-content pullingText="Puxe para atualizar os eventos" />
+        <ion-refresher-content [pullingText]="translate('ifrn.calendar.pullToRefresh')" />
     </ion-refresher>
     <main class="calendar-body">
         <p class="calendar-course-name">{{ selectedCourseName() }}</p>
@@ -19,10 +19,10 @@
             <div class="calendar-controls">
                 @if (isPanelMode) {
                     <label class="calendar-filter">
-                        <span>Disciplina</span>
+                        <span>{{ translate('ifrn.calendar.course') }}</span>
                         <select #courseFilter [value]="selectedCourseKey()" [disabled]="!initialized() || !hasConnectedSites"
                             (change)="chooseCourse(courseFilter.value)">
-                            <option value="">Todos os cursos</option>
+                            <option value="">{{ translate('ifrn.calendar.allCourses') }}</option>
                             @for (course of courses(); track courseOptionValue(course)) {
                                 <option [value]="courseOptionValue(course)">
                                     {{ course.name }}@if (course.environment) { ({{ course.environment }}) }
@@ -34,27 +34,27 @@
                 @if (canCreate() && isOnline()) {
                     <ion-button class="calendar-create" size="small" fill="outline" (click)="newEvent()" [disabled]="actionPending()">
                         <ion-icon slot="start" name="fas-plus" aria-hidden="true" />
-                        Novo evento
+                        {{ translate('ifrn.calendar.newEvent') }}
                     </ion-button>
                 }
             </div>
         }
 
-        <div class="calendar-display" role="group" aria-label="Visualização do calendário">
+        <div class="calendar-display" role="group" [attr.aria-label]="translate('ifrn.calendar.viewLabel')">
             <button type="button" [attr.aria-pressed]="selection().view === 'month'" (click)="chooseView('month')">
-                Mês
+                {{ translate('ifrn.calendar.monthView') }}
             </button>
             <button type="button" [attr.aria-pressed]="selection().view === 'list'" (click)="chooseView('list')">
-                Lista
+                {{ translate('ifrn.calendar.listView') }}
             </button>
         </div>
 
         <div class="calendar-month-nav">
-            <ion-button fill="clear" aria-label="Mês anterior" [disabled]="!initialized() || !hasConnectedSites" (click)="moveMonth(-1)">
+            <ion-button fill="clear" [attr.aria-label]="translate('ifrn.calendar.previousMonth')" [disabled]="!initialized() || !hasConnectedSites" (click)="moveMonth(-1)">
                 <ion-icon slot="icon-only" name="fas-chevron-left" aria-hidden="true" />
             </ion-button>
             <h2 aria-live="polite">{{ monthLabel() }}</h2>
-            <ion-button fill="clear" aria-label="Próximo mês" [disabled]="!initialized() || !hasConnectedSites" (click)="moveMonth(1)">
+            <ion-button fill="clear" [attr.aria-label]="translate('ifrn.calendar.nextMonth')" [disabled]="!initialized() || !hasConnectedSites" (click)="moveMonth(1)">
                 <ion-icon slot="icon-only" name="fas-chevron-right" aria-hidden="true" />
             </ion-button>
         </div>
@@ -63,18 +63,18 @@
             @if (loading()) {
                 <p class="calendar-status" role="status">
                     <ion-spinner name="crescent" aria-hidden="true" />
-                    Carregando calendário…
+                    {{ translate('ifrn.calendar.loading') }}
                 </p>
             } @else if (error()) {
                 <div class="calendar-status calendar-status--error" role="alert">
                     <p>{{ error() }}</p>
                     @if (hasConnectedSites) {
-                        <ion-button size="small" fill="outline" (click)="refresh()">Tentar novamente</ion-button>
+                        <ion-button size="small" fill="outline" (click)="refresh()">{{ translate('ifrn.calendar.retry') }}</ion-button>
                     }
                 </div>
             } @else if (monthView(); as month) {
                 @if (selection().view === 'month') {
-                    <div class="calendar-grid" role="group" aria-label="Dias do mês">
+                    <div class="calendar-grid" role="group" [attr.aria-label]="translate('ifrn.calendar.days')">
                         @for (weekday of month.weekdays; track weekday.label) {
                             <abbr [title]="weekday.label" aria-hidden="true">{{ weekday.short }}</abbr>
                         }
@@ -96,10 +96,10 @@
                     </div>
                 }
 
-                <section class="calendar-events" aria-label="Eventos">
-                    <h2>{{ selection().view === 'month' ? dayLabel() : 'Eventos do mês' }}</h2>
+                <section class="calendar-events" [attr.aria-label]="translate('ifrn.calendar.events')">
+                    <h2>{{ selection().view === 'month' ? dayLabel() : translate('ifrn.calendar.eventsMonth') }}</h2>
                     @if (!isOnline()) {
-                        <p class="calendar-note">Sem conexão. Os dados disponíveis podem estar desatualizados.</p>
+                        <p class="calendar-note">{{ translate('ifrn.calendar.offline') }}</p>
                     }
                     @if (partialNotice()) {
                         <p class="calendar-note" role="status">{{ partialNotice() }}</p>
@@ -108,14 +108,14 @@
                         <p class="calendar-note" role="status">{{ missingEnvironmentsNotice }}</p>
                     }
                     @if (!hasMonthEvents()) {
-                        <p class="calendar-status">Nenhum evento para este mês e filtro.</p>
+                        <p class="calendar-status">{{ translate('ifrn.calendar.noEventsMonth') }}</p>
                     }
                     @for (day of displayedDays(); track day.day) {
                         @if (selection().view === 'list') {
                             <h3>{{ dateLabel(day.day) }}</h3>
                         }
                         @if (hasMonthEvents() && day.events.length === 0) {
-                            <p class="calendar-status">Nenhum evento nesta data.</p>
+                            <p class="calendar-status">{{ translate('ifrn.calendar.noEventsDay') }}</p>
                         }
                         @if (day.events.length > 0) {
                             <ul>
@@ -132,9 +132,9 @@
                                                         <span> · {{ event.environment }}</span>
                                                     }
                                                 </span>
-                                                <span>{{ event.time || 'Horário não informado pelo Moodle' }}</span>
+                                                <span>{{ event.time || translate('ifrn.calendar.unreportedTime') }}</span>
                                                 @if (event.overdue) {
-                                                    <span class="calendar-event-state">Prazo vencido</span>
+                                                    <span class="calendar-event-state">{{ translate('ifrn.calendar.overdue') }}</span>
                                                 }
                                             </span>
                                             <ion-icon name="fas-chevron-right" aria-hidden="true" />
@@ -150,7 +150,7 @@
     </main>
 </ion-content>
 
-<ion-modal #detailModal [isOpen]="!!detail()" (didDismiss)="closeDetail()" aria-label="Detalhes do evento">
+<ion-modal #detailModal [isOpen]="!!detail()" (didDismiss)="closeDetail()" [attr.aria-label]="translate('ifrn.calendar.eventDetails')">
     <ng-template>
         <ion-header>
             <ion-toolbar>
@@ -177,13 +177,13 @@
                         }
                         <dt>Data selecionada</dt>
                         <dd>{{ dayLabel() }}</dd>
-                        <dt>Horário ou prazo</dt>
-                        <dd>{{ event.time || 'Horário não informado pelo Moodle' }}</dd>
+                        <dt>{{ translate('ifrn.calendar.timeOrDeadline') }}</dt>
+                        <dd>{{ event.time || translate('ifrn.calendar.unreportedTime') }}</dd>
                         <dt>Tipo</dt>
                         <dd>{{ eventKind(event).label }}</dd>
                         @if (event.overdue) {
                             <dt>Estado</dt>
-                            <dd>Prazo vencido</dd>
+                            <dd>{{ translate('ifrn.calendar.overdue') }}</dd>
                         }
                     </dl>
                     @if (event.description) {

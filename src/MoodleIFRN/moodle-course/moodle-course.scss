@@ -673,7 +673,7 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
         --line-height: 16px;
         --bar-margin: 0;
         --progressbar-background: #e6e6e6;
-        --progressbar-color: #ffcd07;
+        --progressbar-color: #1351b4;
         --text-color: #333333;
         --text-size: 0.8125rem;
         --text-width: auto;
@@ -694,24 +694,24 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
 
             /* Disciplina não concluída (< 100%): gradiente amarelo documentado */
             &::-webkit-progress-value {
-                background: linear-gradient(to right, #fef0c8, #ffcd07);
+                background: #1351b4;
                 border-radius: 999px;
             }
 
             &::-moz-progress-bar {
-                background: linear-gradient(to right, #fef0c8, #ffcd07);
+                background: #1351b4;
                 border-radius: 999px;
             }
 
             /* Disciplina concluída (100%): gradiente verde documentado */
             &[aria-valuenow="100"]::-webkit-progress-value,
             &[value="100"]::-webkit-progress-value {
-                background: linear-gradient(to right, #dfeacd, #168821);
+                background: #1b5e20;
             }
 
             &[aria-valuenow="100"]::-moz-progress-bar,
             &[value="100"]::-moz-progress-bar {
-                background: linear-gradient(to right, #dfeacd, #168821);
+                background: #1b5e20;
             }
         }
 
@@ -1379,6 +1379,11 @@ body[data-zoom="160"] page-addon-messages-discussion,
 body[data-zoom="160"] page-addon-notifications-list,
 body[data-zoom="160"] page-addon-notifications-notification { font-size: 160%; }
 
+body[data-zoom="200"] page-addon-messages-group-conversations,
+body[data-zoom="200"] page-addon-messages-discussion,
+body[data-zoom="200"] page-addon-notifications-list,
+body[data-zoom="200"] page-addon-notifications-notification { font-size: 200%; }
+
 /* Marcador DevTools: computed style de page-core-course-index deve ter --ifrn-ava: #1351b4 */
 
 /* =========================================================
@@ -1551,35 +1556,33 @@ body.high_line_height ion-label {
     line-height: 1.8 !important;
 }
 
-body[data-zoom="120"] page-core-course-index,
-body[data-zoom="120"] page-core-course-contents {
+body[data-zoom="120"] page-core-course-index {
     font-size: 120%;
 }
 
-body[data-zoom="130"] page-core-course-index,
-body[data-zoom="130"] page-core-course-contents {
+body[data-zoom="130"] page-core-course-index {
     font-size: 130%;
 }
 
-body[data-zoom="150"] page-core-course-index,
-body[data-zoom="150"] page-core-course-contents {
+body[data-zoom="150"] page-core-course-index {
     font-size: 150%;
 }
 
-body[data-zoom="160"] page-core-course-index,
-body[data-zoom="160"] page-core-course-contents {
+body[data-zoom="160"] page-core-course-index {
     font-size: 160%;
 }
 
-body.color_mode_low_contrast ion-app,
-body.color_mode_low_contrast page-core-course-index,
-body.color_mode_low_contrast page-core-course-contents {
+/* O índice é o ancestral de page-core-course-contents; aplicar zoom só aqui
+   evita multiplicar, por exemplo, 200% do índice por outros 200% no filho. */
+body[data-zoom="200"] page-core-course-index {
+    font-size: 200%;
+}
+
+body.color_mode_low_contrast ion-app {
     filter: saturate(0.5);
 }
 
-body.color_mode_grayscale ion-app,
-body.color_mode_grayscale page-core-course-index,
-body.color_mode_grayscale page-core-course-contents {
+body.color_mode_grayscale ion-app {
     filter: grayscale(100%);
 }
 
@@ -1633,7 +1636,8 @@ body.color_mode_high_contrast a {
 
 
 body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--left,
-body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--a11y {
+body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--a11y,
+body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--right {
     --background: #111;
     .ifrn-ava-sidebar, .ifrn-ava-a11y, .ifrn-ava-a11y__header,
     .ifrn-ava-sidebar__env, .ifrn-ava-check__label, .ifrn-ava-cycle__btn {
@@ -1649,6 +1653,34 @@ body.color_mode_high_contrast ion-modal.ifrn-ava-side-modal--a11y {
     .ifrn-ava-nav-btn:disabled ion-icon,
     .ifrn-course-a11y-drawer__item:disabled,
     .ifrn-course-a11y-drawer__item:disabled ion-icon { color: #999; opacity: 1; }
+
+    .ifrn-course-profile-drawer {
+        background: #111;
+        color: #fff;
+    }
+    .ifrn-course-profile-drawer__name,
+    .ifrn-course-profile-drawer__close,
+    .ifrn-course-profile-drawer__back,
+    .ifrn-course-profile-drawer__topic,
+    .ifrn-course-profile-drawer__topic ion-icon,
+    .ifrn-course-profile-drawer__pref-item,
+    .ifrn-course-profile-drawer__pref-item ion-icon,
+    .ifrn-course-profile-drawer__lang-item,
+    .ifrn-course-profile-drawer__logout { color: #ff0; }
+    .ifrn-course-profile-drawer__divider,
+    .ifrn-course-profile-drawer__radio { border-color: #777; }
+    .ifrn-course-profile-drawer__topic,
+    .ifrn-course-profile-drawer__pref-item,
+    .ifrn-course-profile-drawer__lang-item { background: #111; }
+    .ifrn-course-profile-drawer__section-title,
+    .ifrn-course-profile-drawer__pref-text,
+    .ifrn-course-profile-drawer__topic-label { color: #fff; }
+    .ifrn-course-profile-drawer__topic:focus-visible,
+    .ifrn-course-profile-drawer__pref-item:focus-visible,
+    .ifrn-course-profile-drawer__lang-item:focus-visible,
+    .ifrn-course-profile-drawer__close:focus-visible,
+    .ifrn-course-profile-drawer__back:focus-visible,
+    .ifrn-course-profile-drawer__logout:focus-visible { outline: 3px solid #ff0; outline-offset: 2px; }
 }
 
 /* =========================================================

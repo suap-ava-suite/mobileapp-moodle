@@ -34,6 +34,7 @@ import { CoreCourseModuleDelegate } from '@features/course/services/module-deleg
 import { CoreUser } from '@features/user/services/user';
 import { CoreSites } from '@services/sites';
 import { CoreText } from '@static/text';
+import { getIfrnCurrentLanguage } from '../services_mobile/ifrn-language';
 import { MoodleSiteService } from '../services_mobile/moodle-site.service';
 import type { NativePainelModel } from '../painel/painel-native-model';
 import {
@@ -274,11 +275,12 @@ export class IfrnCalendarDataService {
         refresh: boolean,
         siteId?: string | null,
     ): Promise<CalendarMonthLoadResult> {
+        const locale = scope.mode !== 'panel' && getIfrnCurrentLanguage() === 'en' ? 'en-US' : 'pt-BR';
         if (scope.mode !== 'panel') {
             const response = await this.loadMonth(scope, month, scope.courseId, refresh);
 
             return {
-                view: calendarMonthView(response, month, today, scope, scope.courseId, this.plainText),
+                view: calendarMonthView(response, month, today, scope, scope.courseId, this.plainText, locale),
                 partialFailure: false,
             };
         }
@@ -287,13 +289,13 @@ export class IfrnCalendarDataService {
             ? scope.sites.filter(site => site.siteId === siteId)
             : scope.sites;
         if (!targets.length) {
-            return { view: mergeCalendarMonthViews([], month, today), partialFailure: false };
+            return { view: mergeCalendarMonthViews([], month, today, locale), partialFailure: false };
         }
 
         const settled = await Promise.allSettled(targets.map(async target => {
             const response = await this.loadMonth(scope, month, courseId, refresh, target.siteId);
 
-            return calendarMonthView(response, month, today, target, courseId, this.plainText);
+            return calendarMonthView(response, month, today, target, courseId, this.plainText, locale);
         }));
 
         const views: CalendarMonthView[] = [];
@@ -310,7 +312,7 @@ export class IfrnCalendarDataService {
         }
 
         return {
-            view: mergeCalendarMonthViews(views, month, today),
+            view: mergeCalendarMonthViews(views, month, today, locale),
             partialFailure: firstError !== undefined,
         };
     }

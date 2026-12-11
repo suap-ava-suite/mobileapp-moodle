@@ -127,7 +127,7 @@ function makePainelHarness(options = {}) {
         },
     };
     const moodleSite = {
-        prepareCourseLanguage: async () => {},
+            preparePanelLanguage: async () => {},
         hideNativeCourseHandoff: () => calls.push('hide-handoff'),
         logoutActiveAccount: async () => {
             calls.push('moodle-logout');
@@ -190,7 +190,10 @@ function makePainelHarness(options = {}) {
             buildNativePainelModel: raw => (raw ? { name: 'Estudante', groups: { diarios: [], coordenacoes: [], autoinscricoes: [] } } : null),
         },
         '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => null },
-        './painel-course-teachers': { loadMoodleTeacherNames: async () => new Map() },
+        './painel-course-teachers': {
+            clearMoodleTeacherNameCache() {},
+            loadMoodleTeacherNames: async () => new Map(),
+        },
     }, {
         window: env.dom.window,
         document: env.dom.window.document,

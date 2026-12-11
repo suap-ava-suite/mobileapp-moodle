@@ -3,39 +3,39 @@
         <div class="ifrn-course-header__inner">
             <div class="ifrn-course-header__brand">
                 <button type="button" class="ifrn-course-header__brand-btn" (click)="returnToPanel()"
-                    [disabled]="busy" aria-label="Voltar ao Painel AVA">
+                    [disabled]="busy" [attr.aria-label]="t('ifrn.course.backToPanel')">
                     <img class="ifrn-course-header__logo" src="mobilemoodle/static/theme/ifrn/img/ifrn-logo.png" alt="IFRN" />
                     <span class="ifrn-course-header__title">Painel AVA</span>
                 </button>
             </div>
 
             <div class="ifrn-course-header__toolbar-row">
-                <nav class="ifrn-course-header__actions" aria-label="Ações da disciplina">
+                <nav class="ifrn-course-header__actions" [attr.aria-label]="t('ifrn.course.actions')">
                     <button type="button" class="ifrn-course-header__action" (click)="openCourseMenu()"
-                        [disabled]="busy" aria-haspopup="dialog" aria-label="Abrir menu do curso">
+                        [disabled]="busy" aria-haspopup="dialog" [attr.aria-label]="t('ifrn.course.openMenu')">
                         <ion-icon name="fas-ellipsis-vertical" aria-hidden="true" />
                     </button>
 
                     <button type="button" class="ifrn-course-header__action" (click)="openAccessibility()"
                         [disabled]="busy" aria-haspopup="dialog" [attr.aria-expanded]="a11yOpen"
-                        aria-label="Acessibilidade">
+                        [attr.aria-label]="t('ifrn.course.accessibility')">
                         <span class="ifrn-course-header__icon ifrn-course-header__icon--accessibility" aria-hidden="true"></span>
                     </button>
 
                     <button type="button" class="ifrn-course-header__action" (click)="openNotifications()"
-                        [disabled]="busy || !notificationsEnabled" aria-label="Notificações">
+                        [disabled]="busy || !notificationsEnabled" [attr.aria-label]="t('ifrn.course.notifications')">
                         <ion-icon name="fas-bell" aria-hidden="true" />
                     </button>
 
                     <button type="button" class="ifrn-course-header__action" (click)="openMessages()"
-                        [disabled]="busy || !messagesAvailable" aria-label="Mensagens">
+                        [disabled]="busy || !messagesAvailable" [attr.aria-label]="t('ifrn.course.messages')">
                         <ion-icon name="fas-comments" aria-hidden="true" />
                     </button>
                 </nav>
 
                 <button type="button" class="ifrn-course-header__user" (click)="openProfile()"
                     [disabled]="busy" aria-haspopup="dialog" [attr.aria-expanded]="profileOpen"
-                    [attr.aria-label]="'Abrir perfil de ' + userName">
+                    [attr.aria-label]="t('ifrn.course.openProfile', { name: userName })">
                     <div class="ifrn-course-header__avatar" aria-hidden="true">
                         @if (userPhoto && !photoFailed) {
                             <img [src]="userPhoto" alt="" (error)="onPhotoError()" />
@@ -50,46 +50,46 @@
     </ion-toolbar>
 
     @if (showBreadcrumb) {
-        <ifrn-course-breadcrumb-bar [courseId]="courseId" [courseTitle]="courseTitle" mode="course" />
+        <ifrn-course-breadcrumb-bar [courseId]="courseId" [courseTitle]="courseTitle" [language]="currentLanguage" mode="course" />
     }
 
     <!-- Fallback do menu "Outros" (camada ellipses) quando outra aba do curso está ativa -->
     <ion-modal [isOpen]="fallbackMenuOpen" (didDismiss)="closeFallbackMenu()"
         [enterAnimation]="menuEnterAnimation" [leaveAnimation]="menuLeaveAnimation"
-        aria-label="Outros"
+        [attr.aria-label]="t('ifrn.course.others')"
         class="ifrn-ava-side-modal ifrn-ava-side-modal--left ifrn-ava-side-modal--a11y-drawer">
         <ng-template>
             <div class="ifrn-course-a11y-drawer">
                 <div class="ifrn-course-a11y-drawer__top">
                     <button type="button" class="ifrn-course-a11y-drawer__close" (click)="closeFallbackMenu()"
-                        aria-label="Fechar menu">
+                        [attr.aria-label]="t('ifrn.course.closeMenu')">
                         <ion-icon name="close-outline" aria-hidden="true" />
                     </button>
                     <div class="ifrn-course-a11y-drawer__heading">
                         <ion-icon name="fas-ellipsis-vertical" aria-hidden="true" />
-                        <span>Outros</span>
+                        <span>{{ t('ifrn.course.others') }}</span>
                     </div>
                 </div>
                 <div class="ifrn-course-a11y-drawer__body">
-                    <nav class="ifrn-course-a11y-drawer__list" aria-label="Outros">
+                    <nav class="ifrn-course-a11y-drawer__list" [attr.aria-label]="t('ifrn.course.others')">
                         <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="true">
                             <ion-icon name="fas-list-ol" aria-hidden="true" />
-                            <span>Índice da disciplina</span>
+                            <span>{{ t('ifrn.course.index') }}</span>
                         </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="!blocksEnabled || busy"
                             (click)="openCourseBlocks()">
                             <ion-icon name="fas-box-archive" aria-hidden="true" />
-                            <span>Gaveta de blocos</span>
+                            <span>{{ t('ifrn.course.blocks') }}</span>
                         </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="!calendarEnabled || busy"
                             (click)="openCourseCalendar()">
                             <ion-icon name="fas-calendar-days" aria-hidden="true" />
-                            <span>Calendário</span>
+                            <span>{{ t('ifrn.course.calendar') }}</span>
                         </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="busy"
                             (click)="triggerCourseSummary()">
                             <ion-icon name="fas-info" aria-hidden="true" />
-                            <span>Detalhes da disciplina</span>
+                            <span>{{ t('ifrn.course.details') }}</span>
                         </button>
                     </nav>
                 </div>
@@ -100,49 +100,49 @@
     <!-- Gaveta parcial de Acessibilidade pela esquerda (~70% da tela, igual ao Painel AVA) -->
     <ion-modal [isOpen]="a11yOpen" (didDismiss)="closeA11y()"
         [enterAnimation]="a11yEnterAnimation" [leaveAnimation]="a11yLeaveAnimation"
-        aria-label="Acessibilidade"
+        [attr.aria-label]="t('ifrn.course.accessibility')"
         class="ifrn-ava-side-modal ifrn-ava-side-modal--left ifrn-ava-side-modal--a11y-drawer">
         <ng-template>
             <div class="ifrn-course-a11y-drawer">
                 <div class="ifrn-course-a11y-drawer__top">
                     <button type="button" class="ifrn-course-a11y-drawer__close" (click)="closeA11y()"
-                        aria-label="Fechar acessibilidade">
+                        [attr.aria-label]="t('ifrn.course.closeAccessibility')">
                         <ion-icon name="close-outline" aria-hidden="true" />
                     </button>
                     <div class="ifrn-course-a11y-drawer__heading">
                         <ion-icon name="fas-universal-access" aria-hidden="true" />
-                        <span>Acessibilidade</span>
+                        <span>{{ t('ifrn.course.accessibility') }}</span>
                     </div>
                 </div>
                 <div class="ifrn-course-a11y-drawer__body">
-                    <nav class="ifrn-course-a11y-drawer__list" aria-label="Opções de acessibilidade">
+                    <nav class="ifrn-course-a11y-drawer__list" [attr.aria-label]="t('ifrn.course.accessibilityOptions')">
                         <button type="button" class="ifrn-course-a11y-drawer__item" role="switch"
                             [attr.aria-checked]="a11y.isEnabled('highlight_links')"
                             [class.is-on]="a11y.isEnabled('highlight_links')"
                             (click)="toggleA11y('highlight_links', !a11y.isEnabled('highlight_links'))">
                             <ion-icon name="fas-square-up-right" aria-hidden="true" />
-                            <span>Destacar links</span>
+                            <span>{{ t('ifrn.course.highlightLinks') }}</span>
                         </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item" role="switch"
                             [attr.aria-checked]="a11y.isEnabled('dyslexia_friendly')"
                             [class.is-on]="a11y.isEnabled('dyslexia_friendly')"
                             (click)="toggleA11y('dyslexia_friendly', !a11y.isEnabled('dyslexia_friendly'))">
                             <ion-icon name="fas-font" aria-hidden="true" />
-                            <span>Fonte amigável a disléxicos</span>
+                            <span>{{ t('ifrn.course.dyslexiaFont') }}</span>
                         </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item" role="switch"
                             [attr.aria-checked]="a11y.isEnabled('high_line_height')"
                             [class.is-on]="a11y.isEnabled('high_line_height')"
                             (click)="toggleA11y('high_line_height', !a11y.isEnabled('high_line_height'))">
                             <ion-icon name="fas-equals" aria-hidden="true" />
-                            <span>Linhas mais distantes</span>
+                            <span>{{ t('ifrn.course.lineSpacing') }}</span>
                         </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item"
                             [class.is-on]="a11y.colorMode !== 'default'"
                             (click)="cycleColorMode()">
                             <ion-icon name="fas-palette" aria-hidden="true" />
                             <span>
-                                Modo de cor
+                                {{ t('ifrn.course.colorMode') }}
                                 @if (a11y.colorMode !== 'default') {
                                     <small class="ifrn-course-a11y-drawer__value">{{ colorModeLabel }}</small>
                                 }
@@ -153,21 +153,21 @@
                             [class.is-on]="a11y.isEnabled('hidden_illustrative_image')"
                             (click)="toggleA11y('hidden_illustrative_image', !a11y.isEnabled('hidden_illustrative_image'))">
                             <ion-icon name="fas-images" aria-hidden="true" />
-                            <span>Ocultar imagens ilustrativas</span>
+                            <span>{{ t('ifrn.course.hideIllustrativeImages') }}</span>
                         </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item" role="switch"
                             [attr.aria-checked]="a11y.isEnabled('stop_animations')"
                             [class.is-on]="a11y.isEnabled('stop_animations')"
                             (click)="toggleA11y('stop_animations', !a11y.isEnabled('stop_animations'))">
                             <ion-icon name="fas-pause" aria-hidden="true" />
-                            <span>Parar animações</span>
+                            <span>{{ t('ifrn.course.stopAnimations') }}</span>
                         </button>
                         <button type="button" class="ifrn-course-a11y-drawer__item"
                             [class.is-on]="a11y.zoomLevel > 100"
                             (click)="cycleZoom()">
                             <ion-icon name="fas-magnifying-glass-plus" aria-hidden="true" />
                             <span>
-                                Zoom
+                                {{ t('ifrn.course.zoom') }}
                                 @if (a11y.zoomLevel > 100) {
                                     <small class="ifrn-course-a11y-drawer__value">{{ zoomLabel }}</small>
                                 }
@@ -182,29 +182,29 @@
     <!-- Gaveta parcial de Ajuda pela esquerda (mesmo padrão DSGOV do Painel AVA) -->
     <ion-modal [isOpen]="helpOpen" (didDismiss)="closeHelp()"
         [enterAnimation]="a11yEnterAnimation" [leaveAnimation]="a11yLeaveAnimation"
-        aria-label="Ajuda"
+        [attr.aria-label]="t('ifrn.course.help')"
         class="ifrn-ava-side-modal ifrn-ava-side-modal--left ifrn-ava-side-modal--a11y-drawer">
         <ng-template>
             <div class="ifrn-course-a11y-drawer">
                 <div class="ifrn-course-a11y-drawer__top">
                     <button type="button" class="ifrn-course-a11y-drawer__close" (click)="closeHelp()"
-                        aria-label="Fechar ajuda">
+                        [attr.aria-label]="t('ifrn.course.closeHelp')">
                         <ion-icon name="close-outline" aria-hidden="true" />
                     </button>
                     <div class="ifrn-course-a11y-drawer__heading">
                         <ion-icon name="fas-question" aria-hidden="true" />
-                        <span>Ajuda</span>
+                        <span>{{ t('ifrn.course.help') }}</span>
                     </div>
                 </div>
                 <div class="ifrn-course-a11y-drawer__body">
-                    <nav class="ifrn-course-a11y-drawer__list" aria-label="Links de ajuda">
+                    <nav class="ifrn-course-a11y-drawer__list" [attr.aria-label]="t('ifrn.course.helpLinks')">
                         @for (link of helpLinks; track link.id) {
                             @if (link.id === 'ava-moodle') {
-                                <span class="ifrn-course-a11y-drawer__section-title">Centrais de Atendimento</span>
+                                <span class="ifrn-course-a11y-drawer__section-title">{{ t('ifrn.course.supportCenters') }}</span>
                             }
                             <button type="button" class="ifrn-course-a11y-drawer__item"
                                 [disabled]="busy" (click)="openHelpLink(link.id)">
-                                <span>{{ link.title }}</span>
+                                <span>{{ helpLinkTitle(link.id) }}</span>
                             </button>
                         }
                     </nav>
@@ -216,14 +216,14 @@
     <!-- Gaveta parcial de Perfil pela direita (mesmo padrão perfil2 do Painel AVA) -->
     <ion-modal [isOpen]="profileOpen" (didDismiss)="closeProfile()"
         [enterAnimation]="profileEnterAnimation" [leaveAnimation]="profileLeaveAnimation"
-        aria-label="Perfil"
+        [attr.aria-label]="t('ifrn.course.profileOptions')"
         class="ifrn-ava-side-modal ifrn-ava-side-modal--right">
         <ng-template>
             <div class="ifrn-course-profile-drawer">
                 @if (profileView === 'main') {
                     <div class="ifrn-course-profile-drawer__top">
                         <button type="button" class="ifrn-course-profile-drawer__close" (click)="closeProfile()"
-                            aria-label="Fechar perfil">
+                            [attr.aria-label]="t('ifrn.course.closeProfile')">
                             <ion-icon name="close-outline" aria-hidden="true" />
                         </button>
                         <div class="ifrn-course-profile-drawer__identity">
@@ -239,28 +239,28 @@
                     </div>
                     <div class="ifrn-course-profile-drawer__divider" aria-hidden="true"></div>
                     <div class="ifrn-course-profile-drawer__body">
-                        <nav class="ifrn-course-profile-drawer__topics" aria-label="Opções do perfil">
+                        <nav class="ifrn-course-profile-drawer__topics" [attr.aria-label]="t('ifrn.course.profileOptions')">
                             <button type="button" class="ifrn-course-profile-drawer__topic"
                                 [disabled]="busy" (click)="openUserPreferences()">
                                 <span class="ifrn-course-profile-drawer__topic-icon" aria-hidden="true">
                                     <ion-icon name="fas-user-gear" />
                                 </span>
-                                <span class="ifrn-course-profile-drawer__topic-label">Preferências do usuário</span>
+                                <span class="ifrn-course-profile-drawer__topic-label">{{ t('ifrn.course.userPreferences') }}</span>
                                 <ion-icon class="ifrn-course-profile-drawer__topic-trailing"
                                     name="chevron-forward-outline" aria-hidden="true" />
                             </button>
                         </nav>
 
-                        <span class="ifrn-course-profile-drawer__section-title">LINKS</span>
+                        <span class="ifrn-course-profile-drawer__section-title">{{ t('ifrn.course.links') }}</span>
 
-                        <nav class="ifrn-course-profile-drawer__topics" aria-label="Links do perfil">
+                        <nav class="ifrn-course-profile-drawer__topics" [attr.aria-label]="t('ifrn.course.links')">
                             <button type="button" class="ifrn-course-profile-drawer__topic ifrn-course-profile-drawer__topic--link"
                                 [disabled]="busy" (click)="openSuapProfile()">
                                 <span class="ifrn-course-profile-drawer__topic-icon ifrn-course-profile-drawer__topic-icon--sm"
                                     aria-hidden="true">
                                     <ion-icon name="fas-arrow-up-right-from-square" />
                                 </span>
-                                <span class="ifrn-course-profile-drawer__topic-label">Perfil no SUAP</span>
+                                <span class="ifrn-course-profile-drawer__topic-label">{{ t('ifrn.course.profileSuap') }}</span>
                             </button>
                         </nav>
                     </div>
@@ -268,39 +268,39 @@
                     <div class="ifrn-course-profile-drawer__top">
                         <div class="ifrn-course-profile-drawer__top-row">
                             <button type="button" class="ifrn-course-profile-drawer__back" (click)="backToProfileMain()"
-                                aria-label="Voltar ao perfil">
+                                [attr.aria-label]="t('ifrn.course.backToProfile')">
                                 <ion-icon name="chevron-back-outline" aria-hidden="true" />
-                                <span>Voltar</span>
+                                <span>{{ t('ifrn.course.backToProfile') }}</span>
                             </button>
                             <button type="button" class="ifrn-course-profile-drawer__close" (click)="closeProfile()"
-                                aria-label="Fechar preferências">
+                                [attr.aria-label]="t('ifrn.course.closePreferences')">
                                 <ion-icon name="close-outline" aria-hidden="true" />
                             </button>
                         </div>
-                        <h2 class="ifrn-course-profile-drawer__name">Preferências do usuário</h2>
+                        <h2 class="ifrn-course-profile-drawer__name">{{ t('ifrn.course.userPreferences') }}</h2>
                     </div>
                     <div class="ifrn-course-profile-drawer__divider" aria-hidden="true"></div>
                     <div class="ifrn-course-profile-drawer__body">
-                        <nav class="ifrn-course-profile-drawer__prefs-list" aria-label="Preferências do usuário">
+                        <nav class="ifrn-course-profile-drawer__prefs-list" [attr.aria-label]="t('ifrn.course.userPreferences')">
                             <button type="button" class="ifrn-course-profile-drawer__pref-item"
                                 [disabled]="busy || !notificationsEnabled" (click)="openNotificationPreferences()">
                                 <ion-icon name="fas-bell" aria-hidden="true" />
-                                <span class="ifrn-course-profile-drawer__pref-text">Preferências de notificação</span>
+                                <span class="ifrn-course-profile-drawer__pref-text">{{ t('ifrn.course.notificationPreferences') }}</span>
                             </button>
                             <button type="button" class="ifrn-course-profile-drawer__pref-item"
                                 [disabled]="busy || !messagesAvailable" (click)="openMessagePreferences()">
                                 <ion-icon name="fas-comments" aria-hidden="true" />
-                                <span class="ifrn-course-profile-drawer__pref-text">Preferência de mensagens</span>
+                                <span class="ifrn-course-profile-drawer__pref-text">{{ t('ifrn.course.messagePreferences') }}</span>
                             </button>
                             <button type="button" class="ifrn-course-profile-drawer__pref-item"
                                 [disabled]="busy || !badgesAvailable" (click)="openBadges()">
                                 <ion-icon name="fas-award" aria-hidden="true" />
-                                <span class="ifrn-course-profile-drawer__pref-text">Gerenciar emblemas</span>
+                                <span class="ifrn-course-profile-drawer__pref-text">{{ t('ifrn.course.manageBadges') }}</span>
                             </button>
                             <button type="button" class="ifrn-course-profile-drawer__pref-item"
                                 [disabled]="busy" (click)="openLanguagePreferences()">
                                 <ion-icon name="fas-language" aria-hidden="true" />
-                                <span class="ifrn-course-profile-drawer__pref-text">Preferências de idioma</span>
+                                <span class="ifrn-course-profile-drawer__pref-text">{{ t('ifrn.course.languagePreferences') }}</span>
                                 <ion-icon class="ifrn-course-profile-drawer__pref-trailing"
                                     name="chevron-forward-outline" aria-hidden="true" />
                             </button>
@@ -310,28 +310,30 @@
                     <div class="ifrn-course-profile-drawer__top">
                         <div class="ifrn-course-profile-drawer__top-row">
                             <button type="button" class="ifrn-course-profile-drawer__back" (click)="backToPreferences()"
-                                aria-label="Voltar às preferências">
+                                [attr.aria-label]="t('ifrn.course.backToPreferences')">
                                 <ion-icon name="chevron-back-outline" aria-hidden="true" />
-                                <span>Voltar</span>
+                                <span>{{ t('ifrn.course.backToPreferences') }}</span>
                             </button>
                             <button type="button" class="ifrn-course-profile-drawer__close" (click)="closeProfile()"
-                                aria-label="Fechar preferências">
+                                [attr.aria-label]="t('ifrn.course.closePreferences')">
                                 <ion-icon name="close-outline" aria-hidden="true" />
                             </button>
                         </div>
-                        <h2 class="ifrn-course-profile-drawer__name">Preferências de idioma</h2>
+                        <h2 class="ifrn-course-profile-drawer__name">{{ t('ifrn.course.languagePreferences') }}</h2>
                     </div>
                     <div class="ifrn-course-profile-drawer__divider" aria-hidden="true"></div>
                     <div class="ifrn-course-profile-drawer__body">
                         <div class="ifrn-course-profile-drawer__prefs-list" role="radiogroup"
-                            aria-label="Selecionar idioma">
+                            [attr.aria-label]="t('ifrn.course.selectLanguage')">
                             @for (lang of supportedLanguages; track lang.code) {
                                 <button type="button" class="ifrn-course-profile-drawer__lang-item"
                                     role="radio" [attr.aria-checked]="currentLanguage === lang.code"
                                     [class.is-on]="currentLanguage === lang.code"
                                     [disabled]="busy" (click)="selectLanguage(lang.code)">
                                     <span class="ifrn-course-profile-drawer__radio" aria-hidden="true"></span>
-                                    <span class="ifrn-course-profile-drawer__pref-text">{{ formatLanguageOptionLabel(lang.code, lang.label) }}</span>
+                                    <span class="ifrn-course-profile-drawer__pref-text">
+                                        {{ formatLanguageOptionLabel(lang.code, lang.label) }}
+                                    </span>
                                 </button>
                             }
                         </div>
@@ -339,7 +341,7 @@
                 }
                 <div class="ifrn-course-profile-drawer__footer">
                     <button type="button" class="ifrn-course-profile-drawer__logout" [disabled]="busy"
-                        (click)="logout()">Sair da conta</button>
+                        (click)="logout()">{{ t('ifrn.course.logout') }}</button>
                 </div>
             </div>
         </ng-template>

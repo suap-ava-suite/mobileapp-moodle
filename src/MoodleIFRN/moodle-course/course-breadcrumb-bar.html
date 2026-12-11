@@ -1,7 +1,7 @@
 @if (visible) {
-    <nav class="ifrn-breadcrumb" aria-label="Trilha de navegação">
+    <nav class="ifrn-breadcrumb" [attr.aria-label]="t('ifrn.course.breadcrumb')">
         <button type="button" class="ifrn-breadcrumb__home" (click)="goHome($event)" [disabled]="busy"
-            aria-label="Voltar ao Painel AVA">
+            [attr.aria-label]="t('ifrn.course.backToPanel')">
             <ion-icon name="fas-house-chimney" aria-hidden="true" />
         </button>
 

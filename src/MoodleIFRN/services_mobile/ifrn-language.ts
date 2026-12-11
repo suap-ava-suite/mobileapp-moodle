@@ -165,6 +165,51 @@ const IFRN_PT_BR: Record<string, string> = {
     'addon.calendar.monthlyview': 'Visão mensal',
     'addon.calendar.monthnext': 'Próximo mês',
     'addon.calendar.monthprev': 'Mês anterior',
+    'ifrn.calendar.viewLabel': 'Visualização do calendário',
+    'ifrn.calendar.title': 'Calendário',
+    'ifrn.calendar.backToDashboard': 'Voltar ao Painel',
+    'ifrn.calendar.backToCourse': 'Voltar à disciplina',
+    'ifrn.calendar.previousMonth': 'Mês anterior',
+    'ifrn.calendar.nextMonth': 'Próximo mês',
+    'ifrn.calendar.monthView': 'Mês',
+    'ifrn.calendar.listView': 'Lista',
+    'ifrn.calendar.loading': 'Carregando calendário…',
+    'ifrn.calendar.retry': 'Tentar novamente',
+    'ifrn.calendar.days': 'Dias do mês',
+    'ifrn.calendar.events': 'Eventos',
+    'ifrn.calendar.eventsMonth': 'Eventos do mês',
+    'ifrn.calendar.offline': 'Sem conexão. Os dados disponíveis podem estar desatualizados.',
+    'ifrn.calendar.partial': 'Alguns ambientes não puderam ser atualizados agora.',
+    'ifrn.calendar.noEventsMonth': 'Nenhum evento para este mês e filtro.',
+    'ifrn.calendar.noEventsDay': 'Nenhum evento nesta data.',
+    'ifrn.calendar.noConnectedAva': 'Nenhuma sessão AVA conectada ainda. Abra uma disciplina no Painel para carregar as datas do calendário.',
+    'ifrn.calendar.missingEnvironments': 'Para exibir também as datas de {{environments}}, abra uma disciplina desse ambiente no Painel.',
+    'ifrn.calendar.currentCourse': 'Disciplina atual',
+    'ifrn.calendar.allCourses': 'Todos os cursos',
+    'ifrn.calendar.selectedCourse': 'Disciplina selecionada',
+    'ifrn.calendar.course': 'Disciplina',
+    'ifrn.calendar.newEvent': 'Novo evento',
+    'ifrn.calendar.pullToRefresh': 'Puxe para atualizar os eventos',
+    'ifrn.calendar.eventCount': '{{date}}, {{count}} evento',
+    'ifrn.calendar.eventsCount': '{{date}}, {{count}} eventos',
+    'ifrn.calendar.eventSnapshot': 'Mostrando os dados deste evento que vieram com o calendário.',
+    'ifrn.calendar.unreportedTime': 'Horário não informado pelo Moodle',
+    'ifrn.calendar.overdue': 'Prazo vencido',
+    'ifrn.calendar.eventDetails': 'Detalhes do evento',
+    'ifrn.calendar.timeOrDeadline': 'Horário ou prazo',
+    'ifrn.calendar.unavailableActivity': 'Esta atividade não está disponível no aplicativo.',
+    'ifrn.calendar.openOptionError': 'Não foi possível abrir esta opção do calendário. Tente novamente.',
+    'ifrn.calendar.eventActivity': 'Atividade',
+    'ifrn.calendar.eventCourse': 'Disciplina',
+    'ifrn.calendar.eventGroup': 'Grupo',
+    'ifrn.calendar.eventUser': 'Pessoal',
+    'ifrn.calendar.eventSite': 'Institucional',
+    'ifrn.calendar.eventCategory': 'Categoria',
+    'ifrn.calendar.eventDefault': 'Evento',
+    'ifrn.calendar.checkAccess': 'Não foi possível confirmar o acesso. Volte ao curso e verifique sua sessão.',
+    'ifrn.calendar.checkPanelSession': 'Não foi possível confirmar sua sessão no Painel. Atualize o Painel e tente novamente.',
+    'ifrn.calendar.loadTimeout': 'O calendário demorou a responder. Tente novamente.',
+    'ifrn.calendar.loadError': 'Não foi possível carregar os eventos. Verifique a conexão e tente novamente.',
     'addon.calendar.newevent': 'Novo evento',
     'addon.calendar.noevents': 'Não há eventos',
     'addon.calendar.nopermissiontoupdatecalendar': 'Desculpe, mas você não tem permissões para atualizar os eventos do calendário.',
@@ -2901,6 +2946,220 @@ const IFRN_PT_BR: Record<string, string> = {
     'ifrn.login.usernameplaceholder': 'Digite seu IFRN ID',
 };
 
+const IFRN_UI_PT: Record<string, string> = {
+    'ifrn.course.backToPanel': 'Voltar ao Painel AVA',
+    'ifrn.course.breadcrumb': 'Trilha de navegação',
+    'ifrn.course.actions': 'Ações da disciplina',
+    'ifrn.course.openMenu': 'Abrir menu do curso',
+    'ifrn.course.accessibility': 'Acessibilidade',
+    'ifrn.course.notifications': 'Notificações',
+    'ifrn.course.messages': 'Mensagens',
+    'ifrn.course.openProfile': 'Abrir perfil de {{name}}',
+    'ifrn.course.others': 'Outros',
+    'ifrn.course.close': 'Fechar',
+    'ifrn.course.index': 'Índice da disciplina',
+    'ifrn.course.blocks': 'Gaveta de blocos',
+    'ifrn.course.calendar': 'Calendário',
+    'ifrn.course.details': 'Detalhes da disciplina',
+    'ifrn.course.closeMenu': 'Fechar menu',
+    'ifrn.course.closeAccessibility': 'Fechar acessibilidade',
+    'ifrn.course.accessibilityOptions': 'Opções de acessibilidade',
+    'ifrn.course.highlightLinks': 'Destacar links',
+    'ifrn.course.dyslexiaFont': 'Fonte amigável a disléxicos',
+    'ifrn.course.lineSpacing': 'Linhas mais distantes',
+    'ifrn.course.colorMode': 'Modo de cor',
+    'ifrn.course.hideIllustrativeImages': 'Ocultar imagens ilustrativas',
+    'ifrn.course.stopAnimations': 'Parar animações',
+    'ifrn.course.zoom': 'Zoom',
+    'ifrn.course.help': 'Ajuda',
+    'ifrn.course.closeHelp': 'Fechar ajuda',
+    'ifrn.course.helpLinks': 'Links de ajuda',
+    'ifrn.course.supportCenters': 'Centrais de Atendimento',
+    'ifrn.course.closeProfile': 'Fechar perfil',
+    'ifrn.course.profileOptions': 'Opções do perfil',
+    'ifrn.course.userPreferences': 'Preferências do usuário',
+    'ifrn.course.links': 'Links',
+    'ifrn.course.profileSuap': 'Perfil no SUAP',
+    'ifrn.course.backToProfile': 'Voltar ao perfil',
+    'ifrn.course.closePreferences': 'Fechar preferências',
+    'ifrn.course.notificationPreferences': 'Preferências de notificação',
+    'ifrn.course.messagePreferences': 'Preferência de mensagens',
+    'ifrn.course.manageBadges': 'Gerenciar emblemas',
+    'ifrn.course.languagePreferences': 'Preferências de idioma',
+    'ifrn.course.backToPreferences': 'Voltar às preferências',
+    'ifrn.course.selectLanguage': 'Selecionar idioma',
+    'ifrn.course.logout': 'Sair da conta',
+    'ifrn.course.help.central': 'Central de Ajuda',
+    'ifrn.course.help.ombudsman': 'Ouvidoria',
+    'ifrn.course.help.contacts': 'Contatos',
+    'ifrn.course.help.ava': 'AVA (Moodle)',
+    'ifrn.course.help.secretariat': 'Secretaria Acadêmica',
+    'ifrn.course.help.suap': 'Central de serviço SUAP',
+    'ifrn.course.tab.participants': 'Participantes',
+    'ifrn.course.tab.grades': 'Notas',
+    'ifrn.course.tab.competencies': 'Competências',
+    'ifrn.course.tab.completion': 'Conclusão',
+    'ifrn.course.tab.notes': 'Anotações',
+    'ifrn.course.tab.overview': 'Atividades',
+    'ifrn.course.tab.badges': 'Emblemas',
+    'ifrn.course.error.notificationsDisabled': 'As notificações estão desativadas neste ambiente.',
+    'ifrn.course.error.openNotifications': 'Não foi possível abrir as notificações. Tente novamente.',
+    'ifrn.course.error.messagesUnavailable': 'As mensagens não estão disponíveis neste ambiente.',
+    'ifrn.course.error.messagesDisabled': 'As mensagens não estão habilitadas neste ambiente.',
+    'ifrn.course.error.openMessages': 'Não foi possível abrir as mensagens. Tente novamente.',
+    'ifrn.course.error.changeLanguage': 'Não foi possível alterar o idioma. Tente novamente.',
+    'ifrn.course.error.notificationPreferencesDisabled': 'As preferências de notificação estão desativadas neste ambiente.',
+    'ifrn.course.error.openNotificationPreferences': 'Não foi possível abrir as preferências de notificação. Tente novamente.',
+    'ifrn.course.error.messagePreferencesUnavailable': 'As preferências de mensagens não estão disponíveis neste ambiente.',
+    'ifrn.course.error.openMessagePreferences': 'Não foi possível abrir as preferências de mensagens. Tente novamente.',
+    'ifrn.course.error.badgesUnavailable': 'Os emblemas não estão disponíveis neste ambiente.',
+    'ifrn.course.error.openBadges': 'Não foi possível abrir os emblemas. Tente novamente.',
+    'ifrn.course.error.openHelp': 'Não foi possível abrir o link de ajuda.',
+    'ifrn.course.error.openBlocks': 'Não foi possível abrir a gaveta de blocos. Tente novamente.',
+    'ifrn.course.error.openCalendar': 'Não foi possível abrir o calendário. Tente novamente.',
+    'ifrn.course.error.openDetails': 'Não foi possível abrir os detalhes da disciplina. Tente novamente.',
+    'ifrn.course.error.openSuapProfile': 'Não foi possível abrir o perfil no SUAP.',
+    'ifrn.course.error.logout': 'Não foi possível encerrar a sessão. Tente novamente.',
+    'ifrn.course.error.openOption': 'Não foi possível abrir esta opção. Tente novamente.',
+};
+
+const IFRN_UI_EN: Record<string, string> = {
+    'ifrn.course.backToPanel': 'Back to AVA Dashboard',
+    'ifrn.course.breadcrumb': 'Course navigation',
+    'ifrn.course.actions': 'Course actions',
+    'ifrn.course.openMenu': 'Open course menu',
+    'ifrn.course.accessibility': 'Accessibility',
+    'ifrn.course.notifications': 'Notifications',
+    'ifrn.course.messages': 'Messages',
+    'ifrn.course.openProfile': 'Open {{name}}’s profile',
+    'ifrn.course.others': 'More',
+    'ifrn.course.close': 'Close',
+    'ifrn.course.index': 'Course index',
+    'ifrn.course.blocks': 'Block drawer',
+    'ifrn.course.calendar': 'Calendar',
+    'ifrn.course.details': 'Course details',
+    'ifrn.course.closeMenu': 'Close menu',
+    'ifrn.course.closeAccessibility': 'Close accessibility settings',
+    'ifrn.course.accessibilityOptions': 'Accessibility options',
+    'ifrn.course.highlightLinks': 'Highlight links',
+    'ifrn.course.dyslexiaFont': 'Dyslexia-friendly font',
+    'ifrn.course.lineSpacing': 'Increase line spacing',
+    'ifrn.course.colorMode': 'Color mode',
+    'ifrn.course.hideIllustrativeImages': 'Hide decorative images',
+    'ifrn.course.stopAnimations': 'Stop animations',
+    'ifrn.course.zoom': 'Zoom',
+    'ifrn.course.help': 'Help',
+    'ifrn.course.closeHelp': 'Close help',
+    'ifrn.course.helpLinks': 'Help links',
+    'ifrn.course.supportCenters': 'Support centers',
+    'ifrn.course.closeProfile': 'Close profile',
+    'ifrn.course.profileOptions': 'Profile options',
+    'ifrn.course.userPreferences': 'User preferences',
+    'ifrn.course.links': 'Links',
+    'ifrn.course.profileSuap': 'SUAP profile',
+    'ifrn.course.backToProfile': 'Back to profile',
+    'ifrn.course.closePreferences': 'Close preferences',
+    'ifrn.course.notificationPreferences': 'Notification preferences',
+    'ifrn.course.messagePreferences': 'Messaging preferences',
+    'ifrn.course.manageBadges': 'Manage badges',
+    'ifrn.course.languagePreferences': 'Language preferences',
+    'ifrn.course.backToPreferences': 'Back to preferences',
+    'ifrn.course.selectLanguage': 'Select language',
+    'ifrn.course.logout': 'Sign out',
+    'ifrn.course.help.central': 'Help center',
+    'ifrn.course.help.ombudsman': 'Ombudsman',
+    'ifrn.course.help.contacts': 'Contacts',
+    'ifrn.course.help.ava': 'AVA (Moodle)',
+    'ifrn.course.help.secretariat': 'Academic office',
+    'ifrn.course.help.suap': 'SUAP service center',
+    'ifrn.course.tab.participants': 'Participants',
+    'ifrn.course.tab.grades': 'Grades',
+    'ifrn.course.tab.competencies': 'Competencies',
+    'ifrn.course.tab.completion': 'Completion',
+    'ifrn.course.tab.notes': 'Notes',
+    'ifrn.course.tab.overview': 'Activities',
+    'ifrn.course.tab.badges': 'Badges',
+    'ifrn.course.error.notificationsDisabled': 'Notifications are disabled for this environment.',
+    'ifrn.course.error.openNotifications': 'Could not open notifications. Try again.',
+    'ifrn.course.error.messagesUnavailable': 'Messaging is unavailable for this environment.',
+    'ifrn.course.error.messagesDisabled': 'Messaging is not enabled for this environment.',
+    'ifrn.course.error.openMessages': 'Could not open messages. Try again.',
+    'ifrn.course.error.changeLanguage': 'Could not change the language. Try again.',
+    'ifrn.course.error.notificationPreferencesDisabled': 'Notification preferences are disabled for this environment.',
+    'ifrn.course.error.openNotificationPreferences': 'Could not open notification preferences. Try again.',
+    'ifrn.course.error.messagePreferencesUnavailable': 'Messaging preferences are unavailable for this environment.',
+    'ifrn.course.error.openMessagePreferences': 'Could not open messaging preferences. Try again.',
+    'ifrn.course.error.badgesUnavailable': 'Badges are unavailable for this environment.',
+    'ifrn.course.error.openBadges': 'Could not open badges. Try again.',
+    'ifrn.course.error.openHelp': 'Could not open the help link.',
+    'ifrn.course.error.openBlocks': 'Could not open the block drawer. Try again.',
+    'ifrn.course.error.openCalendar': 'Could not open the calendar. Try again.',
+    'ifrn.course.error.openDetails': 'Could not open the course details. Try again.',
+    'ifrn.course.error.openSuapProfile': 'Could not open the SUAP profile.',
+    'ifrn.course.error.logout': 'Could not sign out. Try again.',
+    'ifrn.course.error.openOption': 'Could not open this option. Try again.',
+    'ifrn.calendar.viewLabel': 'Calendar view',
+    'ifrn.calendar.title': 'Calendar',
+    'ifrn.calendar.backToDashboard': 'Back to Dashboard',
+    'ifrn.calendar.backToCourse': 'Back to course',
+    'ifrn.calendar.previousMonth': 'Previous month',
+    'ifrn.calendar.nextMonth': 'Next month',
+    'ifrn.calendar.monthView': 'Month',
+    'ifrn.calendar.listView': 'List',
+    'ifrn.calendar.loading': 'Loading calendar…',
+    'ifrn.calendar.retry': 'Try again',
+    'ifrn.calendar.days': 'Days of the month',
+    'ifrn.calendar.events': 'Events',
+    'ifrn.calendar.eventsMonth': 'Events this month',
+    'ifrn.calendar.offline': 'No connection. Available data may be out of date.',
+    'ifrn.calendar.partial': 'Some environments could not be updated right now.',
+    'ifrn.calendar.noEventsMonth': 'There are no events for this month and filter.',
+    'ifrn.calendar.noEventsDay': 'There are no events on this date.',
+    'ifrn.calendar.noConnectedAva': 'No AVA session is connected yet. Open a course from the Dashboard to load calendar dates.',
+    'ifrn.calendar.missingEnvironments': 'To also show dates from {{environments}}, open a course from that environment in the Dashboard.',
+    'ifrn.calendar.currentCourse': 'Current course',
+    'ifrn.calendar.allCourses': 'All courses',
+    'ifrn.calendar.selectedCourse': 'Selected course',
+    'ifrn.calendar.course': 'Course',
+    'ifrn.calendar.newEvent': 'New event',
+    'ifrn.calendar.pullToRefresh': 'Pull to refresh events',
+    'ifrn.calendar.eventCount': '{{date}}, {{count}} event',
+    'ifrn.calendar.eventsCount': '{{date}}, {{count}} events',
+    'ifrn.calendar.eventSnapshot': 'Showing the event details supplied with the calendar.',
+    'ifrn.calendar.unreportedTime': 'Time not provided by Moodle',
+    'ifrn.calendar.overdue': 'Overdue',
+    'ifrn.calendar.eventDetails': 'Event details',
+    'ifrn.calendar.timeOrDeadline': 'Time or deadline',
+    'ifrn.calendar.unavailableActivity': 'This activity is not available in the app.',
+    'ifrn.calendar.openOptionError': 'Could not open this calendar option. Try again.',
+    'ifrn.calendar.eventActivity': 'Activity',
+    'ifrn.calendar.eventCourse': 'Course',
+    'ifrn.calendar.eventGroup': 'Group',
+    'ifrn.calendar.eventUser': 'Personal',
+    'ifrn.calendar.eventSite': 'Institutional',
+    'ifrn.calendar.eventCategory': 'Category',
+    'ifrn.calendar.eventDefault': 'Event',
+    'ifrn.calendar.checkAccess': 'Could not confirm access. Return to the course and check your session.',
+    'ifrn.calendar.checkPanelSession': 'Could not confirm your Dashboard session. Refresh the Dashboard and try again.',
+    'ifrn.calendar.loadTimeout': 'The calendar took too long to respond. Try again.',
+    'ifrn.calendar.loadError': 'Could not load events. Check your connection and try again.',
+};
+
+/** Returns custom interface text in the requested app language, with interpolation. */
+export function translateIfrnUi(
+    key: string,
+    language: 'pt-br' | 'en',
+    params: Record<string, string | number> = {},
+): string {
+    const text = language === 'en' ? IFRN_UI_EN[key] : IFRN_UI_PT[key] ?? IFRN_PT_BR[key];
+    if (typeof text !== 'string') {
+        return key;
+    }
+
+    return text.replace(/\{\{\s*([\w]+)\s*\}\}/gu, (placeholder, name: string) =>
+        Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : placeholder);
+}
+
 const IFRN_PREFERRED_LANGUAGE_KEY = 'ifrn_user_preferred_language';
 
 export type IfrnSupportedLanguage = 'pt-br' | 'en';
@@ -2914,6 +3173,7 @@ let languageInitialized = false;
 let languageInitialization: Promise<void> | null = null;
 let languageSynchronizerInstalled = false;
 let applyingIfrnLanguage = false;
+let languageContext: 'panel' | 'course' = 'panel';
 
 interface IfrnTranslateLoaderInternals {
     translationFiles?: Record<string, Record<string, string>>;
@@ -2978,6 +3238,10 @@ export function seedIfrnPortugueseTranslations(): void {
     Translate.setTranslation('pt-br', IFRN_PT_BR, true);
 }
 
+function seedIfrnEnglishTranslations(): void {
+    Translate.setTranslation('en', IFRN_UI_EN, true);
+}
+
 /**
  * Normalizes a Moodle or app language code for comparison.
  *
@@ -2990,10 +3254,11 @@ function normalizeLanguageCode(language: unknown): string {
 
 /**
  * Installs an idempotent listener that keeps CoreLang synchronized with the
- * active IFRN account preference across boot, course navigation and AVA switches.
+ * active interface context: Portuguese in the Panel and the account preference in courses.
  */
 export function installIfrnLanguageSynchronizer(): void {
     seedIfrnPortugueseTranslations();
+    seedIfrnEnglishTranslations();
     if (languageSynchronizerInstalled) {
         return;
     }
@@ -3009,12 +3274,15 @@ export function installIfrnLanguageSynchronizer(): void {
         if (applyingIfrnLanguage) {
             return;
         }
-        const expected = getIfrnCurrentLanguage();
+        const expected = languageContext === 'course' ? getIfrnCurrentLanguage() : 'pt-br';
         const active = normalizeLanguageCode(event?.lang);
         if (active !== expected) {
-            void useIfrnBrazilianPortuguese().catch(() => undefined);
+            void applyIfrnLanguageForActiveContext().catch(() => undefined);
 
             return;
+        }
+        if (expected === 'en') {
+            seedIfrnEnglishTranslations();
         }
         if (expected === 'pt-br' && !isPortugueseTranslationActive()) {
             seedIfrnPortugueseTranslations();
@@ -3090,17 +3358,24 @@ export async function setIfrnUserLanguage(language: IfrnSupportedLanguage): Prom
 }
 
 /**
- * Preloads the current account's language for the Panel and course.
+ * Applies the active course language, or Portuguese when force is true for the Panel.
  *
  * @param force Forces Brazilian Portuguese without overwriting the account preference.
  */
 export async function useIfrnBrazilianPortuguese(force = false): Promise<void> {
+    // The explicit force path belongs to Panel entry; course entry uses the saved account preference.
+    languageContext = force ? 'panel' : 'course';
+    await applyIfrnLanguageForActiveContext();
+}
+
+/** Applies the current context language without changing whether the Panel or a course is active. */
+async function applyIfrnLanguageForActiveContext(): Promise<void> {
     const applyLanguage = async (): Promise<void> => {
         // Read after any pending change so a previous account cannot decide the next language.
-        const target = force ? 'pt-br' : getIfrnCurrentLanguage();
+        const target = languageContext === 'panel' ? 'pt-br' : getIfrnCurrentLanguage();
         const currentLang = normalizeLanguageCode(CoreLang.getCurrentLanguageSync());
         const ptTranslationsMissing = target === 'pt-br' && !isPortugueseTranslationActive();
-        if (languageInitialized && !force && currentLang === target && !ptTranslationsMissing) {
+        if (languageInitialized && currentLang === target && !ptTranslationsMissing) {
             if (target === 'pt-br') {
                 seedIfrnPortugueseLoaderOnly();
             }
@@ -3115,7 +3390,7 @@ export async function useIfrnBrazilianPortuguese(force = false): Promise<void> {
             // Persist the active account's resolved language in CoreConfig so CoreLang.detectLanguage()
             // and CoreCourseForceLanguageService do not revert to the OS locale (e.g. en-US on iOS)
             // when navigating into courses or activities.
-            await CoreLang.changeCurrentLanguage(target, !force);
+            await CoreLang.changeCurrentLanguage(target, languageContext === 'course');
             if (target === 'pt-br') {
                 seedIfrnPortugueseTranslations();
             }

@@ -27,6 +27,11 @@ function loadCourseMenuModule(currentSite) {
         '../academic-calendar/calendar-navigation.service': { IfrnCalendarNavigationService: 'IfrnCalendarNavigationService' },
         './course-accessibility': { IfrnCourseAccessibilityService: class {} },
         '../services_mobile/ifrn-error-message': { formatIfrnErrorMessage: (_e, fb) => fb },
+        '../services_mobile/ifrn-language': {
+            getIfrnCurrentLanguage: () => 'pt-br',
+            translateIfrnUi: key => key,
+        },
+        './course-site-url': { getIfrnSiteHostname: site => site ? new URL(site.getURL()).hostname.toLowerCase() : undefined },
     };
 
     const context = {
@@ -59,15 +64,16 @@ test('banner da disciplina (camada disciplina-participantes) aplica progresso am
     // Divisória limpa abaixo do breadcrumb no modo curso
     assert.match(breadcrumbCss, /\[data-breadcrumb-mode="?course"?\][\s\S]*?border-bottom:\s*1px solid/);
 
-    // Banner branco com miniatura 72x72, título bold e barra amarela (<100%) / verde (100%)
+    // Banner branco com miniatura 72x72, título bold e progresso com contraste AA.
     assert.match(courseCss, /core-course-image[\s\S]*?width:\s*72px;[\s\S]*?height:\s*72px;[\s\S]*?border-radius:\s*6px/);
-    assert.match(courseCss, /linear-gradient\(to right,\s*#fef0c8,\s*#ffcd07\)/, 'barra amarela documentada para disciplina não concluída (<100%)');
-    assert.match(courseCss, /\[aria-valuenow="?100"?\][^{]*::-webkit-progress-value[\s\S]*?linear-gradient\(to right,\s*#dfeacd,\s*#168821\)/, 'barra verde documentada para 100%');
+    assert.match(courseCss, /--progressbar-color:\s*#1351b4/);
+    assert.match(courseCss, /progress::-webkit-progress-value\s*\{\s*background:\s*#1351b4/);
+    assert.match(courseCss, /progress\[aria-valuenow="100"\]::-webkit-progress-value[^{}]*\{\s*background:\s*#1b5e20/);
     assert.match(courseCss, /page-core-course-contents ifrn-course-menu ifrn-academic-progress\s*\{\s*display:\s*none;/, 'evita barra duplicada abaixo das abas');
 
-    // Fallback de ifrn-academic-progress no curso também adota amarelo/verde documentados
-    assert.match(menuCss, /--academic-fill:\s*linear-gradient\(to right,\s*#fef0c8,\s*#ffcd07\)/);
-    assert.match(menuCss, /--academic-fill-complete:\s*linear-gradient\(to right,\s*#dfeacd,\s*#168821\)/);
+    // Fallback de ifrn-academic-progress no curso usa cores com contraste suficiente.
+    assert.match(menuCss, /--academic-fill:\s*#1351b4/);
+    assert.match(menuCss, /--academic-fill-complete:\s*#1b5e20/);
 
     // Controles de Filtros e Expandir/Recolher tudo removidos de dentro do curso
     assert.ok(!menuHtml.includes('name="fas-filter"'), 'botão Filtros removido de dentro do curso');

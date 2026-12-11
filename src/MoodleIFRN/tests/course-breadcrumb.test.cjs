@@ -27,13 +27,13 @@ test('breadcrumb DSGOV replica a camada Figma breadcamps (17318:2597) e integra 
 
     // Visual Figma breadcamps (17318:2597): casinha azul FA5 (20px), borda #cccccc, fundo branco, Rawline 14px, separador /
     assert.ok(html.includes('name="fas-house-chimney"'), 'ícone casinha azul presente');
-    assert.ok(html.includes('aria-label="Voltar ao Painel AVA"'), 'botão Home acessível');
+    assert.ok(html.includes("t('ifrn.course.backToPanel')"), 'botão Home tem nome acessível localizado');
     assert.ok(html.includes('class="ifrn-breadcrumb__sep"'), 'separador / presente');
     assert.ok(html.includes('aria-current="page"'), 'item atual acessível');
     assert.match(scss, /--ifrn-breadcrumb-bg:\s*#ffffff/i);
     assert.match(scss, /--ifrn-breadcrumb-border:\s*#cccccc/i);
     assert.match(scss, /--ifrn-breadcrumb-primary:.*#1351b4/i);
-    assert.match(scss, /width:\s*30px;\s*height:\s*30px;/);
+    assert.match(scss, /width:\s*44px;\s*height:\s*44px;/);
     assert.match(scss, /font-size:\s*20px;/);
     assert.match(scss, /font-size:\s*14px;/);
     assert.match(css, /\.ifrn-breadcrumb\s*\{/);
@@ -46,7 +46,7 @@ test('breadcrumb DSGOV replica a camada Figma breadcamps (17318:2597) e integra 
     assert.match(css, /color_mode_high_contrast/);
 
     // Integrado no cabeçalho do curso e no cabeçalho comum das atividades (com cabeçalho DSGOV condicional fora das provas)
-    assert.ok(headerHtml.includes('<ifrn-course-breadcrumb-bar [courseId]="courseId" [courseTitle]="courseTitle" mode="course" />'));
+    assert.ok(headerHtml.includes('<ifrn-course-breadcrumb-bar [courseId]="courseId" [courseTitle]="courseTitle" [language]="currentLanguage" mode="course" />'));
     assert.ok(wrapperHtml.includes('<ifrn-course-header [courseId]="effectiveCourseId" [courseTitle]="courseTitle"'));
     assert.ok(wrapperHtml.includes('[showBreadcrumb]="false" [moduleContext]="true"'));
     assert.ok(wrapperHtml.includes('<ifrn-course-breadcrumb-bar [courseId]="courseId" [courseTitle]="courseTitle" [module]="module" [mode]="mode" />'));
@@ -69,6 +69,16 @@ test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, sub
     const triggeredEvents = [];
     const openedCourses = [];
     const listeners = new Map();
+    const routerListeners = new Set();
+    let selectedTabLabel = null;
+    const router = {
+        events: {
+            subscribe: (listener) => {
+                routerListeners.add(listener);
+                return { unsubscribe: () => routerListeners.delete(listener) };
+            },
+        },
+    };
 
     const sectionsFixture = [
         {
@@ -108,10 +118,15 @@ test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, sub
         '@angular/core': {
             Component: () => (c) => c,
             Input: () => () => undefined,
-            inject: (token) => (token === 'MoodleSiteService' ? moodleSiteMock : null),
+            inject: (token) => token === 'MoodleSiteService' ? moodleSiteMock : token === 'Router' ? router : null,
         },
         '@angular/router': {
-            NavigationEnd: class {},
+            NavigationEnd: class {
+                constructor(url) {
+                    this.url = url;
+                    this.urlAfterRedirects = url;
+                }
+            },
             Router: 'Router',
         },
         '@/core/shared.module': { CoreSharedModule: class {} },
@@ -171,6 +186,14 @@ test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, sub
             },
         },
         '../services_mobile/moodle-site.service': { MoodleSiteService: 'MoodleSiteService' },
+        './course-site-url': { getIfrnSiteHostname: site => site ? new URL(site.getURL()).hostname.toLowerCase() : undefined },
+        '../services_mobile/ifrn-language': {
+            getIfrnCurrentLanguage: () => 'pt-br',
+            translateIfrnUi: (key, language) => ({
+                'ifrn.course.tab.grades': language === 'en' ? 'Grades' : 'Notas',
+                'ifrn.course.tab.participants': language === 'en' ? 'Participants' : 'Participantes',
+            })[key] || key,
+        },
     };
 
     const tsSource = fs.readFileSync(path.join(courseDir, 'course-breadcrumb-bar.ts'), 'utf8');
@@ -195,7 +218,16 @@ test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, sub
         },
         URL,
         document: {
-            querySelector: (sel) => (courseInStack && sel.includes('page-core-course-index') ? {} : null),
+            querySelector: (sel) => {
+                if (sel.includes('core-tabs-outlet') && selectedTabLabel) {
+                    return { textContent: selectedTabLabel };
+                }
+                if (courseInStack && sel.includes('page-core-course-index')) {
+                    return {};
+                }
+
+                return null;
+            },
         },
     });
 
@@ -217,6 +249,20 @@ test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, sub
             ['Notas', 'tab', true],
         ],
     );
+
+    courseCrumb.language = 'en';
+    courseCrumb.ngOnChanges({ language: {} });
+    assert.equal(courseCrumb.items.at(-1).label, 'Grades', 'troca de idioma atualiza o breadcrumb sem buscar o curso de novo');
+    courseCrumb.language = 'pt-br';
+    courseCrumb.ngOnChanges({ language: {} });
+    assert.equal(courseCrumb.items.at(-1).label, 'Notas');
+
+    selectedTabLabel = 'Grades';
+    for (const listener of routerListeners) {
+        listener(new mocks['@angular/router'].NavigationEnd('/main/home/course/42/grades'));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(courseCrumb.items.at(-1).label, 'Notas', 'conteúdo do curso não substitui a preferência do rótulo de navegação');
 
     await courseCrumb.onItemClick(courseCrumb.items[0]);
     assert.equal(triggeredEvents.at(-1).name, 'core_course_select_tab');
@@ -257,6 +303,52 @@ test('IfrnCourseBreadcrumbComponent resolve trilha de curso, abas, seções, sub
         JSON.parse(JSON.stringify(openedCourses.at(-1))),
         { course: { id: 42 }, opts: { siteId: 'site-ifrn', params: { sectionId: -2 } } },
     );
+
+    // Componentes de cursos em cache devem ignorar navegações pertencentes a outras disciplinas.
+    const cachedCourseBreadcrumbs = [42, 43, 44].map((id) => {
+        const component = new IfrnCourseBreadcrumbComponent();
+        component.courseId = id;
+        component.mode = 'course';
+        const originalRefreshTrail = component.refreshTrail.bind(component);
+        let refreshes = 0;
+        component.refreshTrail = () => {
+            refreshes++;
+            return originalRefreshTrail();
+        };
+        component.ngOnInit();
+
+        return { component, get refreshes() { return refreshes; } };
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    cachedCourseBreadcrumbs.forEach((breadcrumb) => assert.equal(breadcrumb.refreshes, 1));
+    currentPath = '/main/home/course/42/participants';
+    for (const listener of routerListeners) {
+        listener(new mocks['@angular/router'].NavigationEnd(currentPath));
+    }
+    assert.deepEqual(
+        cachedCourseBreadcrumbs.map((breadcrumb) => breadcrumb.refreshes),
+        [2, 1, 1],
+        'apenas o breadcrumb do curso ativo deve atualizar após NavigationEnd',
+    );
+    currentPath = '/main/home/course/43/grades';
+    for (const listener of routerListeners) {
+        listener(new mocks['@angular/router'].NavigationEnd(currentPath));
+    }
+    assert.deepEqual(
+        cachedCourseBreadcrumbs.map((breadcrumb) => breadcrumb.refreshes),
+        [2, 2, 1],
+        'o breadcrumb volta a atualizar quando sua própria disciplina fica ativa',
+    );
+    currentPath = '/main/home/course/420/contents';
+    for (const listener of routerListeners) {
+        listener(new mocks['@angular/router'].NavigationEnd(currentPath));
+    }
+    assert.deepEqual(
+        cachedCourseBreadcrumbs.map((breadcrumb) => breadcrumb.refreshes),
+        [2, 2, 1],
+        'o ID da disciplina deve corresponder ao segmento inteiro da rota',
+    );
+    cachedCourseBreadcrumbs.forEach(({ component }) => component.ngOnDestroy());
 
     // Domínio fora do AVA IFRN permanece oculto
     currentSite = {
@@ -309,6 +401,7 @@ test('IfrnCourseBreadcrumbComponent exibe cabeçalho DSGOV em documentos/conteú
             findSectionTrail: () => [],
             resolveCourseTabSegment: () => 'contents',
         },
+        './course-site-url': { getIfrnSiteHostname: site => site ? new URL(site.getURL()).hostname.toLowerCase() : undefined },
     };
 
     const tsSource = fs.readFileSync(path.join(courseDir, 'course-breadcrumb.ts'), 'utf8');

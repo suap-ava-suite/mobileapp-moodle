@@ -251,6 +251,17 @@ test('retorno curso/painel durante consulta não dispara uma cascata de atualiza
     await tick(); await tick(); assert.equal(h.calls.courses.length, completed);
     assert.equal(h.snapshots.at(-1).total, 2); panel(); course();
 });
+test('NavigationEnd no mesmo curso não repete consultas; saída e retorno reativa uma atualização', async () => {
+    const h = serviceHarness(); const release = h.watch(); await tick();
+    const baseline = h.calls.courses.length;
+    h.route('/main/home/course/7/contents?section=2'); await tick();
+    assert.equal(h.calls.courses.length, baseline, 'navegação interna no curso mantém o snapshot sem nova consulta');
+    h.route('/main/home/course/7/mod/assign'); await tick();
+    assert.equal(h.calls.courses.length, baseline, 'rota de atividade fica fora do watcher de progresso');
+    h.route('/main/home/course/7/contents'); await tick();
+    assert.equal(h.calls.courses.length, baseline + 1, 'voltar ao conteúdo do curso atualiza uma vez');
+    release();
+});
 test('eventos de outro site não causam consulta nem misturam o curso de ID igual', async () => {
     const h = serviceHarness(); const release = h.watch(); await tick(); const before = h.calls.completion.length;
     h.event('COMPLETION_MODULE_VIEWED', { siteId: 'OUTRO_SITE', courseId: 7 }); await tick();
@@ -525,6 +536,7 @@ test('course-menu não lê format.sections no template e evita NG0100 quando o i
             zoomLabel = '100%';
             colorModeLabel = 'Padrão';
             a11y = { isEnabled: () => false, zoomLevel: 100, colorMode: 'default' };
+            t(key) { return key; }
             menuEnterAnimation = () => ({});
             menuLeaveAnimation = () => ({});
             a11yEnterAnimation = () => ({});

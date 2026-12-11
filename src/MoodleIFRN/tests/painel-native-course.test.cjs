@@ -37,7 +37,7 @@ function setup(open = async () => 'opened', options = {}) {
         showNativeCourseHandoff(...args) { handoffCalls.push(['show', ...args]); },
         hideNativeCourseHandoff(...args) { handoffCalls.push(['hide', ...args]); },
         logoutActiveAccount: async () => {},
-        prepareCourseLanguage: async () => {},
+        preparePanelLanguage: async () => {},
         ensureSessionAndOpenCourse: async (...args) => {
             calls.push(args);
             return open(...args);
@@ -61,6 +61,10 @@ function setup(open = async () => 'opened', options = {}) {
         './painel-native-model': { buildNativePainelModel: () => null },
         '../mobilemoodle/core_mobile/course-target': load('src/MoodleIFRN/mobilemoodle/core_mobile/course-target.ts', {}),
         '@services/platform': { CorePlatform: { ready: async () => {} } },
+        './painel-course-teachers': {
+            clearMoodleTeacherNameCache() {},
+            loadMoodleTeacherNames: async () => new Map(),
+        },
         '@services/sites': {
             CoreSites: {
                 getCurrentSite: () => currentSiteUrl ? { getURL: () => currentSiteUrl, isLoggedOut: () => false } : undefined,

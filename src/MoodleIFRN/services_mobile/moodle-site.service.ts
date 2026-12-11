@@ -582,9 +582,9 @@ export class MoodleSiteService {
 
     private readonly logger = CoreLogger.getInstance('MoodleSiteService');
 
-    /** Prepara o idioma IFRN durante a tela do Painel, fora do caminho do clique no curso. */
-    prepareCourseLanguage(): Promise<void> {
-        return useIfrnBrazilianPortuguese();
+    /** Mantém as telas fora de cursos em português, sem apagar a preferência salva para cursos. */
+    preparePanelLanguage(): Promise<void> {
+        return useIfrnBrazilianPortuguese(true);
     }
     private readonly authService = inject(AuthService);
     private readonly painelAva = inject(PainelAvaService);

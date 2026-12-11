@@ -55,8 +55,8 @@ test('perfil e idioma são preparados em paralelo depois da plataforma, fora do 
     assert.ok(awaitPlatform >= 0, 'tarefas que dependem do Cordova devem esperar platform.ready()');
     assert.ok(prepareBoth > awaitPlatform, 'perfil e idioma devem começar após a plataforma ficar pronta');
     assert.match(refresh.getText(file), /this\.painelAva\.refreshSavedProfile\(\)/);
-    assert.match(refresh.getText(file), /this\.moodleSite\.prepareCourseLanguage\(\)/);
-    assert.match(refresh.getText(file), /prepareCourseLanguage\(\)\.catch\(\(\) => undefined\)/);
+    assert.match(refresh.getText(file), /this\.moodleSite\.preparePanelLanguage\(\)/);
+    assert.match(refresh.getText(file), /preparePanelLanguage\(\)\.catch\(\(\) => undefined\)/);
 });
 
 test('perfil é revalidado ao retomar o app e o listener é removido ao sair do Painel', () => {

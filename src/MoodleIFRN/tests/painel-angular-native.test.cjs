@@ -45,7 +45,7 @@ test('Painel header exposes the IFRN brand, accessible actions, existing avatar 
     const template = fs.readFileSync('src/MoodleIFRN/painel/painel-native.html', 'utf8');
     assert.match(template, /ifrn-panel-header__logo[\s\S]*?alt="IFRN"/);
     assert.match(template, /ifrn-panel-header__title">Painel AVA/);
-    assert.match(template, /aria-label="Acessibilidade"[\s\S]*?section\.set\('accessibility'\)/);
+    assert.match(template, /aria-label="Acessibilidade"[\s\S]*?openAccessibility\(a11yTrigger\)/);
     assert.match(template, /aria-label="Ajuda"[\s\S]*?section\.set\('help'\)/);
     assert.match(template, /ifrn-panel-header__icon--accessibility/);
     assert.match(template, /ifrn-panel-header__icon--help/);
@@ -67,7 +67,7 @@ test('header usa dimensões e ícones do Figma sem divisor entre acessibilidade 
     assert.match(headerStyles, /flex: 0 0 35px;[\s\S]*?width: 35px;[\s\S]*?height: 40px;/);
     assert.match(headerStyles, /font-size: 16px;[\s\S]*?font-weight: 700;[\s\S]*?line-height: 13px;/);
     assert.match(headerStyles, /&__actions \{[\s\S]*?gap: 8px;/);
-    assert.match(headerStyles, /&__action \{[\s\S]*?width: 40px;[\s\S]*?height: 40px;/);
+    assert.match(headerStyles, /&__action \{[\s\S]*?width: 44px;[\s\S]*?height: 44px;/);
     assert.match(headerStyles, /&__icon--accessibility \{[\s\S]*?width: 20px;[\s\S]*?height: 20px;[\s\S]*?fa5-solid\/universal-access\.svg/);
     assert.match(headerStyles, /&__icon--help \{[\s\S]*?width: 20px;[\s\S]*?height: 20px;[\s\S]*?fa5-solid\/question\.svg/);
     assert.match(headerStyles, /&__user \{[\s\S]*?gap: 2px;[\s\S]*?min-width: 76px;[\s\S]*?padding-inline: 0;/);
@@ -134,7 +134,7 @@ function setupFirstProfile(savedName, loadMoodleTeacherNames = async () => new M
             },
             stopProfileRefresh() {},
         }],
-        [MoodleService, { prepareCourseLanguage: () => language, hideNativeCourseHandoff() {} }],
+        [MoodleService, { preparePanelLanguage: () => language, hideNativeCourseHandoff() {} }],
         [NgZone, { run: action => action() }],
     ]);
     const { PainelPage } = load('src/MoodleIFRN/painel/painel.ts', {
@@ -234,7 +234,7 @@ test('CorePlatform.ready rejection is handled and the next refresh applies the p
 test('a cached Panel reapplies the language on reentry without repeating the initial prewarm', async () => {
     const { page } = setupFirstProfile('Estudante');
     let preparations = 0;
-    page.moodleSite.prepareCourseLanguage = async () => { preparations++; };
+    page.moodleSite.preparePanelLanguage = async () => { preparations++; };
     page.ngOnInit();
     page.ionViewDidEnter();
     await nextTurn();
