@@ -128,6 +128,7 @@ function makePainelHarness(options = {}) {
     };
     const moodleSite = {
         prepareCourseLanguage: async () => {},
+        hideNativeCourseHandoff: () => calls.push('hide-handoff'),
         logoutActiveAccount: async () => {
             calls.push('moodle-logout');
             if (logoutHandler) {
@@ -496,6 +497,7 @@ test('Teste G — patch-moodle-ifrn.js aplica cobertura de logout em src/index.h
         'src/core/features/course/pages/contents/contents.html',
         'src/core/components/loading/core-loading.html',
         'src/core/components/tabs-outlet/tabs-outlet.ts',
+        'src/core/services/navigator.ts',
         'src/core/services/urlschemes.ts',
         'cordova-plugin-moodleapp/src/android/SecureStorage.java',
         'src/core/services/sites.ts',

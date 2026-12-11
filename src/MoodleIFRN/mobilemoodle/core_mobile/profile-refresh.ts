@@ -94,6 +94,9 @@ export function refreshSavedProfileNames(
     // recarregar o iframe inteiro (scripts, listas, fotos e estado dos filtros).
     const profileChanged = [...NAME_KEYS, '_profile_origin', '_name_source']
         .some(key => profile[key] !== snapshot.profile[key]);
+    if (!profileChanged) {
+        return false;
+    }
     const currentProfile = profileChanged ? profile : snapshot.profile;
     const serialized = JSON.stringify({ ...snapshot, profile: currentProfile });
     const serializedProfile = JSON.stringify(currentProfile);

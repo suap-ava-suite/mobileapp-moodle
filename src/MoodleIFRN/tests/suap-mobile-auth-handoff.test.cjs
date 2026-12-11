@@ -14,9 +14,10 @@ test('SUAP mobile entry opens only the system browser and preflights institution
     assert.match(method, /code_challenge_method', 'S256'/);
     assert.match(method, /window\.open\(startUrl\.toString\(\), '_system'\)/);
     assert.doesNotMatch(method, /api\/v1\/authenticate/);
-    assert.match(method, /if \(!capability\.ok\) \{\s*await this\.loginWithLegacySuap/);
-    assert.match(source, /private async loginWithLegacySuap\([\s\S]*?authenticateWithBrowser\(\{\s*readOnly: true,\s*reuseSession: false,/);
-    assert.match(method, /verifySuapDisplayName: !readOAuthProfile\(\)/);
+    assert.match(method, /if \(!capability\.ok\) \{\s*throw new Error\(MOBILE_AUTH_UNAVAILABLE_MESSAGE\)/);
+    assert.doesNotMatch(method, /loginWithLegacySuap/);
+    assert.doesNotMatch(source, /private async loginWithLegacySuap/);
+    assert.match(method, /throw new Error\(MOBILE_AUTH_UNAVAILABLE_MESSAGE\)/);
 });
 
 test('mobile callback is bound to current state, short-lived PKCE, returned username and dashboard owner', () => {

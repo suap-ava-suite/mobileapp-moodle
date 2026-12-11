@@ -26,6 +26,7 @@ const REQUIRED_FILES = [
     'src/core/features/course/components/course-format/course-format.ts',
     'src/core/features/course/components/course-index/course-index.html',
     'src/core/components/loading/core-loading.html',
+    'src/core/services/navigator.ts',
     'src/core/services/urlschemes.ts',
     'cordova-plugin-moodleapp/src/android/SecureStorage.java',
     'src/core/services/sites.ts',

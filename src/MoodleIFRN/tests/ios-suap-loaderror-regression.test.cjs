@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
+const { webcrypto } = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const HELPER_PATH = path.join(ROOT, 'src', 'MoodleIFRN', 'services_mobile', 'inappbrowser-load-error.ts');
@@ -40,6 +41,7 @@ function loadTsModule(filePath, mocks = {}, extraGlobals = {}) {
         },
         console,
         URL,
+        window: { crypto: webcrypto },
         setTimeout,
         clearTimeout,
         Date,
@@ -150,23 +152,39 @@ function createPainelServiceHarness(extraGlobals = {}) {
     }, extraGlobals);
 
     const storage = new Map();
+    const session = new Map();
     globalThis.localStorage = {
         getItem: (k) => (storage.has(k) ? storage.get(k) : null),
         setItem: (k, v) => storage.set(k, String(v)),
         removeItem: (k) => storage.delete(k),
     };
     globalThis.sessionStorage = {
-        getItem: () => null,
-        setItem: () => {},
-        removeItem: () => {},
+        getItem: (k) => (session.has(k) ? session.get(k) : null),
+        setItem: (k, v) => session.set(k, String(v)),
+        removeItem: (k) => session.delete(k),
     };
 
     return {
         service: new painelModule.PainelAvaService(),
         browsers,
         storage,
+        session,
         getCloseCalls: () => closeCalls,
     };
+}
+
+function verifyPainelSession(browser, identity) {
+    browser.emit('loadstop', { url: 'https://ava.ifrn.edu.br/' });
+    const preflight = browser.executedScripts.at(-1);
+    assert.match(preflight, /usuario\/info/);
+    assert.doesNotMatch(preflight, /api\/v1\/diarios/);
+    const nonce = preflight.match(/var nonce = "([^"]+)"/)[1];
+    browser.emit('message', { data: { type: 'ifrn-panel-session-identity', nonce, identity } });
+    assert.match(browser.executedScripts.at(-1), /window\.location\.reload\(\)/);
+    browser.emit('loadstop', { url: 'https://ava.ifrn.edu.br/' });
+    assert.match(browser.executedScripts.at(-1), /api\/v1\/diarios/);
+
+    return nonce;
 }
 
 test('classifyInAppBrowserLoadError diferencia iOS de Android e ignora -999/102 somente no iOS', () => {
@@ -247,7 +265,8 @@ test('PainelAvaService: cancelamentos consecutivos 102/-999 seguidos de login SU
     const { service, browsers } = createPainelServiceHarness({ console: fakeConsole });
 
     const p1 = new Promise((resolve, reject) => {
-        service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 200 }).subscribe({
+        service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 200,
+            expectedIdentity: '2026123456' }).subscribe({
             next: resolve,
             error: reject,
         });
@@ -265,10 +284,11 @@ test('PainelAvaService: cancelamentos consecutivos 102/-999 seguidos de login SU
 
     b1.emit('beforeload', { url: 'https://ava.ifrn.edu.br/authenticate/?code=SECRET_OAUTH_5' });
     b1.emit('loaderror', { url: 'https://ava.ifrn.edu.br/authenticate/?code=SECRET_OAUTH_5', code: 102, message: 'Frame load interrupted' });
-    b1.emit('loadstop', { url: 'https://ava.ifrn.edu.br/' });
+    const nonce1 = verifyPainelSession(b1, '2026123456');
     b1.emit('message', {
         data: {
             type: 'ifrn-painel-diarios',
+            nonce: nonce1,
             ok: true,
             payload: { results: [{ id: 101, nome: 'Algoritmos' }] },
             profile: { matricula: '2026123456', nome_exibicao: 'Estudante Teste' },
@@ -290,7 +310,8 @@ test('PainelAvaService: cancelamento sem navegação subsequente dispara recover
 
     const startedAt = Date.now();
     const p = new Promise((resolve, reject) => {
-        service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 60 }).subscribe({
+        service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 60,
+            expectedIdentity: 'test-account' }).subscribe({
             next: resolve,
             error: reject,
         });
@@ -316,7 +337,8 @@ test('PainelAvaService: falha real de rede após cancelamento legítimo falha im
 
     // iOS: cancelamento 102 seguido de falha real -1009
     const pIos = new Promise((resolve, reject) => {
-        service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 5000 }).subscribe({
+        service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 5000,
+            expectedIdentity: 'test-account' }).subscribe({
             next: resolve,
             error: reject,
         });
@@ -328,7 +350,7 @@ test('PainelAvaService: falha real de rede após cancelamento legítimo falha im
     // Android: preservação estrita — mesmo -999 ou -2 falha imediatamente
     for (const code of [-999, -2]) {
         const pAndroid = new Promise((resolve, reject) => {
-            service.authenticateWithBrowser({ reuseSession: false, isIos: false }).subscribe({
+            service.authenticateWithBrowser({ reuseSession: false, isIos: false, expectedIdentity: 'test-account' }).subscribe({
                 next: resolve,
                 error: reject,
             });
@@ -339,10 +361,11 @@ test('PainelAvaService: falha real de rede após cancelamento legítimo falha im
 });
 
 test('PainelAvaService: logout durante autenticação e troca de conta durante redirecionamento isolam tentativas e teardown', async () => {
-    const { service, browsers, storage, getCloseCalls } = createPainelServiceHarness();
+    const { service, browsers, session, getCloseCalls } = createPainelServiceHarness();
 
     // 1) Logout / cancelamento durante autenticação em andamento (com cancelRecoveryTimeout armado)
-    const subLogout = service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 40 }).subscribe({
+    const subLogout = service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 40,
+        expectedIdentity: 'test-account' }).subscribe({
         error: () => {
             assert.fail('unsubscribe (logout/cancelamento) não deve emitir erro tardio');
         },
@@ -356,7 +379,8 @@ test('PainelAvaService: logout durante autenticação e troca de conta durante r
     // 2) Troca de conta durante redirecionamento: Conta A inicia, Conta B substitui;
     //    erros/exit/teardown da Conta A nunca fecham nem contaminam a Conta B.
     let contaAErrors = 0;
-    const subA = service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 5000 }).subscribe({
+    const subA = service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 5000,
+        expectedIdentity: 'test-account' }).subscribe({
         error: () => {
             contaAErrors++;
         },
@@ -365,7 +389,8 @@ test('PainelAvaService: logout durante autenticação e troca de conta durante r
     browserA.emit('beforeload', { url: 'https://suap.ifrn.edu.br/o/authorize/' });
 
     const pContaB = new Promise((resolve, reject) => {
-        service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 5000 }).subscribe({
+        service.authenticateWithBrowser({ reuseSession: false, isIos: true, cancelRecoveryTimeoutMs: 5000,
+            expectedIdentity: '2026999999' }).subscribe({
             next: resolve,
             error: reject,
         });
@@ -379,10 +404,11 @@ test('PainelAvaService: logout durante autenticação e troca de conta durante r
     assert.equal(contaAErrors, 0, 'tentativa obsoleta da Conta A não deve emitir erro');
     assert.equal(getCloseCalls(), closesBeforeStaleA, 'teardown da Conta A não deve fechar o browser da Conta B');
 
-    browserB.emit('loadstop', { url: 'https://ava.ifrn.edu.br/' });
+    const nonceB = verifyPainelSession(browserB, '2026999999');
     browserB.emit('message', {
         data: {
             type: 'ifrn-painel-diarios',
+            nonce: nonceB,
             ok: true,
             payload: { results: [{ id: 202, nome: 'Redes' }] },
             profile: { matricula: '2026999999', nome_exibicao: 'Conta B' },
@@ -391,7 +417,7 @@ test('PainelAvaService: logout durante autenticação e troca de conta durante r
     });
     const resultB = await pContaB;
     assert.equal(resultB.diariosCount, 1);
-    assert.equal(storage.get('ifrn_painel_owner'), '2026999999');
+    assert.equal(session.get('ifrn_painel_owner'), '2026999999');
 });
 
 test('course-sso-browser usa o classificador compartilhado (iOS ignora 102/-999 em Acadêmico/Presencial; Android falha em erro real)', async () => {

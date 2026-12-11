@@ -12,7 +12,7 @@ import { BiometricService } from '@/MoodleIFRN/services_mobile/biometric.service
 import { PainelAvaService } from '@/MoodleIFRN/services_mobile/painel-ava.service';
 import { SuapBrowserService } from './suap-browser.service';
 import { CoreOpener } from '@static/opener';
-import { OAUTH_PROFILE_KEY, OAUTH_PROFILE_MAX_AGE_SECONDS, profileIdentity, readOAuthProfile }
+import { OAUTH_PROFILE_KEY, OAUTH_PROFILE_MAX_AGE_SECONDS, profileIdentity, readOAuthProfile, sanitizePersistedDashboard }
     from '../mobilemoodle/core_mobile/oauth-profile';
 import { beginNativeSuapEntry, readNativeSuapEntry, endNativeSuapEntry, markNativeSuapEntryAuthenticated } from '../navigation/suap-entry-state';
 import { MobileAuthAttemptCoordinator } from '../navigation/mobile-auth-attempt';
@@ -39,6 +39,7 @@ const MOBILE_CALLBACK_HOST = 'ifrn-auth';
 const MOBILE_CALLBACK_PATH = '/callback';
 const MOBILE_CAPABILITY_TIMEOUT_MS = 12000;
 const SUAP_OFFLINE_MESSAGE = 'Você está sem conexão com a internet. Verifique a rede e tente novamente.';
+const MOBILE_AUTH_UNAVAILABLE_MESSAGE = 'Não foi possível confirmar o login seguro para o aplicativo. Tente novamente mais tarde.';
 const isSuapOffline = (): boolean => window.navigator?.onLine === false;
 const SUAP_UNREACHABLE_MESSAGE = 'Não foi possível conectar ao SUAP agora. Verifique sua conexão e tente novamente.';
 type Profile = Record<string, unknown>;
@@ -282,7 +283,7 @@ export class SuapEntryService {
                     if (error === capabilityTimeout) {
                         throw error;
                     }
-                    await this.loginWithLegacySuap(expectedIdentity, onStatus, attemptId);
+                    throw new Error(MOBILE_AUTH_UNAVAILABLE_MESSAGE);
                 }
 
                 return;
@@ -294,8 +295,7 @@ export class SuapEntryService {
                 throw new Error(SUAP_UNREACHABLE_MESSAGE);
             }
             if (!capability.ok) {
-                await this.loginWithLegacySuap(expectedIdentity, onStatus, attemptId);
-                return;
+                throw new Error(MOBILE_AUTH_UNAVAILABLE_MESSAGE);
             }
             this.mobileAuthAttempts.bind(attemptId, pkce.state);
             sessionStorage.setItem(MOBILE_SUAP_PENDING_KEY, JSON.stringify(pending));
@@ -326,38 +326,6 @@ export class SuapEntryService {
                 }
             }
         }
-    }
-
-    private async loginWithLegacySuap(
-        expectedIdentity: string,
-        onStatus: (message: string) => void,
-        attemptId: number,
-    ): Promise<void> {
-        onStatus('Carregando cursos e confirmando seu perfil…');
-        const panel = await firstValueFrom(this.painel.authenticateWithBrowser({
-            readOnly: true,
-            reuseSession: false,
-            verifySuapDisplayName: !readOAuthProfile(),
-        }));
-        if (!this.mobileAuthAttempts.isCurrent(attemptId)) {
-            return;
-        }
-        const identity = panelIdentity(panel.diagnosticProfile);
-        const dashboard = panel.diagnosticDashboard;
-        if (!identity || !panel.diagnosticProfile || panel.diagnosticOwner !== identity) {
-            throw new Error('Não foi possível confirmar a identidade da sessão SUAP. Tente novamente.');
-        }
-        if (expectedIdentity && identity !== expectedIdentity.trim()) {
-            throw new SuapEntryAccountError(expectedIdentity.trim(), identity, 'painel');
-        }
-        if (!dashboard || typeof dashboard !== 'object' || Array.isArray(dashboard)
-            || !Array.isArray((dashboard as Profile).diarios)) {
-            throw new Error('O Painel não retornou uma lista de disciplinas válida. Tente novamente.');
-        }
-
-        this.staged = { profile: { ...panel.diagnosticProfile, identificacao: identity }, dashboard, until: Date.now() + 180000 };
-        await this.commit();
-        onStatus('');
     }
 
     constructor() {
@@ -485,7 +453,9 @@ export class SuapEntryService {
             onStatus('Conectando ao Painel AVA…');
             const previousIdentity = sessionStorage.getItem('ifrn_username') || '';
             const panel = await firstValueFrom(this.painel.authenticateWithBrowser({
-                readOnly: true, reuseSession: previousIdentity === identity && !entry.expectedIdentity,
+                readOnly: true,
+                reuseSession: previousIdentity === identity && !entry.expectedIdentity,
+                expectedIdentity: identity,
             }));
             if (!this.mobileAuthAttempts.isCurrent(attemptId)) {
                 return;
@@ -547,12 +517,12 @@ export class SuapEntryService {
         const firstAccess = readOAuthProfile()?.identity !== identity;
         try {
             this.authService.saveOAuthSession(value.profile, OAUTH_PROFILE_MAX_AGE_SECONDS);
-            const serializedDashboard = JSON.stringify(value.dashboard);
+            const serializedDashboard = JSON.stringify(sanitizePersistedDashboard(value.dashboard));
             const ownerKey = identity.toLowerCase();
             sessionStorage.setItem('ifrn_painel_dashboard', serializedDashboard);
-            localStorage.setItem('ifrn_painel_dashboard', serializedDashboard);
+            localStorage.removeItem('ifrn_painel_dashboard');
             sessionStorage.setItem('ifrn_painel_owner', ownerKey);
-            localStorage.setItem('ifrn_painel_owner', ownerKey);
+            localStorage.removeItem('ifrn_painel_owner');
             sessionStorage.removeItem('ifrn_painel_token');
             localStorage.removeItem('ifrn_painel_token');
             this.biometricService.disable();

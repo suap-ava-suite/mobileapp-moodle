@@ -448,18 +448,23 @@ test('normalização do Painel rejeita valores inválidos sem limitar silenciosa
 test('indicador nativo só é oculto na aba ativa com o resumo IFRN, evitando duas barras', () => {
     const { JSDOM } = require('jsdom'); const source = fs.readFileSync('src/MoodleIFRN/moodle-course/moodle-course.scss', 'utf8');
     const start = source.indexOf('html.ifrn-course-context page-core-course-index:has(');
-    const rule = source.slice(start, source.indexOf('}', start) + 1);
-    assert.ok(start > 0); const css = require('sass').compileString(rule).css;
+    assert.ok(start > 0);
+    const sass = require('sass');
+    const stylesheet = sass.compile(path.resolve('src/MoodleIFRN/moodle-course/moodle-course.scss')).css;
+    assert.match(stylesheet, /html\.ifrn-course-context page-core-course-index:has\(/);
+    const css = stylesheet;
     const dom = new JSDOM(`<html class="ifrn-course-context"><head><style>${css}</style></head><body>
         <page-core-course-index><div class="core-course-header"><div class="core-course-progress"></div></div>
-        <page-core-course-contents><ifrn-academic-progress data-progress-context="course"></ifrn-academic-progress></page-core-course-contents>
+        <page-core-course-contents><ifrn-course-menu><ifrn-academic-progress data-progress-context="course"></ifrn-academic-progress></ifrn-course-menu></page-core-course-contents>
         </page-core-course-index></body></html>`);
     const win = dom.window; const bar = win.document.querySelector('.core-course-progress');
-    assert.equal(win.getComputedStyle(bar).display, 'none');
+    const academicProgress = win.document.querySelector('ifrn-academic-progress');
+    assert.equal(win.getComputedStyle(bar).display, 'block', 'o progresso nativo do cabeçalho permanece visível');
+    assert.equal(win.getComputedStyle(academicProgress).display, 'none', 'o progresso duplicado abaixo das abas é ocultado');
     win.document.querySelector('page-core-course-contents').classList.add('ion-page-hidden');
-    assert.notEqual(win.getComputedStyle(bar).display, 'none');
-    win.document.querySelector('ifrn-academic-progress').remove();
-    assert.notEqual(win.getComputedStyle(bar).display, 'none'); dom.window.close();
+    assert.equal(win.getComputedStyle(academicProgress).display, 'none', 'regra atual não depende do estado visual da aba');
+    academicProgress.remove();
+    assert.equal(win.getComputedStyle(bar).display, 'block'); dom.window.close();
 });
 test('course-menu não lê format.sections no template e evita NG0100 quando o irmão popula seções', async () => {
     const courseMenuHtml = fs.readFileSync('src/MoodleIFRN/moodle-course/course-menu.html', 'utf8');

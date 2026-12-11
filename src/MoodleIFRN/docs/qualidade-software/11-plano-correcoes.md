@@ -1,0 +1,50 @@
+# 11 — Plano de Correções Priorizado
+
+**Base:** `release/2.0.1` (`c39deb2c5`)  
+**Regra de execução:** Nenhuma correção foi aplicada nesta etapa de auditoria. Todas as ondas abaixo aguardam revisão e autorização explícita do responsável pelo projeto — especialmente itens que toquem `config.xml`, `package.json`, `angular.json`, `moodle.config.json`, `src/core/`, `src/addons/` ou backend SUAP/AVA.
+
+---
+
+## Onda 1 — Bloqueadores Críticos de Segurança, Travamentos e Integridade (Antes de qualquer beta amplo)
+
+| Ordem | IDs | Escopo | Ação recomendada | Risco | Validação obrigatória |
+|---:|---|---|---|---|---|
+| 1.1 | `AUD-P0-02`, `AUD-P2-04` | `src/MoodleIFRN/` (+ bridge nativo cookie purge) | Purgar cookies/WebStorage do InAppBrowser no `logoutActiveAccount()` e `switchSuapAccount()`; validar `/api/v2/usuario/info/` contra `scope.owner` antes do `POST` em `enrolCourse()`; chamar `CoreSites.logout()` em `switchSuapAccount()` e invalidar todos os AVAs da conta; incrementar `COURSE_SESSION_EPOCH_KEY` incondicionalmente em `clearCourseSessionFlags()`. | Médio | Testes de regressão multi-conta + teste físico Android/iOS com 2 contas reais. |
+| 1.2 | `AUD-P0-03`, `AUD-P0-04` | `src/MoodleIFRN/services_mobile/` | Parar de persistir URLs de avatar tokenizadas (`fixPluginfileURL`) no `localStorage`; remover persistência de `ifrn_access_token`/`ifrn_refresh_token` em `localStorage`; aplicar minimização LGPD removendo `cpf`, `data_de_nascimento`, `sexo` e e-mails não exibidos dos snapshots de perfil. | Médio | Testes garantindo zero `token=`, `tokenpluginfile.php/`, `cpf` ou JWTs no WebStorage. |
+| 1.3 | `AUD-P1-01`, `AUD-P1-03`, `AUD-P1-04` | `src/MoodleIFRN/services_mobile/` | Corrigir `redirectToPainelAva()` quando já em `/login/painel` (evitar overlay infinito); mover `removePendingMobileAuth(state)` para depois de `await this.commit()`; substituir `AbortSignal.timeout(2500)` em `painel-courses.ts:65` por `AbortController` + `setTimeout`. | Baixo | 3 testes de regressão (red→green) em `course-back-during-opening`, `suap-mobile-auth-handoff` e `painel-courses`. |
+| 1.4 | `AUD-P1-02` | `src/MoodleIFRN/academic-calendar/`, `navigation/` | Permitir que atividades (`mod_*`) e criação de evento disparadas pelo Calendário do Painel ultrapassem `ifrnMainMenuGuard` com destino validado e limpem `html.ifrn-course-context` em erro. | Baixo–Médio | Teste de integração `IfrnCalendarNavigationService` + `ifrnMainMenuGuard`. |
+| 1.5 | `AUD-P1-07`, `AUD-P2-02`, `AUD-P2-03` | `src/MoodleIFRN/` | Aplicar allowlist HTTPS estrita em `beforeload` + `trustedOrigin`/nonce em `browser.on('message')` de `authenticateWithBrowser()`; restringir `resolveMoodleSiteUrl()` a `https:` + hosts oficiais `*.ava.ifrn.edu.br`; remover `?token=` de `api-auth.ts`, validar `https:` em `mobilemoodle` e trocar `bit.ly` por URLs canônicas `suap.ifrn.edu.br`. | Baixo–Médio | Testes negativos de origem, `javascript:`, `http://` e host externo. |
+| 1.6 | `AUD-P2-01` | `src/MoodleIFRN/patches/` + `ifrn-session-isolation.ts` | Corrigir bug de `credentialKey: null` em `updateSiteTokenBySiteId()` via patch versionado atualizado; planejar paridade P0.4 em `cordova-plugin-moodleapp/src/ios/SecureStorage.m`. | Médio | Regressão de renovação de token + reconciliação após reinício. |
+| 1.7 | `AUD-P1-14` | `src/MoodleIFRN/tests/`, `.github/workflows/testing.yml`, `patch-moodle-ifrn.js` | Corrigir os 9 arquivos de teste Node quebrados (em especial os 3 de `c39deb2c5` e os 3 de `navigator.ts`), ampliar o CI para rodar todas as suítes IFRN e cobrir os 5 arquivos funcionais de `becb8937f` em `patch-moodle-ifrn.js` / manifestos versionados. | Baixo | 100% das suítes Node IFRN passando no CI. |
+
+---
+
+## Onda 2 — Segurança de Plataforma, Dependências e Desempenho Estrutural (Pré-RC)
+
+| Ordem | IDs | Escopo | Ação recomendada | Risco | Validação obrigatória |
+|---:|---|---|---|---|---|
+| 2.1 | `AUD-P1-05`, `AUD-P1-06`, `AUD-P3-01` | `config.xml`, `network_security_config.xml`, `src/index.html`, `moodle.config.json`, `package.json` *(requer autorização explícita)* | `cleartextTrafficPermitted="false"`; `AndroidInsecureFileModeEnabled="false"`; restringir `<allow-navigation>`/`<allow-intent>`; extrair script inline de `src/index.html` e endurecer CSP; adicionar `android:dataExtractionRules`; incluir `TLSv1.1` na blacklist; remover `demo_sites` e definir `onlyallowlistedsites: true`. | Médio–Alto | Teste completo Android/iOS (cursos, PDFs, vídeos, mídia offline, SCORM/H5P, logout). |
+| 2.2 | `AUD-P1-09` | `package.json`, `package-lock.json` *(requer autorização explícita)* | Atualizar `@angular/*` de `20.3.18` → `20.3.36` (correção de XSS de sanitização de template/binding) e `concurrently` → `9.2.5`. | Médio | `ngc`, `ng build --configuration=production`, todas as suítes Node/Jest, build Android/iOS. |
+| 2.3 | `AUD-P1-10`, `AUD-P1-12` | `src/MoodleIFRN/painel/`, `moodle-course/`, `academic-progress/` | Cachear `moodleTeacherNames` por `(account, siteUrl, courseId)` com TTL e pool concorrente; unificar `getCourseBlocks(courseId)`; migrar os 4 componentes de curso para `OnPush` + sinais derivados; filtrar `NavigationEnd` por `effectiveCourseId` em `course-breadcrumb-bar.ts`; memoizar `getDashboard()` / `hasDashboard()`; adicionar cooldown em `progress.service.ts`. | Médio | Benchmark automatizado de ciclos Painel ↔ Curso comprovando redução de requisições WS, `JSON.parse()` e ciclos CD. |
+| 2.4 | `AUD-P1-11` | `angular.json`, `navigation.guard.ts`, `moodle-course.scss` *(requer autorização para `angular.json`)* | Limitar glob de `mobilemoodle` em `angular.json` apenas a `static/theme/ifrn/{fonts,img}/**/*` (remove ~2.840 arquivos / ~3 MB mortos); carregar `IFRN_PT_BR` dinamicamente/via asset; desacoplar o guard de `MoodleSiteService`; unificar `@font-face` de `Rawline` para retornar `initial` abaixo do budget de `5,00 MB`. | Médio | Medição de `ng build --configuration=production`: `initial <= 5,00 MB` e 0 arquivos TS mortos avisados. |
+| 2.5 | `AUD-P2-05`, `AUD-P2-06` | `src/MoodleIFRN/services_mobile/`, `painel/`, `SecureStorage` | Condicionar todos os logs `[IFRN-*]` a `!CoreConstants.BUILD.isProduction`; adicionar timeouts nos 3 `fetch()` PKCE; corrigir lease/fail-fast/paginação de `enrolCourse()`, restauração em falha de `handleLogout()`, remoção de `ifrn_mobile_suap_error_v1`, `siteUrl` nas rotas de recuperação e allowlist unificada Gov.br. | Baixo–Médio | Regressões de timeout, logout com falha e `safe-logging.test.cjs`. |
+
+---
+
+## Onda 3 — Compatibilidade iOS/Android, Internacionalização e WCAG 2.2 AA (Pré-Produção)
+
+| Ordem | IDs | Escopo | Ação recomendada | Risco | Validação obrigatória |
+|---:|---|---|---|---|---|
+| 3.1 | `AUD-P0-06`, `AUD-P1-15`, `AUD-P2-09` | `src/index.html`, `src/MoodleIFRN/` (SCSS/HTML/TS) | Remover `maximum-scale=1.0` e ampliar Zoom interno até 200%; unificar `ifrn_a11y_prefs` em serviço reativo único e corrigir dupla aplicação de `filter`/`font-size`; empacotar OpenDyslexic localmente; estilizar gavetas do curso em Alto Contraste; corrigir os 6 pares de contraste de texto (`>= 4,5:1`), barras de progresso e bordas (`>= 3,0:1`); elevar `.ifrn-breadcrumb__link` para `>= 24 px` (ideal `44 px`); adicionar `<h1>`/`<main>` no Painel, gestão de foco nas subviews de Perfil do curso e `aria-live` para Zoom/Modo de cor. | Médio | Testes DOM/CSS automatizados de contraste/foco + validação física **TalkBack + VoiceOver**. |
+| 3.2 | `AUD-P0-05`, `AUD-P1-16`, `AUD-P3-04` | `src/MoodleIFRN/`, `src/index.html`, `moodle.config.json`, `config.xml` | Integrar geração de `assets/lang/pt-br.json` no build padrão e ajustar `core.parentlanguage`; traduzir todas as telas/componentes/erros `MoodleIFRN` para `pt-br` e `en` (inclusive `Intl.DateTimeFormat` dinâmico no Calendário e breadcrumb); expor seletor de idioma no Painel; corrigir `<html lang="pt-BR">`, `moodle.config.json` (`pt-br`/`en`) e `InfoPlist.strings` no iOS; corrigir `core.dffulldate` para 24h. | Médio | Suíte automatizada alternando `pt-br` ↔ `en` em todas as telas + teste de `reloadLanguage('pt-br')`. |
+| 3.3 | `AUD-P1-13`, `AUD-P2-08` | `plugins/cordova-plugin-ifrn-customtabs/`, `scripts/`, SCSS | Adicionar `close()` e `onReset` em `IfrnSafariBrowser.m` (iOS); alinhar paridade iOS para `omitappuseragent`/`ifrnlayoutfullscreen`; decidir política oficial de WebView mínimo Android (elevar `minSdkVersion` ou fornecer fallback sem `:has()`); corrigir conflito de teclado virtual e `--ion-safe-area-*` (vertical + horizontal landscape) + responsividade tablet/`320px`. | Médio–Alto | Validação em Android 11/14–16 + iPhone físico (portrait/landscape/teclado). |
+
+---
+
+## Onda 4 — Identidade de Loja, OAuth App Links/Universal Links e Higiene (Publicação)
+
+| Ordem | IDs | Escopo | Ação recomendada | Risco | Validação obrigatória |
+|---:|---|---|---|---|---|
+| 4.1 | `AUD-P0-01` | `config.xml`, `moodle.config.json`, `package.json`, Firebase *(requer decisão institucional)* | Substituir `com.moodle.moodlemobile`, `moodlemobile://`, nome/descrição/política de privacidade do Moodle HQ pela identidade oficial IFRN e credenciais reais Firebase Android/iOS. | Alto (coordenação de lojas/backend) | Instalação lado a lado com Moodle oficial, push FCM/APNs real e aprovação em revisão interna Google Play / TestFlight. |
+| 4.2 | `AUD-P1-08` | App + Backend SUAP/AVA | Migrar callback OAuth para Android App Links (`assetlinks.json`) e iOS Universal Links (`AASA`) com `ASWebAuthenticationSession`/Custom Tabs e encerrar downgrade silencioso para WebView. | Alto | Teste ponta a ponta SUAP/Gov.br em Android e iPhone físicos. |
+| 4.3 | `AUD-P2-07`, `AUD-P2-10`, `AUD-P3-02`, `AUD-P3-03`, `AUD-P4-01`, `AUD-P4-02` | `src/MoodleIFRN/` e raiz | Quebrar `moodle-site.service.ts`, `painel-ava.service.ts` e `course-header.ts` em serviços menores; remover ponte iframe morta, arquivos acidentais da raiz (`=22.17`, `painel500.txt`, `m2.js`, `npm`, `shot.sh`, `graphify-out/`), interfaces/métodos mortos; instrumentar cobertura real de `src/MoodleIFRN/` e atualizar `docs/*.html`. | Baixo–Médio | Cobertura mensurável ativa no CI e árvore limpa. |

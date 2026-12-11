@@ -21,6 +21,8 @@ function setup(kind) {
             return nested.exports;
         }
         return id==='./namespace' ? {MM:mm} : id==='@angular/core' ? {Injectable:()=>x=>x,inject:()=>({})} :
+            id==='@services/platform' ? {CorePlatform:{isMobile:()=>false}} :
+            id==='@features/native/services/native' ? {CoreNative:{plugin:()=>null}} :
             id.endsWith('oauth-profile') ? {OAUTH_PROFILE_KEY:'ifrn_oauth_profile'} : {};
     };
     const file = kind==='service' ? 'services_mobile/auth.service.ts' : 'mobilemoodle/core_mobile/api-auth.ts';
@@ -46,10 +48,10 @@ for (const kind of ['service','panel']) {
         assert.equal(s.session.has(active[0]),false);assert.equal(s.session.has(active[1]),false);
         assert.equal(s.session.get('ifrn_username'),'SYNTHETIC_B');
     });
-    test(`${kind}: logout invalidates the captured attempt epoch once, including repeated logout`, () => {
+    test(`${kind}: each explicit logout invalidates callbacks captured before it`, () => {
         const s=setup(kind);
         const epoch=s.session.get('ifrn_moodle_session_epoch');s.logout();
         const next=s.session.get('ifrn_moodle_session_epoch');
-        assert.notEqual(next,epoch);s.logout();assert.equal(s.session.get('ifrn_moodle_session_epoch'),next);
+        assert.notEqual(next,epoch);s.logout();assert.equal(Number(s.session.get('ifrn_moodle_session_epoch')),Number(next)+1);
     });
 }

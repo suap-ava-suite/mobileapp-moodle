@@ -34,6 +34,12 @@ function setup(allowlist) {
     provider.sites = {};
     provider.sitesTable = { getMany: async () => config.sites.map(site => ({ id: site.url, siteUrl: site.url })) };
     provider.deleteTokensListeners = [];
+    provider.ifrnSession = {
+        deleteSiteCredentials: async id => {
+            deleted.push(id);
+            tokens.delete(id);
+        },
+    };
     return { provider, deleted, tokens };
 }
 test('official trusted-site policy preserves tokens across Academic → Presencial → Academic', async () => {

@@ -129,6 +129,13 @@ export class PainelPage implements OnInit, OnDestroy {
                 .then(updated => this.applyProfileRefresh(updated)),
             this.moodleSite.prepareCourseLanguage().catch(() => undefined),
         ]);
+        const oauth = readOAuthProfile();
+        if (oauth && !this.painelAva.hasDashboard()) {
+            const restored = await this.painelAva.restoreDashboardForCurrentIdentity();
+            if (restored && !this.destroyed && readOAuthProfile()?.identity === oauth.identity) {
+                this.applyProfileRefresh(true);
+            }
+        }
     }
 
     /** Revalida o perfil ao voltar do segundo plano. */
