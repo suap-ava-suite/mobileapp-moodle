@@ -67,6 +67,7 @@ export type CalendarEvent = {
     start: number;
     time: string;
     overdue: boolean;
+    canEdit?: boolean;
     description?: string;
     activity?: CalendarActivity;
 };
@@ -105,7 +106,10 @@ export function sameCalendarScope(origin: CalendarScope, current: CalendarScope 
 
 export function isCalendarCoursePath(url: string, courseId: number): boolean {
     return positiveId(courseId)
-        && new RegExp(`^/main/[a-z0-9_-]+/course(?:/deep)*/${courseId}(?:/contents)?/?$`).test(url.split(/[?#]/)[0]);
+        && new RegExp(
+            `^/main/[a-z0-9_-]+/course(?:/deep)*/${courseId}`
+            + '(?:/(contents|participants|grades|grades-participants|notes|competencies|completion|overview|badges))?/?$',
+        ).test(url.split(/[?#]/)[0]);
 }
 
 export function isCalendarPanelPath(url: string): boolean {
@@ -228,6 +232,7 @@ export function calendarEvent(
         name, courseId: eventCourse, courseName: plainText(event.course?.fullname) || undefined,
         type, start: Number.isFinite(event.timestart) ? event.timestart : 0,
         time: plainText(event.formattedtime), overdue: event.overdue === true,
+        canEdit: event.canedit === true,
         description: typeof event.description === 'string' ? event.description : undefined,
         activity: activity ? { ...activity, siteId: scope.siteId, siteUrl: scope.siteUrl } : undefined,
     };

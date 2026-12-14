@@ -9,6 +9,7 @@ import { CoreAlerts } from '@services/overlays/alerts';
 import { CoreModals } from '@services/overlays/modals';
 import { CoreBlockHelper } from '@features/block/services/block-helper';
 import { CoreBlockDelegate } from '@features/block/services/block-delegate';
+import type { CoreCourseModuleData } from '@features/course/services/course-helper';
 import { AddonMessages } from '@addons/messages/services/messages';
 import {
     ADDON_MESSAGES_PAGE_NAME,
@@ -68,6 +69,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     @Input() courseTitle = '';
     @Input() showBreadcrumb = true;
     @Input() moduleContext = false;
+    @Input() module?: CoreCourseModuleData;
     @Output() readonly openSummary = new EventEmitter<void>();
 
     profileOpen = false;
@@ -76,6 +78,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     helpOpen = false;
     fallbackMenuOpen = false;
     hasVisibleBlocks = false;
+    forumSearchEnabled = false;
     busy = false;
     photoFailed = false;
     userName = 'Estudante';
@@ -106,6 +109,7 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
     private destroyed = false;
     private blocksCheckSeq = 0;
+    private forumSearchCheckSeq = 0;
     private readonly moodleSite = inject(MoodleSiteService);
     private readonly suapProfileBrowser = inject(SuapProfileBrowserService);
     private readonly calendar = inject(IfrnCalendarNavigationService);
@@ -195,6 +199,19 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         return this.visible && Number.isSafeInteger(this.courseId) && this.courseId > 0 && this.hasVisibleBlocks;
     }
 
+    get moduleSummaryAvailable(): boolean {
+        return this.visible && this.moduleContext && !!this.module
+            && Number.isSafeInteger(this.module.id) && this.module.id > 0
+            && Number.isSafeInteger(this.courseId) && this.courseId > 0;
+    }
+
+    get forumSearchAvailable(): boolean {
+        const instance = this.module?.instance ?? 0;
+
+        return this.moduleSummaryAvailable && this.module?.modname === 'forum'
+            && Number.isSafeInteger(instance) && instance > 0 && this.forumSearchEnabled;
+    }
+
     get badgesAvailable(): boolean {
         const site = CoreSites.getCurrentSite();
 
@@ -234,6 +251,13 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
             if (this.visible) {
                 this.a11y.init();
                 void this.refreshVisibleBlocks();
+            }
+        }
+        if (changes['courseId'] || changes['module'] || changes['moduleContext']) {
+            this.forumSearchEnabled = false;
+            this.forumSearchCheckSeq++;
+            if (this.visible && this.moduleContext && this.module?.modname === 'forum') {
+                void this.refreshForumSearchAvailability();
             }
         }
     }
@@ -279,6 +303,9 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
         this.fallbackMenuOpen = true;
         void this.refreshVisibleBlocks();
+        if (this.moduleContext && this.module?.modname === 'forum') {
+            void this.refreshForumSearchAvailability();
+        }
     }
 
     openAccessibility(): void {
@@ -717,6 +744,196 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
             }
         } finally {
             this.busy = false;
+        }
+    }
+
+    /** Abre o resumo nativo da atividade (inclui sincronização offline e abertura no navegador conforme permissões). */
+    async openModuleSummary(): Promise<void> {
+        const module = this.module;
+        if (!this.moduleSummaryAvailable || !module || this.busy || this.destroyed) {
+            return;
+        }
+        const siteId = CoreSites.getCurrentSite()?.getId() || '';
+        const courseId = this.courseId;
+        if (!siteId) {
+            return;
+        }
+        this.fallbackMenuOpen = false;
+        this.busy = true;
+        try {
+            const [
+                { CoreCourseModuleSummaryComponent },
+                { CoreCourseModulePrefetchDelegate },
+            ] = await Promise.all([
+                import('@features/course/components/module-summary/module-summary'),
+                import('@features/course/services/module-prefetch-delegate'),
+            ]);
+            if (this.destroyed || !this.visible || CoreSites.getCurrentSite()?.getId() !== siteId
+                || this.courseId !== courseId || this.module?.id !== module.id) {
+                return;
+            }
+            const prefetchHandler = typeof CoreCourseModulePrefetchDelegate?.getPrefetchHandlerFor === 'function'
+                ? CoreCourseModulePrefetchDelegate.getPrefetchHandlerFor(module.modname)
+                : undefined;
+            const component = prefetchHandler?.component || '';
+            const hasOffline = await this.checkModuleOfflineData(module, siteId);
+            if (this.destroyed || !this.visible || CoreSites.getCurrentSite()?.getId() !== siteId
+                || this.courseId !== courseId || this.module?.id !== module.id) {
+                return;
+            }
+            const result = await CoreModals.openSideModal<{ action?: 'sync' | 'refresh' }>({
+                component: CoreCourseModuleSummaryComponent,
+                componentProps: {
+                    moduleId: module.id,
+                    module,
+                    description: module.description || '',
+                    component,
+                    courseId,
+                    hasOffline,
+                },
+            });
+            if (result?.action === 'sync' && !this.destroyed && CoreSites.getCurrentSite()?.getId() === siteId
+                && typeof prefetchHandler?.sync === 'function') {
+                await prefetchHandler.sync(module, courseId);
+            } else if (result?.action === 'refresh' && !this.destroyed && CoreSites.getCurrentSite()?.getId() === siteId) {
+                if (typeof prefetchHandler?.invalidateModule === 'function') {
+                    await prefetchHandler.invalidateModule(module, courseId);
+                } else if (typeof CoreCourseModulePrefetchDelegate?.invalidateModules === 'function') {
+                    await CoreCourseModulePrefetchDelegate.invalidateModules([module], courseId);
+                }
+            }
+        } catch (error) {
+            if (!this.destroyed && CoreSites.getCurrentSite()?.getId() === siteId) {
+                await CoreAlerts.showError(
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir as informações da atividade. Tente novamente.'),
+                );
+            }
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    /** Abre a pesquisa nativa de publicações do fórum quando a busca global do Moodle está habilitada. */
+    async openForumSearch(): Promise<void> {
+        const module = this.module;
+        if (!this.forumSearchAvailable || !module || this.busy || this.destroyed) {
+            return;
+        }
+        const siteId = CoreSites.getCurrentSite()?.getId() || '';
+        const courseId = this.courseId;
+        const forumId = module.instance;
+        if (!siteId || !Number.isSafeInteger(forumId) || (forumId ?? 0) <= 0) {
+            return;
+        }
+        this.fallbackMenuOpen = false;
+        this.busy = true;
+        try {
+            const { ADDON_MOD_FORUM_SEARCH_PAGE_NAME } = await import('@addons/mod/forum/constants');
+            if (this.destroyed || !this.visible || CoreSites.getCurrentSite()?.getId() !== siteId
+                || this.courseId !== courseId || this.module?.id !== module.id) {
+                return;
+            }
+            const navigated = await CoreNavigator.navigateToSitePath(ADDON_MOD_FORUM_SEARCH_PAGE_NAME, {
+                siteId,
+                preferCurrentTab: true,
+                params: {
+                    courseId,
+                    forumId,
+                },
+            });
+            if (!navigated) {
+                throw new Error('Não foi possível abrir a pesquisa do fórum. Tente novamente.');
+            }
+        } catch (error) {
+            if (!this.destroyed && CoreSites.getCurrentSite()?.getId() === siteId) {
+                await CoreAlerts.showError(
+                    formatIfrnErrorMessage(error, 'Não foi possível abrir a pesquisa do fórum. Tente novamente.'),
+                );
+            }
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    private async checkModuleOfflineData(module: CoreCourseModuleData, siteId: string): Promise<boolean> {
+        const instance = module.instance ?? 0;
+        if (!Number.isSafeInteger(instance) || instance <= 0) {
+            return false;
+        }
+        try {
+            if (module.modname === 'assign') {
+                const { AddonModAssignOffline } = await import('@addons/mod/assign/services/assign-offline');
+
+                return typeof AddonModAssignOffline?.hasAssignOfflineData === 'function'
+                    ? await AddonModAssignOffline.hasAssignOfflineData(instance, siteId)
+                    : false;
+            }
+            if (module.modname === 'forum') {
+                const [
+                    { AddonModForumOffline },
+                    { CoreRatingOffline },
+                ] = await Promise.all([
+                    import('@addons/mod/forum/services/forum-offline'),
+                    import('@features/rating/services/rating-offline'),
+                ]);
+                const [hasDiscussions, hasReplies, hasRatings] = await Promise.all([
+                    typeof AddonModForumOffline?.hasNewDiscussions === 'function'
+                        ? AddonModForumOffline.hasNewDiscussions(instance, siteId)
+                        : Promise.resolve(false),
+                    typeof AddonModForumOffline?.hasForumReplies === 'function'
+                        ? AddonModForumOffline.hasForumReplies(instance, siteId)
+                        : Promise.resolve(false),
+                    typeof CoreRatingOffline?.hasRatings === 'function'
+                        ? CoreRatingOffline.hasRatings('mod_forum', 'post', ContextLevel.MODULE, module.id, undefined, siteId)
+                        : Promise.resolve(false),
+                ]);
+
+                return hasDiscussions || hasReplies || hasRatings;
+            }
+        } catch {
+            return false;
+        }
+
+        return false;
+    }
+
+    private async refreshForumSearchAvailability(): Promise<void> {
+        const module = this.module;
+        const courseId = this.courseId;
+        const siteId = CoreSites.getCurrentSite()?.getId() || '';
+        const instance = module?.instance ?? 0;
+        if (!this.visible || !this.moduleContext || !siteId || module?.modname !== 'forum'
+            || !Number.isSafeInteger(courseId) || courseId <= 0
+            || !Number.isSafeInteger(instance) || instance <= 0) {
+            this.forumSearchEnabled = false;
+
+            return;
+        }
+        const seq = ++this.forumSearchCheckSeq;
+        try {
+            const { CoreSearchGlobalSearch } = await import('@features/search/services/global-search');
+            if (this.destroyed || seq !== this.forumSearchCheckSeq || this.courseId !== courseId
+                || this.module?.id !== module.id || CoreSites.getCurrentSite()?.getId() !== siteId) {
+                return;
+            }
+            if (typeof CoreSearchGlobalSearch?.isEnabled !== 'function' || !CoreSearchGlobalSearch.isEnabled()) {
+                this.forumSearchEnabled = false;
+
+                return;
+            }
+            const areas = typeof CoreSearchGlobalSearch.getSearchAreas === 'function'
+                ? await CoreSearchGlobalSearch.getSearchAreas()
+                : [];
+            if (this.destroyed || seq !== this.forumSearchCheckSeq || this.courseId !== courseId
+                || this.module?.id !== module.id || CoreSites.getCurrentSite()?.getId() !== siteId) {
+                return;
+            }
+            this.forumSearchEnabled = Array.isArray(areas) && areas.some((area) => area?.id === 'mod_forum-post');
+        } catch {
+            if (!this.destroyed && seq === this.forumSearchCheckSeq && this.courseId === courseId
+                && this.module?.id === module.id) {
+                this.forumSearchEnabled = false;
+            }
         }
     }
 

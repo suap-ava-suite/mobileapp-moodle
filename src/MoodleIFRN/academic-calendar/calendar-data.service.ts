@@ -416,6 +416,7 @@ export class IfrnCalendarDataService {
         return {
             ...result,
             environment: result.environment ?? event.environment,
+            canEdit: result.canEdit ?? event.canEdit,
             description: result.description ?? event.description,
             activity: result.activity ?? event.activity,
         };

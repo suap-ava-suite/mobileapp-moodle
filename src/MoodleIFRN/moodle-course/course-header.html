@@ -91,6 +91,20 @@
                             <ion-icon name="fas-info" aria-hidden="true" />
                             <span>Detalhes da disciplina</span>
                         </button>
+                        @if (moduleSummaryAvailable) {
+                            <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="busy"
+                                (click)="openModuleSummary()">
+                                <ion-icon name="fas-circle-info" aria-hidden="true" />
+                                <span>Informações da atividade</span>
+                            </button>
+                        }
+                        @if (forumSearchAvailable) {
+                            <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="busy"
+                                (click)="openForumSearch()">
+                                <ion-icon name="fas-magnifying-glass" aria-hidden="true" />
+                                <span>Pesquisar no fórum</span>
+                            </button>
+                        }
                     </nav>
                 </div>
             </div>

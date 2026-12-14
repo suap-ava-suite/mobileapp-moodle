@@ -39,6 +39,7 @@ export type CalendarExit = {
     selection: CalendarSelection;
 } & (
     | { type: 'create'; timestamp?: number; siteId?: string }
+    | { type: 'edit'; eventId: number; courseId?: number; siteId?: string }
     | { type: 'activity'; moduleName: string; siteId?: string; open: OpenCalendarActivity }
     | { type: 'course'; courseId: number; courseName?: string; siteUrl?: string }
 );
@@ -257,6 +258,15 @@ export class IfrnCalendarNavigationService implements OnDestroy {
                 })) {
                     throw new Error('Editor indisponível');
                 }
+            } else if (result.type === 'edit') {
+                const segment = `/${ADDON_CALENDAR_PAGE_NAME}/edit/${result.eventId}`;
+                journey.away = { path: segment, matchSegment: segment, entered: false };
+                if (!await CoreNavigator.navigateToSitePath(`${ADDON_CALENDAR_PAGE_NAME}/edit/${result.eventId}`, {
+                    siteId: result.siteId,
+                    params: { courseId: result.courseId ?? result.selection.courseId ?? undefined },
+                })) {
+                    throw new Error('Editor indisponível');
+                }
             } else {
                 const segment = `/mod_${result.moduleName}`;
                 journey.away = { path: segment, matchSegment: segment, entered: false };
@@ -275,6 +285,14 @@ export class IfrnCalendarNavigationService implements OnDestroy {
             journey.away = { path, entered: false };
             if (!await CoreNavigator.navigate(path, {
                 params: { courseId: result.selection.courseId ?? undefined, timestamp: result.timestamp },
+            })) {
+                throw new Error('Editor indisponível');
+            }
+        } else if (result.type === 'edit') {
+            const path = `${tab}/${ADDON_CALENDAR_PAGE_NAME}/edit/${result.eventId}`;
+            journey.away = { path, entered: false };
+            if (!await CoreNavigator.navigate(path, {
+                params: { courseId: result.courseId ?? journey.scope.courseId },
             })) {
                 throw new Error('Editor indisponível');
             }

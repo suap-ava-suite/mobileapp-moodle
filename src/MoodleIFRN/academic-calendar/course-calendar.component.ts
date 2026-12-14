@@ -156,6 +156,19 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
             && this.data.isCurrentMoodleSite(activity.siteId);
     }
 
+    canEditEvent(event?: CalendarEvent): boolean {
+        if (!event || event.canEdit !== true || !this.canCreate() || !this.isOnline()) {
+            return false;
+        }
+        if (this.scope.mode !== 'panel') {
+            return true;
+        }
+
+        return (typeof this.data.isCurrentMoodleSite === 'function' && this.data.isCurrentMoodleSite(event.siteId))
+            || (typeof this.data.preferredPanelCreateSiteId === 'function'
+                && this.data.preferredPanelCreateSiteId(this.scope, event.siteId) === event.siteId);
+    }
+
     ngOnInit(): void {
         if (!this.active()) {
             void this.close();
@@ -361,6 +374,34 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
             ? this.data.preferredPanelCreateSiteId(this.scope, selection.siteId)
             : this.scope.siteId;
         await this.leave({ type: 'create', selection, timestamp, siteId });
+    }
+
+    async editEvent(): Promise<void> {
+        const currentDetail = this.detail();
+        if (!currentDetail || !this.canEditEvent(currentDetail) || this.detailLoading() || !this.active() || this.actionPending()) {
+            return;
+        }
+        this.actionPending.set(true);
+        const selection = this.selection();
+        try {
+            const modal = this.detailModal();
+            if (modal && !await modal.dismiss()) {
+                return;
+            }
+            if (this.active()) {
+                await this.leave({
+                    type: 'edit',
+                    eventId: currentDetail.id,
+                    courseId: currentDetail.courseId,
+                    siteId: currentDetail.siteId,
+                    selection,
+                });
+            }
+        } finally {
+            if (!this.life.signal.aborted) {
+                this.actionPending.set(false);
+            }
+        }
     }
 
     async openActivity(): Promise<void> {

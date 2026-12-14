@@ -202,6 +202,12 @@
                             {{ actionPending() ? 'Abrindo…' : (isDirectActivity(event.activity) ? 'Abrir atividade' : 'Abrir disciplina') }}
                         </ion-button>
                     }
+                    @if (canEditEvent(event)) {
+                        <ion-button fill="outline" (click)="editEvent()" [disabled]="actionPending() || detailLoading()">
+                            <ion-icon slot="start" name="fas-pen" aria-hidden="true" />
+                            Editar evento
+                        </ion-button>
+                    }
                 </article>
             }
         </ion-content>

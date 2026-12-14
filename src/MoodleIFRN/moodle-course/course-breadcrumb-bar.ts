@@ -30,13 +30,14 @@ interface CourseBreadcrumbMeta {
 }
 
 const TAB_LABELS: Record<string, string> = {
-    participants: 'Participantes',
-    grades: 'Notas',
-    competencies: 'Competências',
-    completion: 'Conclusão',
-    notes: 'Anotações',
-    overview: 'Atividades',
-    badges: 'Emblemas',
+    'participants': 'Participantes',
+    'grades': 'Notas',
+    'grades-participants': 'Notas',
+    'competencies': 'Competências',
+    'completion': 'Conclusão',
+    'notes': 'Anotações',
+    'overview': 'Atividades',
+    'badges': 'Emblemas',
 };
 
 const courseMetaCache = new Map<string, CourseBreadcrumbMeta>();
