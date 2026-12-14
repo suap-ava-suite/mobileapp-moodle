@@ -1,0 +1,198 @@
+:host {
+    display: block;
+    font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
+}
+
+.ifrn-grades-report {
+    padding: 14px 12px 6px;
+}
+
+.ifrn-grades-report__toolbar {
+    display: flex;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.ifrn-grades-report__select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+}
+
+.ifrn-grades-report__select {
+    appearance: none;
+    -webkit-appearance: none;
+    background: var(--ifrn-canvas, #f5f5f5);
+    color: var(--ifrn-text, #333333);
+    border: 1px solid var(--ifrn-border, #cccccc);
+    border-radius: 10px;
+    padding: 9px 38px 9px 14px;
+    min-height: 40px;
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    line-height: 1.3;
+    cursor: pointer;
+    max-width: 100%;
+}
+
+.ifrn-grades-report__select:focus-visible {
+    outline: 2px solid var(--ifrn-primary, #1351b4);
+    outline-offset: 2px;
+}
+
+.ifrn-grades-report__chevron {
+    position: absolute;
+    right: 12px;
+    pointer-events: none;
+    color: var(--ifrn-text, #333333);
+}
+
+.ifrn-grades-report__overview {
+    padding-bottom: 24px;
+}
+
+.ifrn-grades-report__table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--ifrn-surface, #ffffff);
+    border: 1px solid var(--ifrn-border, #cccccc);
+    table-layout: fixed;
+}
+
+.ifrn-grades-report__table thead th {
+    padding: 10px 12px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--ifrn-text, #1f1f1f);
+    text-align: center;
+    background: var(--ifrn-surface, #ffffff);
+    border-bottom: 1px solid var(--ifrn-border, #cccccc);
+}
+
+.ifrn-grades-report__col-name {
+    width: 76%;
+}
+
+.ifrn-grades-report__col-grade {
+    width: 24%;
+}
+
+.ifrn-grades-report__table tbody tr {
+    border-bottom: 1px solid var(--ifrn-border, #cccccc);
+}
+
+.ifrn-grades-report__table tbody tr:last-child {
+    border-bottom: 0;
+}
+
+.ifrn-grades-report__cell-name {
+    padding: 16px 14px;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.ifrn-grades-report__course-link {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    color: var(--ifrn-primary, #1351b4);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    word-break: break-word;
+}
+
+.ifrn-grades-report__course-link:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.ifrn-grades-report__cell-grade {
+    padding: 16px 12px;
+    text-align: center;
+    vertical-align: middle;
+    color: var(--ifrn-text, #1f1f1f);
+    font-size: 0.9375rem;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.ifrn-grades-report__state {
+    padding: 20px 16px;
+    border: 1px solid var(--ifrn-border, #cccccc);
+    border-radius: 8px;
+    background: var(--ifrn-surface, #ffffff);
+    color: var(--ifrn-muted, #555555);
+    font-size: 0.9375rem;
+    text-align: center;
+}
+
+.ifrn-grades-report__state--error {
+    color: var(--ifrn-error, #b71c1c);
+}
+
+.ifrn-grades-report__state--error p {
+    margin: 0 0 12px;
+}
+
+.ifrn-grades-report__retry {
+    background: var(--ifrn-primary, #1351b4);
+    color: #ffffff;
+    border: 0;
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+:host-context(.dark) {
+    .ifrn-grades-report__select {
+        background: var(--ifrn-surface, #1e242d);
+        color: var(--ifrn-text, #f5f5f5);
+        border-color: var(--ifrn-border, #3a4250);
+    }
+
+    .ifrn-grades-report__chevron {
+        color: var(--ifrn-text, #f5f5f5);
+    }
+
+    .ifrn-grades-report__table,
+    .ifrn-grades-report__table thead th,
+    .ifrn-grades-report__state {
+        background: var(--ifrn-surface, #181c22);
+        border-color: var(--ifrn-border, #3a4250);
+        color: var(--ifrn-text, #f5f5f5);
+    }
+
+    .ifrn-grades-report__course-link {
+        color: var(--ifrn-primary, #82b1ff);
+    }
+}
+
+:host-context(body.color_mode_high_contrast) {
+    .ifrn-grades-report__select,
+    .ifrn-grades-report__table,
+    .ifrn-grades-report__table thead th,
+    .ifrn-grades-report__state {
+        background: #111111;
+        color: #ffffff;
+        border-color: #ffffff;
+    }
+
+    .ifrn-grades-report__chevron {
+        color: #ffffff;
+    }
+
+    .ifrn-grades-report__course-link {
+        color: #ffdd00;
+        text-decoration: underline;
+    }
+}

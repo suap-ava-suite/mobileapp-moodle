@@ -918,6 +918,39 @@ html.ifrn-course-context page-core-course-index.collapsible-header-page-is-colla
     }
 }
 
+/* Quando o cabeçalho DSGOV desativa o snap automático do CoreCollapsibleHeaderDirective
+ * (`ifrn-course-scroll-stable`), mantém o banner da disciplina, a barra de abas e o título
+ * sempre visíveis e estáveis, eliminando o puxão automático para o topo ao rolar. */
+html.ifrn-course-context page-core-course-index.ifrn-course-scroll-stable {
+    > .core-course-header {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--ifrn-border, #cccccc);
+    }
+
+    .collapsible-header-floating-title {
+        display: none !important;
+    }
+
+    .collapsible-header-expanded {
+        height: auto !important;
+        opacity: 1 !important;
+        transform: none !important;
+        overflow: visible !important;
+
+        .collapsible-header-original-title {
+            opacity: 1 !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+            user-select: auto !important;
+        }
+
+        & > *:not(.collapsible-header-floating-title-wrapper),
+        .collapsible-header-floating-title-wrapper > *:not(.collapsible-header-floating-title):not(.collapsible-header-original-title) {
+            opacity: 1 !important;
+        }
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     html.ifrn-course-context page-core-course-index > .core-course-header,
     html.ifrn-course-context page-core-course-index core-tabs-outlet,
@@ -1259,6 +1292,75 @@ page-core-course-index page-core-user-participants ion-content,
 page-core-course-index page-core-grades-course ion-content,
 page-core-course-index ion-router-outlet > * ion-content {
     --background: var(--ifrn-canvas);
+}
+
+/* =========================================================
+ * Aba Notas dentro do curso (Relatório do usuário e Relatório geral)
+ * ========================================================= */
+html.ifrn-course-context page-core-course-index page-core-grades-course.ifrn-grades-overview-active > ion-content > core-loading,
+html.ifrn-course-context page-core-course-index page-core-user-participants.ifrn-grades-overview-active > ion-content > core-loading,
+html.ifrn-course-context page-core-course-index page-core-user-participants.ifrn-grades-overview-active > ion-content > core-split-view {
+    display: none !important;
+}
+
+html.ifrn-course-context page-core-course-index page-core-grades-course {
+    .core-grades-container {
+        padding: 0 12px 24px;
+    }
+
+    table.core-table.core-grades-table {
+        border: 1px solid var(--ifrn-border, #cccccc);
+        border-collapse: collapse;
+        background: var(--ifrn-surface, #ffffff);
+
+        thead tr {
+            background: var(--ifrn-surface, #ffffff);
+            border-bottom: 1px solid var(--ifrn-border, #cccccc);
+        }
+
+        thead th {
+            padding: 10px 8px;
+            font-size: 0.9375rem;
+            font-weight: 500;
+            color: var(--ifrn-text, #1f1f1f);
+            text-align: center;
+            border-bottom: 1px solid var(--ifrn-border, #cccccc);
+            border-inline-end: 1px solid var(--ifrn-border, #cccccc);
+        }
+
+        thead th:last-child {
+            border-inline-end: 0;
+        }
+
+        thead th#gradeitem {
+            padding-inline-start: 10px;
+        }
+
+        /* Exibe a coluna Peso ao lado de Item e Nota no layout mobile (Figma Relatório do usuário). */
+        &.summary thead th#weight.ion-hide-md-down,
+        &.summary tbody td.core-grades-table-weight.ion-hide-md-down {
+            display: table-cell !important;
+            opacity: 1 !important;
+        }
+
+        tbody th.core-grades-table-gradeitem {
+            padding: 12px 10px;
+            color: var(--ifrn-ava, #1351b4);
+            font-weight: 400;
+
+            .expandable-status-icon {
+                color: var(--ifrn-ava, #1351b4);
+            }
+        }
+
+        tbody td.core-grades-table-weight,
+        tbody td.core-grades-table-grade {
+            padding: 12px 8px;
+            text-align: center;
+            color: var(--ifrn-text, #1f1f1f);
+            vertical-align: middle;
+        }
+    }
 }
 
 /* =========================================================

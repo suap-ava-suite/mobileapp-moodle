@@ -18,6 +18,7 @@
     --ifrn-paper: var(--ifrn-surface, #ffffff);
     --ifrn-ink: var(--ifrn-text, #333333);
     --ifrn-accent: var(--ifrn-interactive, #1351b4);
+    --welcome-eyebrow: #333333;
     --welcome-title: #000000;
     --welcome-description: #555555;
     --welcome-account: #71767a;
@@ -50,7 +51,7 @@
     .welcome__hero {
         background: var(--ifrn-selected, #eaeff8);
         flex-shrink: 0;
-        height: clamp(245px, 99.7333vw, 488px);
+        height: clamp(270px, 102vw, 488px);
         overflow: hidden;
         position: relative;
     }
@@ -58,21 +59,22 @@
     .welcome__hero img {
         display: block;
         height: 100%;
-        inset-block-start: 0;
-        inset-inline-start: -10.13%;
+        inset: 0;
         max-width: none;
         object-fit: cover;
-        object-position: center top;
+        object-position: center 35%;
         position: absolute;
-        width: 114.93%;
+        width: 100%;
     }
 
     .welcome__content {
         background: var(--ifrn-paper);
         border-radius: var(--welcome-overlap) var(--welcome-overlap) 0 0;
         display: flex;
+        flex: 1 0 auto;
         flex-direction: column;
         gap: 45px;
+        justify-content: space-between;
         margin-top: calc(-1 * var(--welcome-overlap));
         padding: 30px var(--welcome-gutter) 17px;
         padding-inline-start: max(var(--welcome-gutter), var(--ion-safe-area-left, 0px));
@@ -94,10 +96,15 @@
     }
 
     .welcome__eyebrow {
-        color: var(--ifrn-accent);
+        color: var(--welcome-eyebrow);
         font-family: 'IFRN Open Sans', var(--ifrn-font);
-        font-size: 0.6875rem;
+        font-size: 0.75rem;
         line-height: 1.364;
+
+        strong {
+            color: var(--welcome-title);
+            font-weight: 700;
+        }
     }
 
     .welcome h1 {
@@ -255,6 +262,7 @@
 
 :host-context(.dark) {
     .marketplace-ifrn {
+        --welcome-eyebrow: var(--ifrn-secondary, #dee2e6);
         --welcome-title: var(--ifrn-text, #ffffff);
         --welcome-description: var(--ifrn-secondary, #dee2e6);
         --welcome-account: var(--ifrn-muted, #ced4da);

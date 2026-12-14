@@ -1,0 +1,81 @@
+<div class="ifrn-grades-report">
+    <div class="ifrn-grades-report__toolbar">
+        <label class="ifrn-grades-report__select-wrap">
+            <span class="sr-only">Tipo de relatório de notas</span>
+            <select
+                class="ifrn-grades-report__select"
+                [value]="selectedMode"
+                (change)="onReportSelect($event)"
+                aria-label="Selecionar relatório de notas">
+                <option value="user">Relatório do usuário</option>
+                <option value="overview">Relatório geral</option>
+            </select>
+            <svg
+                class="ifrn-grades-report__chevron"
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                aria-hidden="true"
+                focusable="false">
+                <path
+                    d="M3.5 6L8 10.5L12.5 6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round" />
+            </svg>
+        </label>
+    </div>
+
+    @if (selectedMode === 'overview') {
+        <div class="ifrn-grades-report__overview" role="region" aria-label="Relatório geral de notas">
+            @if (loading) {
+                <div class="ifrn-grades-report__state" role="status" aria-live="polite">
+                    Carregando relatório geral…
+                </div>
+            } @else if (errorMessage) {
+                <div class="ifrn-grades-report__state ifrn-grades-report__state--error" role="alert">
+                    <p>{{ errorMessage }}</p>
+                    <button
+                        type="button"
+                        class="ifrn-grades-report__retry"
+                        (click)="retryLoadOverview()">
+                        Tentar novamente
+                    </button>
+                </div>
+            } @else if (!overviewRows.length) {
+                <div class="ifrn-grades-report__state">
+                    Nenhuma nota encontrada no relatório geral.
+                </div>
+            } @else {
+                <table class="ifrn-grades-report__table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="ifrn-grades-report__col-name">Nome</th>
+                            <th scope="col" class="ifrn-grades-report__col-grade">Nota</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (row of overviewRows; track row.courseId) {
+                            <tr>
+                                <td class="ifrn-grades-report__cell-name">
+                                    <button
+                                        type="button"
+                                        class="ifrn-grades-report__course-link"
+                                        [disabled]="openingCourseId > 0"
+                                        (click)="openOverviewCourse(row)">
+                                        {{ row.courseName }}
+                                    </button>
+                                </td>
+                                <td class="ifrn-grades-report__cell-grade">
+                                    {{ row.grade }}
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    }
+</div>
