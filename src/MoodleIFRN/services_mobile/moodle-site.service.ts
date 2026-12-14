@@ -685,6 +685,10 @@ export class MoodleSiteService {
         // CoreRedirects. Sem site plugins, redirectPath leva direto ao Marketplace
         // sem passar por /login/sites.
         if (currentSite) {
+            // CorePushNotificationsProvider só desregistra o dispositivo em SITE_DELETED,
+            // mas removeAccount=false dispara apenas LOGOUT; cancelar o registro antes do
+            // logout evita que notificações push da conta encerrada continuem chegando.
+            await this.unregisterPushForSiteOnLogout(currentSite);
             try {
                 await CoreSites.logout({
                     forceLogout: true,
@@ -701,6 +705,38 @@ export class MoodleSiteService {
                     clearLogoutTransition();
                 }
                 throw error;
+            }
+        }
+    }
+
+    private async unregisterPushForSiteOnLogout(site: NonNullable<ReturnType<typeof CoreSites.getCurrentSite>>): Promise<void> {
+        if (!site || site.isLoggedOut?.()) {
+            return;
+        }
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+        try {
+            const { CorePushNotifications } = await import('@features/pushnotifications/services/pushnotifications');
+            const tasks: Promise<unknown>[] = [];
+            if (typeof CorePushNotifications?.unregisterDeviceOnMoodle === 'function') {
+                tasks.push(CorePushNotifications.unregisterDeviceOnMoodle(site));
+            }
+            if (typeof CorePushNotifications?.cleanSiteCounters === 'function') {
+                tasks.push(CorePushNotifications.cleanSiteCounters(site.getId()));
+            }
+            if (!tasks.length) {
+                return;
+            }
+            await Promise.race([
+                Promise.allSettled(tasks),
+                new Promise<void>((resolve) => {
+                    timeoutId = setTimeout(resolve, 2500);
+                }),
+            ]);
+        } catch {
+            // Não bloquear logout caso o serviço de push não esteja disponível ou offline.
+        } finally {
+            if (timeoutId !== undefined) {
+                clearTimeout(timeoutId);
             }
         }
     }

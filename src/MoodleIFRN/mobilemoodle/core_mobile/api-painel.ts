@@ -308,10 +308,23 @@ async function fetchPainelDashboard(): Promise<DashboardData> {
     // O Angular obtém este JSON dentro de ava.ifrn.edu.br via OAuth/cookie e o
     // salva em sessionStorage. O mobilemoodle apenas consome a cópia local.
     const rawDiarios = Array.isArray(data) ? data : (data.diarios || []);
+    const rawPraticas = Array.isArray(data) ? [] : (data.praticas || []);
     const rawCoordenacoes = Array.isArray(data) ? [] : (data.coordenacoes || []);
     const rawAutoinscricoes = Array.isArray(data) ? [] : (data.autoinscricoes || []);
 
-    const diarios = rawDiarios.map(course => mapPainelDiario(course));
+    const seenDiarioKeys = new Set<string>();
+    const diarios = [...rawDiarios, ...rawPraticas].map(course => mapPainelDiario(course)).filter(course => {
+        if (!rawPraticas.length || !course.moodle_course_id) {
+            return true;
+        }
+        const key = `${course.moodle_site_url || 'unknown'}:${course.moodle_course_id}`;
+        if (seenDiarioKeys.has(key)) {
+            return false;
+        }
+        seenDiarioKeys.add(key);
+
+        return true;
+    });
     const coordenacoes = rawCoordenacoes.map(course => mapPainelDiario(course));
     const autoinscricoes = rawAutoinscricoes.map(course => mapPainelDiario(course, true));
     const courses = [...diarios, ...coordenacoes, ...autoinscricoes];

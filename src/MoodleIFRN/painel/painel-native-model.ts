@@ -267,8 +267,20 @@ export function buildNativePainelModel(
         }
     }
     const groups = Object.fromEntries((['diarios', 'coordenacoes', 'autoinscricoes'] as const).map(group => {
-        const rows: unknown = Array.isArray(raw) && group === 'diarios' ? raw : envelope[group];
-        const courses = (Array.isArray(rows) ? rows : []).map((row, index): NativePainelCourse => {
+        const baseRows: unknown = Array.isArray(raw) && group === 'diarios' ? raw : envelope[group];
+        // Salas reais de prática profissional/estágio (`praticas`) são cursos Moodle legítimos
+        // retornados por /api/v1/diarios/ e devem permanecer acessíveis junto aos diários,
+        // enquanto `reutilizaveis` contém apenas arquivos de backup (.mbz) e segue omitido.
+        const practiceRows = !Array.isArray(raw) && group === 'diarios' && Array.isArray(envelope['praticas'])
+            ? envelope['praticas']
+            : [];
+        const combinedRows = [
+            ...(Array.isArray(baseRows) ? baseRows : []),
+            ...practiceRows,
+        ];
+        const seenInGroup = new Set<string>();
+        const courses: NativePainelCourse[] = [];
+        combinedRows.forEach((row, index) => {
             const source = object(row);
             const environment = object(source['ambiente']);
             const discipline = object(source['disciplina']);
@@ -285,6 +297,13 @@ export function buildNativePainelModel(
             const environmentName = text(environment['titulo'], environment['label']);
             const enrolled = source['is_enrolled'] ?? enrolment['is_enrolled'] ?? group !== 'autoinscricoes';
             const site = resolveCourseSite({ viewurl, environment: environmentName });
+            if (group === 'diarios' && practiceRows.length > 0 && Number.isSafeInteger(id) && id > 0) {
+                const dedupeKey = `${site || 'unknown'}:${id}`;
+                if (seenInGroup.has(dedupeKey)) {
+                    return;
+                }
+                seenInGroup.add(dedupeKey);
+            }
             const isOpenCourse = group === 'autoinscricoes'
                 || (!!site && openCourseKeys.has(`${site}:${id}`))
                 || /^(?:ava\s+)?abert[oa]s?$/.test(normalizePainelSearch(environmentName));
@@ -306,7 +325,7 @@ export function buildNativePainelModel(
             const teacherNames = readTeacherNames(source);
 
             /* eslint-disable @typescript-eslint/naming-convention -- Preserve the existing dashboard API field names. */
-            return {
+            courses.push({
                 id: Number.isSafeInteger(id) && id > 0 ? id : 0,
                 key: `${group}:${site || 'unknown'}:${id}:${index}`,
                 name, fullname: name,
@@ -337,7 +356,7 @@ export function buildNativePainelModel(
                 hasprogress: source['hasprogress'] === true,
                 published: ![false, 0, '0'].includes(source['visible'] as boolean | number | string),
                 source: 'painel',
-            };
+            });
             /* eslint-enable @typescript-eslint/naming-convention */
         });
 
