@@ -1,8 +1,27 @@
-import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
+import {
+    AfterViewInit,
+    ApplicationRef,
+    Component,
+    ComponentRef,
+    ElementRef,
+    EnvironmentInjector,
+    EventEmitter,
+    Input,
+    OnChanges,
+    OnDestroy,
+    Output,
+    SimpleChanges,
+    createComponent,
+    inject,
+} from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { createAnimation, type Animation } from '@ionic/core';
 
 import { CoreSharedModule } from '@/core/shared.module';
 import { ContextLevel } from '@/core/constants';
+import { CoreCollapsibleHeaderDirective } from '@directives/collapsible-header';
+import { CoreDirectivesRegistry } from '@static/directives-registry';
 import { CoreSites } from '@services/sites';
 import { CoreNavigator } from '@services/navigator';
 import { CoreAlerts } from '@services/overlays/alerts';
@@ -36,6 +55,7 @@ import {
 } from '../services_mobile/ifrn-language';
 import { IfrnA11yBoolKey, IfrnCourseAccessibilityService } from './course-accessibility';
 import { IfrnCourseBreadcrumbBarComponent } from './course-breadcrumb-bar';
+import { IfrnCourseGradesReportComponent, type IfrnGradesReportMode } from './course-grades-report';
 
 export const IFRN_OPEN_COURSE_MENU_EVENT = 'ifrn:course-menu-open';
 export const IFRN_OPEN_COURSE_SUMMARY_EVENT = 'ifrn:course-open-summary';
@@ -63,7 +83,7 @@ interface A11yToggle {
         '[attr.data-module-context]': 'moduleContext ? "true" : null',
     },
 })
-export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
+export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     @Input() courseId = 0;
     @Input() courseTitle = '';
@@ -110,6 +130,16 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
     private destroyed = false;
     private blocksCheckSeq = 0;
     private forumSearchCheckSeq = 0;
+    private routerEventsSub?: Subscription;
+    private tabsMutationObserver?: MutationObserver;
+    private collapsibleStabilityRafId: number | null = null;
+    private gradesReportRef?: ComponentRef<IfrnCourseGradesReportComponent>;
+    private gradesReportHostEl?: HTMLElement;
+    private gradesReportPageEl?: HTMLElement;
+    private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
+    private readonly router = inject(Router, { optional: true });
+    private readonly appRef = inject(ApplicationRef, { optional: true });
+    private readonly environmentInjector = inject(EnvironmentInjector, { optional: true });
     private readonly moodleSite = inject(MoodleSiteService);
     private readonly suapProfileBrowser = inject(SuapProfileBrowserService);
     private readonly calendar = inject(IfrnCalendarNavigationService);
@@ -243,14 +273,42 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         return this.a11y.colorModeLabel;
     }
 
+    ngAfterViewInit(): void {
+        if (this.destroyed || !this.visible) {
+            return;
+        }
+        this.disableNativeCollapsibleScroll();
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            this.collapsibleStabilityRafId = window.requestAnimationFrame(() => {
+                this.collapsibleStabilityRafId = null;
+                if (!this.destroyed && this.visible) {
+                    this.disableNativeCollapsibleScroll();
+                    this.syncGradesReportSwitcher();
+                }
+            });
+        }
+        if (!this.moduleContext) {
+            this.setupGradesReportObserver();
+            this.syncGradesReportSwitcher();
+        }
+    }
+
     ngOnChanges(changes: SimpleChanges): void {
         if (changes['courseId']) {
             this.hasVisibleBlocks = false;
             this.blocksCheckSeq++;
             this.refreshUserIdentity();
+            if (this.gradesReportRef) {
+                this.gradesReportRef.instance.courseId = this.courseId;
+                this.gradesReportRef.changeDetectorRef.markForCheck();
+            }
             if (this.visible) {
                 this.a11y.init();
                 void this.refreshVisibleBlocks();
+                this.disableNativeCollapsibleScroll();
+                if (!this.moduleContext) {
+                    this.syncGradesReportSwitcher();
+                }
             }
         }
         if (changes['courseId'] || changes['module'] || changes['moduleContext']) {
@@ -264,6 +322,16 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
 
     ngOnDestroy(): void {
         this.destroyed = true;
+        if (this.collapsibleStabilityRafId !== null && typeof window !== 'undefined'
+            && typeof window.cancelAnimationFrame === 'function') {
+            window.cancelAnimationFrame(this.collapsibleStabilityRafId);
+            this.collapsibleStabilityRafId = null;
+        }
+        this.routerEventsSub?.unsubscribe();
+        this.routerEventsSub = undefined;
+        this.tabsMutationObserver?.disconnect();
+        this.tabsMutationObserver = undefined;
+        this.destroyGradesReportSwitcher();
         if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
             window.removeEventListener(IFRN_OPEN_COURSE_SUMMARY_EVENT, this.onSummaryRequest);
             window.removeEventListener(IFRN_OPEN_COURSE_HELP_EVENT, this.onHelpRequest);
@@ -272,6 +340,155 @@ export class IfrnCourseHeaderComponent implements OnChanges, OnDestroy {
         this.a11yOpen = false;
         this.helpOpen = false;
         this.fallbackMenuOpen = false;
+    }
+
+    /**
+     * Desativa o comportamento de snap/recolhimento automático do `CoreCollapsibleHeaderDirective`
+     * quando o cabeçalho DSGOV substitui a toolbar nativa. Sem a toolbar nativa visível,
+     * `collapsedHeaderTitle.getBoundingClientRect().top` vira `0`, inflando `titleCollapseScrollDistance`
+     * e fazendo o `ionScrollEnd` chamar `content.scrollToPoint(...)` automaticamente perto do topo.
+     */
+    disableNativeCollapsibleScroll(): void {
+        const hostEl = this.hostRef?.nativeElement;
+        if (!hostEl || typeof hostEl.closest !== 'function') {
+            return;
+        }
+
+        const pageEl = hostEl.closest<HTMLElement>('.ion-page');
+        const headerEl = pageEl?.querySelector<HTMLElement>(':scope > ion-header')
+            ?? hostEl.closest<HTMLElement>('ion-header');
+
+        if (headerEl && typeof CoreDirectivesRegistry?.resolve === 'function') {
+            const collapsible = CoreDirectivesRegistry.resolve(headerEl, CoreCollapsibleHeaderDirective);
+            if (collapsible && typeof collapsible.setEnabled === 'function') {
+                void collapsible.setEnabled(false);
+            }
+        }
+
+        if (pageEl) {
+            pageEl.classList.add('ifrn-course-scroll-stable');
+        }
+    }
+
+    /** Observa trocas de aba na disciplina para montar o seletor de relatórios na aba Notas. */
+    private setupGradesReportObserver(): void {
+        if (!this.routerEventsSub && this.router?.events) {
+            this.routerEventsSub = this.router.events.subscribe(event => {
+                if (!this.destroyed && event instanceof NavigationEnd) {
+                    this.disableNativeCollapsibleScroll();
+                    this.syncGradesReportSwitcher();
+                }
+            });
+        }
+
+        const hostEl = this.hostRef?.nativeElement;
+        const pageEl = hostEl?.closest<HTMLElement>('page-core-course-index');
+        const outletEl = pageEl?.querySelector<HTMLElement>('core-tabs-outlet ion-router-outlet');
+        if (!this.tabsMutationObserver && outletEl && typeof MutationObserver === 'function') {
+            this.tabsMutationObserver = new MutationObserver(() => {
+                if (!this.destroyed) {
+                    this.syncGradesReportSwitcher();
+                }
+            });
+            this.tabsMutationObserver.observe(outletEl, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['class'],
+            });
+        }
+    }
+
+    /**
+     * Monta `IfrnCourseGradesReportComponent` (`Relatório do usuário` / `Relatório geral`)
+     * no topo da aba Notas ativa (estudante em `page-core-grades-course` ou docente em `grades-participants`).
+     */
+    syncGradesReportSwitcher(): void {
+        if (this.destroyed || this.moduleContext || !this.visible) {
+            return;
+        }
+
+        const hostEl = this.hostRef?.nativeElement;
+        const coursePage = hostEl?.closest<HTMLElement>('page-core-course-index');
+        if (!coursePage) {
+            return;
+        }
+
+        const activeTabPage = coursePage.querySelector<HTMLElement>(
+            'core-tabs-outlet ion-router-outlet > .ion-page:not(.ion-page-hidden)',
+        );
+        if (!activeTabPage) {
+            return;
+        }
+
+        const tagName = activeTabPage.tagName.toLowerCase();
+        const currentUrl = this.router?.url || CoreNavigator.getCurrentPath() || '';
+        const isStudentGradesTab = tagName === 'page-core-grades-course';
+        const isTeacherGradesTab = tagName === 'page-core-user-participants'
+            && /(?:^|\/)grades-participants(?:\/|$|\?)/.test(currentUrl);
+
+        if (!isStudentGradesTab && !isTeacherGradesTab) {
+            if (this.gradesReportPageEl && this.gradesReportPageEl === activeTabPage) {
+                this.destroyGradesReportSwitcher();
+            }
+
+            return;
+        }
+
+        if (this.gradesReportRef && this.gradesReportPageEl === activeTabPage
+            && this.gradesReportHostEl?.isConnected) {
+            this.gradesReportRef.instance.courseId = this.courseId;
+            this.gradesReportRef.changeDetectorRef.markForCheck();
+
+            return;
+        }
+
+        this.destroyGradesReportSwitcher();
+
+        const contentEl = activeTabPage.querySelector<HTMLElement>(':scope > ion-content');
+        if (!contentEl || !this.appRef || !this.environmentInjector) {
+            return;
+        }
+
+        const container = contentEl.ownerDocument.createElement('div');
+        container.className = 'ifrn-grades-report-host';
+        const loadingEl = contentEl.querySelector(':scope > core-loading');
+        if (loadingEl) {
+            contentEl.insertBefore(container, loadingEl);
+        } else {
+            contentEl.prepend(container);
+        }
+
+        const ref = createComponent(IfrnCourseGradesReportComponent, {
+            environmentInjector: this.environmentInjector,
+            hostElement: container,
+        });
+        ref.instance.courseId = this.courseId;
+        ref.instance.onModeChange = (mode: IfrnGradesReportMode): void => {
+            activeTabPage.classList.toggle('ifrn-grades-overview-active', mode === 'overview');
+        };
+        this.appRef.attachView(ref.hostView);
+        ref.changeDetectorRef.detectChanges();
+
+        this.gradesReportRef = ref;
+        this.gradesReportHostEl = container;
+        this.gradesReportPageEl = activeTabPage;
+    }
+
+    private destroyGradesReportSwitcher(): void {
+        if (this.gradesReportPageEl) {
+            this.gradesReportPageEl.classList.remove('ifrn-grades-overview-active');
+            this.gradesReportPageEl = undefined;
+        }
+        if (this.gradesReportRef) {
+            this.appRef?.detachView(this.gradesReportRef.hostView);
+            this.gradesReportRef.destroy();
+            this.gradesReportRef = undefined;
+        }
+        if (this.gradesReportHostEl) {
+            this.gradesReportHostEl.remove();
+            this.gradesReportHostEl = undefined;
+        }
     }
 
     returnToPanel(): void {
