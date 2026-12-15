@@ -30,6 +30,16 @@
       <div class="sidebar-note">Atualizado em 15/12/2026</div>
     </aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="govbr-via-suap-20261215">
+        <p class="eyebrow">LOGIN SUAP · GOV.BR · 15/12/2026</p>
+        <h2>Fluxo Gov.br habilitado dentro da autenticação SUAP na release/2.0.1</h2>
+        <p><strong>Alterações portadas de <code>origin/release_Interface_DsGov</code> (<code>7dd8f4650</code>) para <code>release/2.0.1</code> (somente em <code>src/MoodleIFRN/</code>):</strong></p>
+        <ul>
+          <li><code>services_mobile/painel-ava.service.ts</code>: removido o bloqueio de <code>sso.acesso.gov.br</code> em <code>beforeload</code>/<code>loadstart</code> quando o fluxo já entrou no SUAP (<code>hasEnteredSuapAuthentication</code>), permitindo que a opção oficial <strong>Entrar com gov.br</strong> siga na mesma sessão web sem copiar cookies/tokens entre contextos; <code>needsSuapUserInteraction</code> e <code>maskIntermediateWebPage</code> passam a preservar a interface do Gov.br visível e interativa em <code>loadstop</code>; <code>stageForUrl</code> registra <code>'govbr'</code>; timeout interativo ampliado de 120s para 300s (suporte a MFA); incluído suporte opcional <code>preferGovBr</code> + <code>triggerGovBrOnSuapPage</code>.</li>
+          <li><code>tests/suap-govbr-routing.test.cjs</code> e <code>tests/painel-login-after-course.test.cjs</code>: contratos atualizados para validar liberação do redirect Gov.br em <code>beforeload</code>, exibição em <code>loadstop</code> sem desvio externo e limpeza completa no <code>unsubscribe()</code>.</li>
+        </ul>
+        <p><strong>Validação executada:</strong> <strong>65/65</strong> testes aprovados nas 10 suítes focadas de SUAP/Gov.br/Marketplace/Painel/Carregamento, <code>tsc --noEmit</code>, <code>ngc --noEmit</code> e <code>git diff --check</code> aprovados. <strong>Validação real autenticada com conta Gov.br em aparelho físico Android/iOS pendente</strong>. <a href="continuidade-ia.html#govbr-via-suap-20261215">Continuidade</a>.</p>
+      </section>
       <section class="doc-section searchable" id="tela-carregamento-2-azul-20261215">
         <p class="eyebrow">TELA DE CARREGAMENTO · PADRÃO DSGOV · 15/12/2026</p>
         <h2>Padronização de todas as telas de carregamento conforme a camada Tela de carregamento-2-Azul</h2>

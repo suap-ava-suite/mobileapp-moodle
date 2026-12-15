@@ -10,6 +10,7 @@ test('login principal retoma redirects após curso e preserva a política de coo
     let opened;
     let closed = 0;
     let capturedGovUrl = '';
+    let shown = 0;
     const resumedUrls = [];
     const listeners = new Map();
     const browser = {
@@ -18,7 +19,7 @@ test('login principal retoma redirects após curso e preserva a política de coo
             return { unsubscribe: () => listeners.delete(name) };
         } }),
         _loadAfterBeforeload: url => resumedUrls.push(url),
-        hide() {}, show() {}, executeScript: async () => [],
+        hide() {}, show() { shown++; }, insertCSS: async () => {}, executeScript: async () => [],
     };
     const mocks = {
         '@angular/common/http': {},
@@ -50,6 +51,7 @@ test('login principal retoma redirects após curso e preserva a política de coo
         } },
         './painel-courses': {},
         '../mobilemoodle/core_mobile/oauth-profile': {},
+        '../mobilemoodle/core_mobile/course-session-flags': { COURSE_SESSION_EPOCH_KEY: 'ifrn_moodle_session_epoch' },
         '../mobilemoodle/core_mobile/profile-refresh': {},
     };
     const source = fs.readFileSync('src/MoodleIFRN/services_mobile/painel-ava.service.ts', 'utf8');
@@ -61,7 +63,7 @@ test('login principal retoma redirects após curso e preserva a política de coo
         exports: mod.exports, require: name => {
             assert.ok(name in mocks, name);
             return mocks[name];
-        }, console: { log() {} }, URL, performance: { now: () => 1 },
+        }, console: { log() {} }, URL, performance: { now: () => 1 }, setTimeout, clearTimeout,
     });
     const service = new mod.exports.PainelAvaService();
     for (const reuseSession of [false, true]) {
@@ -87,10 +89,13 @@ test('login principal retoma redirects após curso e preserva a política de coo
     listeners.get('beforeload')({ url: suapLoginUrl });
     const govUrl = 'https://sso.acesso.gov.br/authorize?state=synthetic';
     listeners.get('beforeload')({ url: govUrl });
-    assert.equal(capturedGovUrl, govUrl);
-    assert.equal(govError, 'Gov.br usa navegador seguro.');
-    assert.equal(resumedUrls.includes(govUrl), false, 'Gov.br não pode ser carregado na WebView');
-    assert.equal(listeners.size, 0);
+    assert.equal(resumedUrls.at(-1), govUrl, 'Gov.br segue no InAppBrowser da sessão SUAP');
+    listeners.get('loadstart')({ url: govUrl });
+    listeners.get('loadstop')({ url: govUrl });
+    assert.equal(shown, 1, 'loadstop do Gov.br mantém a página de autenticação interativa');
+    assert.equal(govError, '', 'Gov.br não aborta o fluxo com o aviso de navegador seguro');
+    assert.equal(capturedGovUrl, '', 'o fluxo não desvia para o handoff externo legado');
     govSubscription.unsubscribe();
-    assert.equal(closed, 3);
+    assert.equal(listeners.size, 0, 'unsubscribe remove todos os listeners do fluxo');
+    assert.equal(closed, 3, 'cada fluxo encerrado fecha o InAppBrowser');
 });

@@ -15,6 +15,12 @@
   <div class="layout">
     <aside id="sidebar" class="sidebar" aria-label="Navegação da documentação"><nav><a href="index.html">Manual principal</a><a href="arquitetura-e-arquivos-criticos.html">Arquitetura e arquivos críticos</a><a href="android-celular-fisico.html">Android físico</a><a href="testes-e-validacao.html">Testes e fixtures</a><a href="problemas-conhecidos.html">Problemas conhecidos</a><a href="progresso-projeto.html">Progresso</a><a href="continuidade-ia.html">Continuidade entre IAs</a></nav><div class="sidebar-note">Leia o estado real antes de continuar.</div></aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="govbr-via-suap-20261215">
+        <p class="eyebrow">TRANSFERÊNCIA · LOGIN GOV.BR VIA SUAP · 15/12/2026</p>
+        <h2>Autenticação Gov.br via SUAP portada para release/2.0.1</h2>
+        <p><strong>O que foi entregue em <code>release/2.0.1</code> (sobre <code>4cfc93ec1</code>, somente em <code>src/MoodleIFRN/</code>):</strong> portado exclusivamente o fluxo Gov.br via SUAP de <code>origin/release_Interface_DsGov</code> (<code>7dd8f4650</code>) em <code>services_mobile/painel-ava.service.ts</code>, removendo o bloqueio de <code>sso.acesso.gov.br</code> no <code>beforeload</code>/<code>loadstart</code>, exibindo a página do Gov.br em <code>loadstop</code> na mesma sessão web sem máscara CSS, ampliando o timeout interativo para 300s e mantendo intactos o novo Marketplace do Figma e o padrão <code>Tela de carregamento-2-Azul</code>. Testes atualizados em <code>tests/suap-govbr-routing.test.cjs</code> e <code>tests/painel-login-after-course.test.cjs</code>.</p>
+        <p><strong>Fatos comprovados vs pendências:</strong> 65/65 testes em 10 suítes focadas, <code>tsc --noEmit</code>, <code>ngc --noEmit</code> e <code>git diff --check</code> aprovados. Pendente: teste autenticado real com conta Gov.br no celular físico Android/iOS. <a href="progresso-projeto.html#govbr-via-suap-20261215">Registro de progresso</a>.</p>
+      </section>
       <section class="doc-section searchable" id="tela-carregamento-2-azul-20261215">
         <p class="eyebrow">TRANSFERÊNCIA · TELA DE CARREGAMENTO-2-AZUL · 15/12/2026</p>
         <h2>Padrão único Tela de carregamento-2-Azul publicado em release/2.0.1</h2>
