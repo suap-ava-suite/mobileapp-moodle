@@ -222,6 +222,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     private blocksCheckSeq = 0;
     private routerEventsSub?: Subscription;
     private tabsMutationObserver?: MutationObserver;
+    private tabsBarMutationObserver?: MutationObserver;
     private collapsibleStabilityRafId: number | null = null;
     private gradesReportRef?: ComponentRef<IfrnCourseGradesReportComponent>;
     private gradesReportHostEl?: HTMLElement;
@@ -229,6 +230,9 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     private trackedScrollContent?: HTMLIonContentElement;
     private trackedScrollEl?: HTMLElement;
     private trackedScrollListener?: EventListener;
+    private lastActiveTabPage?: HTMLElement;
+    private lastActiveTabIndex = -1;
+    private tabTransitionTimer?: ReturnType<typeof setTimeout>;
     private subheadersScrollState: CourseSubheadersScrollState = {
         hidden: false,
         lastScrollTop: 0,
@@ -370,6 +374,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
                 this.collapsibleStabilityRafId = null;
                 if (!this.destroyed && this.visible) {
                     this.disableNativeCollapsibleScroll();
+                    this.syncContentsTabLabel();
                     this.syncGradesReportSwitcher();
                     this.syncActiveTabScrollTracking();
                 }
@@ -377,6 +382,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         }
         if (!this.moduleContext) {
             this.setupGradesReportObserver();
+            this.syncContentsTabLabel();
             this.syncGradesReportSwitcher();
             this.syncActiveTabScrollTracking();
         }
@@ -386,6 +392,8 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         if (changes['courseId']) {
             this.hasVisibleBlocks = false;
             this.blocksCheckSeq++;
+            this.lastActiveTabPage = undefined;
+            this.lastActiveTabIndex = -1;
             this.refreshUserIdentity();
             if (this.gradesReportRef) {
                 this.gradesReportRef.instance.courseId = this.courseId;
@@ -396,6 +404,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
                 void this.refreshVisibleBlocks();
                 this.disableNativeCollapsibleScroll();
                 if (!this.moduleContext) {
+                    this.syncContentsTabLabel();
                     this.syncGradesReportSwitcher();
                     this.syncActiveTabScrollTracking();
                 }
@@ -410,10 +419,18 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
             window.cancelAnimationFrame(this.collapsibleStabilityRafId);
             this.collapsibleStabilityRafId = null;
         }
+        if (this.tabTransitionTimer !== undefined) {
+            clearTimeout(this.tabTransitionTimer);
+            this.tabTransitionTimer = undefined;
+        }
         this.routerEventsSub?.unsubscribe();
         this.routerEventsSub = undefined;
         this.tabsMutationObserver?.disconnect();
         this.tabsMutationObserver = undefined;
+        this.tabsBarMutationObserver?.disconnect();
+        this.tabsBarMutationObserver = undefined;
+        this.lastActiveTabPage = undefined;
+        this.lastActiveTabIndex = -1;
         this.detachActiveTabScrollTracking();
         this.destroyGradesReportSwitcher();
         if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
@@ -461,6 +478,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
                 if (!this.destroyed && event instanceof NavigationEnd) {
                     this.fallbackMenuOpen = false;
                     this.disableNativeCollapsibleScroll();
+                    this.syncContentsTabLabel();
                     this.syncGradesReportSwitcher();
                     this.syncActiveTabScrollTracking();
                 }
@@ -473,6 +491,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         if (!this.tabsMutationObserver && outletEl && typeof MutationObserver === 'function') {
             this.tabsMutationObserver = new MutationObserver(() => {
                 if (!this.destroyed) {
+                    this.syncContentsTabLabel();
                     this.syncGradesReportSwitcher();
                     this.syncActiveTabScrollTracking();
                 }
@@ -484,6 +503,109 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
                 attributeFilter: ['class'],
             });
         }
+
+        const tabsBarEl = pageEl?.querySelector<HTMLElement>('core-tabs-outlet .core-tabs-bar');
+        if (!this.tabsBarMutationObserver && tabsBarEl && typeof MutationObserver === 'function') {
+            this.tabsBarMutationObserver = new MutationObserver(() => {
+                if (!this.destroyed) {
+                    this.syncContentsTabLabel();
+                }
+            });
+            this.tabsBarMutationObserver.observe(tabsBarEl, {
+                childList: true,
+                subtree: true,
+                characterData: true,
+            });
+        }
+    }
+
+    /**
+     * Mantém o rótulo da primeira aba do curso (ao lado de Participantes) como "Conteúdo"
+     * em português ("Content" em inglês), sem alterar globalmente a chave `core.course`
+     * usada em outras telas nativas (como Calendário).
+     */
+    syncContentsTabLabel(): void {
+        if (this.destroyed || this.moduleContext || !this.visible) {
+            return;
+        }
+        const hostEl = this.hostRef?.nativeElement;
+        const coursePage = hostEl?.closest<HTMLElement>('page-core-course-index');
+        if (!coursePage || typeof coursePage.querySelectorAll !== 'function') {
+            return;
+        }
+
+        const targetLabel = getIfrnCurrentLanguage() === 'en' ? 'Content' : 'Conteúdo';
+        const buttons = Array.from(coursePage.querySelectorAll('.core-tabs-bar ion-tab-button'));
+        for (const button of buttons) {
+            const tabAttr = (button.getAttribute('tab') || '').trim().toLowerCase();
+            const heading = button.querySelector<HTMLElement>('ion-label h2, h2');
+            if (!heading) {
+                continue;
+            }
+            const currentText = (heading.textContent || '').trim();
+            const isContentsTab = tabAttr === 'contents' || tabAttr.endsWith('/contents')
+                || currentText.toLowerCase() === 'curso' || currentText.toLowerCase() === 'course';
+            if (!isContentsTab) {
+                continue;
+            }
+            if (currentText !== targetLabel) {
+                heading.textContent = targetLabel;
+            }
+            break;
+        }
+    }
+
+    /**
+     * Aplica transição direcional suave (slide + fade) ao alternar entre abas do curso.
+     *
+     * @param coursePage Elemento raiz da página do curso.
+     * @param activeTabPage Elemento da aba recém-ativada.
+     */
+    private animateCourseTabEntrance(coursePage: HTMLElement, activeTabPage: HTMLElement): void {
+        const slides = typeof coursePage.querySelectorAll === 'function'
+            ? Array.from(coursePage.querySelectorAll('.core-tabs-bar swiper-slide:not(.hidden)'))
+            : [];
+        const nextIndex = slides.findIndex(slide =>
+            slide.classList.contains('selected') || slide.getAttribute('aria-selected') === 'true');
+
+        const previousPage = this.lastActiveTabPage;
+        const previousIndex = this.lastActiveTabIndex;
+        this.lastActiveTabPage = activeTabPage;
+        if (nextIndex >= 0) {
+            this.lastActiveTabIndex = nextIndex;
+        }
+
+        if (!previousPage || previousPage === activeTabPage) {
+            return;
+        }
+
+        const reducedMotion = this.a11y.isEnabled('stop_animations')
+            || (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+                && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (reducedMotion) {
+            return;
+        }
+
+        const enterClass = nextIndex >= 0 && previousIndex >= 0 && nextIndex !== previousIndex
+            ? (nextIndex > previousIndex ? 'ifrn-tab-enter-from-right' : 'ifrn-tab-enter-from-left')
+            : 'ifrn-tab-enter-fade';
+
+        activeTabPage.classList.remove('ifrn-tab-enter-from-right', 'ifrn-tab-enter-from-left', 'ifrn-tab-enter-fade');
+        activeTabPage.classList.add(enterClass);
+
+        const clearClasses = (): void => {
+            activeTabPage.classList.remove('ifrn-tab-enter-from-right', 'ifrn-tab-enter-from-left', 'ifrn-tab-enter-fade');
+        };
+        if (typeof activeTabPage.addEventListener === 'function') {
+            activeTabPage.addEventListener('animationend', clearClasses, { once: true });
+        }
+        if (this.tabTransitionTimer !== undefined) {
+            clearTimeout(this.tabTransitionTimer);
+        }
+        this.tabTransitionTimer = setTimeout(() => {
+            this.tabTransitionTimer = undefined;
+            clearClasses();
+        }, 280);
     }
 
     /**
@@ -504,6 +626,9 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         const activeTabPage = coursePage.querySelector<HTMLElement>(
             'core-tabs-outlet ion-router-outlet > .ion-page:not(.ion-page-hidden)',
         );
+        if (activeTabPage) {
+            this.animateCourseTabEntrance(coursePage, activeTabPage);
+        }
         const contentEl = activeTabPage?.querySelector<HTMLIonContentElement>(':scope > ion-content') ?? null;
 
         if (!contentEl) {
@@ -837,6 +962,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         try {
             await setIfrnUserLanguage(language);
             this.currentLanguage = language;
+            this.syncContentsTabLabel();
             this.profileView = 'preferences';
         } catch (error) {
             if (!this.destroyed) {

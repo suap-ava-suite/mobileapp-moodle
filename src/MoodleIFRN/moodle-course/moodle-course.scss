@@ -858,6 +858,12 @@ page-core-course-index .core-tabs-bar swiper-slide {
     width: auto;
     padding-inline: 10px;
     border-bottom-width: 3px;
+    border-radius: 6px 6px 0 0;
+    transition: border-bottom-color 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+
+    &:active {
+        background-color: rgba(19, 81, 180, 0.08);
+    }
 }
 
 page-core-course-index .core-tabs-bar swiper-slide.selected,
@@ -873,6 +879,11 @@ page-core-course-index .core-tabs-bar ion-tab-button {
     --padding-start: 0;
     --padding-end: 0;
     color: inherit;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+
+    &:active {
+        transform: scale(0.96);
+    }
 }
 
 page-core-course-index .core-tabs-bar ion-tab-button ion-label h2,
@@ -883,16 +894,120 @@ page-core-course-index .core-tabs-bar ion-label h2 {
     text-transform: none;
     letter-spacing: 0;
     color: var(--ifrn-ava, #1351b4);
+    opacity: 0.82;
+    transition: opacity 180ms ease, color 180ms ease;
 }
 
 page-core-course-index .core-tabs-bar swiper-slide.selected ion-label h2,
 page-core-course-index .core-tabs-bar swiper-slide[aria-selected='true'] ion-label h2 {
-    font-weight: 500;
+    font-weight: 600;
     color: var(--ifrn-ava, #1351b4);
+    opacity: 1;
 }
 
 page-core-course-index .core-tabs-bar ion-button.arrow-button {
     --color: var(--ifrn-ava-dark);
+}
+
+/* Transição fluida entre abas internas do curso (Conteúdo, Participantes, Notas, Competências, Conclusão)
+ * e entrada suave de conteúdo sem exibir tela cheia de carregamento. */
+@keyframes ifrn-tab-enter-from-right {
+    from {
+        opacity: 0;
+        transform: translate3d(20px, 0, 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes ifrn-tab-enter-from-left {
+    from {
+        opacity: 0;
+        transform: translate3d(-20px, 0, 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes ifrn-tab-enter-fade {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 8px, 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes ifrn-tab-content-reveal {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+html.ifrn-course-context page-core-course-index core-tabs-outlet ion-router-outlet > .ion-page {
+    &.ifrn-tab-enter-from-right {
+        animation: ifrn-tab-enter-from-right 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        will-change: transform, opacity;
+    }
+
+    &.ifrn-tab-enter-from-left {
+        animation: ifrn-tab-enter-from-left 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        will-change: transform, opacity;
+    }
+
+    &.ifrn-tab-enter-fade {
+        animation: ifrn-tab-enter-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        will-change: transform, opacity;
+    }
+}
+
+html.ifrn-course-context page-core-course-index core-tabs-outlet core-loading {
+    .core-loading-container:not(:has(.placeholder)) ion-spinner {
+        --color: var(--ifrn-ava, #1351b4);
+        width: 30px;
+        height: 30px;
+    }
+
+    .core-loading-content {
+        animation: ifrn-tab-content-reveal 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+}
+
+body.stop_animations page-core-course-index {
+    .core-tabs-bar swiper-slide,
+    .core-tabs-bar ion-tab-button,
+    .core-tabs-bar ion-label h2,
+    core-tabs-outlet ion-router-outlet > .ion-page,
+    core-tabs-outlet core-loading .core-loading-content {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    page-core-course-index {
+        .core-tabs-bar swiper-slide,
+        .core-tabs-bar ion-tab-button,
+        .core-tabs-bar ion-label h2,
+        core-tabs-outlet ion-router-outlet > .ion-page,
+        core-tabs-outlet core-loading .core-loading-content {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
 }
 
 /* Ao rolar o conteúdo do curso para baixo (CoreCollapsibleHeaderDirective),
