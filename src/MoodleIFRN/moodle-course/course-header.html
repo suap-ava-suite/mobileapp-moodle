@@ -297,13 +297,15 @@
                                 <ion-icon name="fas-award" aria-hidden="true" />
                                 <span class="ifrn-course-profile-drawer__pref-text">Gerenciar emblemas</span>
                             </button>
-                            <button type="button" class="ifrn-course-profile-drawer__pref-item"
-                                [disabled]="busy" (click)="openLanguagePreferences()">
-                                <ion-icon name="fas-language" aria-hidden="true" />
-                                <span class="ifrn-course-profile-drawer__pref-text">Preferências de idioma</span>
-                                <ion-icon class="ifrn-course-profile-drawer__pref-trailing"
-                                    name="chevron-forward-outline" aria-hidden="true" />
-                            </button>
+                            @if (showLanguagePreferences) {
+                                <button type="button" class="ifrn-course-profile-drawer__pref-item"
+                                    [disabled]="busy" (click)="openLanguagePreferences()">
+                                    <ion-icon name="fas-language" aria-hidden="true" />
+                                    <span class="ifrn-course-profile-drawer__pref-text">Preferências de idioma</span>
+                                    <ion-icon class="ifrn-course-profile-drawer__pref-trailing"
+                                        name="chevron-forward-outline" aria-hidden="true" />
+                                </button>
+                            }
                         </nav>
                     </div>
                 } @else {

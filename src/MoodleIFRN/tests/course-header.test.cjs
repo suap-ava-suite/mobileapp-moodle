@@ -62,6 +62,7 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.ok(!profileSection.includes('ifrn-course-profile-drawer__link--underlined'), 'Perfil no SUAP sem sublinhado no curso');
     assert.ok(!painelHtml.includes('profile-drawer__link--underlined'), 'Perfil no SUAP sem sublinhado no painel');
     assert.match(profileSection, /name="fas-bell"[\s\S]*?Preferências de notificação[\s\S]*?name="fas-comments"[\s\S]*?Preferência de mensagens[\s\S]*?name="fas-award"[\s\S]*?Gerenciar emblemas[\s\S]*?name="fas-language"[\s\S]*?Preferências de idioma[\s\S]*?name="chevron-forward-outline"/);
+    assert.match(profileSection, /@if \(showLanguagePreferences\)\s*\{\s*<button[\s\S]*?Preferências de idioma/, 'Preferências de idioma deve ficar oculto por feature flag enquanto não finalizado');
     assert.ok(!profileSection.includes('Preferências do calendário'), 'Preferências do calendário removido');
     assert.ok(profileSection.includes('ifrn-course-profile-drawer__radio'), 'radio circular azul DSGOV nas Preferências de idioma');
     assert.ok(profileSection.includes('Sair da conta'), 'Sair da conta compartilhado no rodapé das 3 telas do perfil');
@@ -309,9 +310,10 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
     assert.equal(header.profileOpen, true);
     assert.equal(header.profileView, 'main');
 
-    // 4b) Submenu Preferências do usuário: 4 opções (notificações, mensagens, emblemas, idioma).
+    // 4b) Submenu Preferências do usuário: idioma temporariamente oculto via showLanguagePreferences=false, mas preservado.
     header.openUserPreferences();
     assert.equal(header.profileView, 'preferences');
+    assert.equal(header.showLanguagePreferences, false);
     header.openLanguagePreferences();
     assert.equal(header.profileView, 'language');
     await header.selectLanguage('en');

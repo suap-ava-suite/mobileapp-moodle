@@ -196,6 +196,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     userPhoto = '';
     currentLanguage: IfrnSupportedLanguage = 'pt-br';
 
+    readonly showLanguagePreferences = false;
     readonly supportedLanguages = IFRN_SUPPORTED_LANGUAGES;
 
     readonly helpLinks = Object.entries(PAINEL_HELP_LINKS).map(([id, page]) => ({
