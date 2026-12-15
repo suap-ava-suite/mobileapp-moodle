@@ -83,4 +83,4 @@ Use uma linha por combinação de Android, ABI e WebView. Classifique cada cená
 
 Registre passos, resultado esperado e mensagem observada em caso de falha. Remova nomes, matrículas, tokens e URLs de autenticação de logs ou capturas antes de compartilhar.
 
-Para consultar o histórico de testes e os limites já encontrados, veja [Compatibilidade Android](../compatibilidade-android.html).
+Para consultar o histórico de testes e os limites já encontrados, veja [Compatibilidade Android](TESTES-E-VALIDACAO.md).

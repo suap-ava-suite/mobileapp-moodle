@@ -8,4 +8,4 @@ Escolha o roteiro do seu computador e siga os passos de cima para baixo, da inst
 | Windows | [Android no Windows](Como_rodar_Moodle_IFRN_Mobile_Windows.md) | APK |
 | MacBook (macOS) | [iOS no MacBook](Como_rodar_Moodle_IFRN_Mobile_macOS.md) | APP de simulador, XCArchive ou IPA assinada |
 
-[Guia técnico completo Android e iOS](GUIA-MOODLE-IFRN-ANDROID-IOS.md) · [Índice da documentação](../README.md)
+[Guia técnico completo Android e iOS](GUIA-MOODLE-IFRN-ANDROID-IOS.md) · [Índice da documentação](README.md)

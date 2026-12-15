@@ -22,7 +22,7 @@ Revisão do aplicativo em 07/12/2026: [`release/2.0.1` em `e1b78cbeb`](https://g
 
 O caminho web alternativo abre o Painel, passa pelo OAuth do SUAP e usa o retorno web `/authenticate/?code=…` antes da consulta autenticada por cookie. Também admite a origem `https://painel.ead.ifrn.edu.br`, sem presumir que as duas origens tenham os mesmos endpoints disponíveis. `POST /api/v1/authenticate/` está na configuração e em diagnóstico, mas **não é a rota usada pelo botão Entrar no AVA**. As rotas de JWT direto do SUAP e as consultas de ensino, listadas adiante, não substituem o OAuth nem a listagem do Painel.
 
-Fontes: [entrada SUAP](../../services_mobile/suap-entry.service.ts), [configuração do Painel](../../services_mobile/painel-ava.config.ts), [sessão web e autoinscrição](../../services_mobile/painel-ava.service.ts) e [paginação e progresso](../../services_mobile/painel-courses.ts).
+Fontes: [entrada SUAP](../services_mobile/suap-entry.service.ts), [configuração do Painel](../services_mobile/painel-ava.config.ts), [sessão web e autoinscrição](../services_mobile/painel-ava.service.ts) e [paginação e progresso](../services_mobile/painel-courses.ts).
 
 ### Abertura do curso nos AVAs Moodle
 
@@ -37,7 +37,7 @@ O app usa o ambiente do card para selecionar a instância e valida ou reaproveit
 
 Exemplos adicionais: professores por `theme_ifrn_dsgov_get_teacher_data`, com alternativas como `core_enrol_get_enrolled_users`; calendário por `core_calendar_get_calendar_monthly_view`. Esta lista não é o catálogo completo do Moodle Mobile.
 
-Fontes: [abertura de curso e sessão](../../services_mobile/moodle-site.service.ts), [professores](../../painel/painel-course-teachers.ts), [calendário](../../academic-calendar/calendar-data.service.ts), [transporte Moodle](../../../core/services/ws.ts) e [conteúdo e conclusão](../../../core/features/course/services/course.ts).
+Fontes: [abertura de curso e sessão](../services_mobile/moodle-site.service.ts), [professores](../painel/painel-course-teachers.ts), [calendário](../academic-calendar/calendar-data.service.ts), [transporte Moodle](../../core/services/ws.ts) e [conteúdo e conclusão](../../core/features/course/services/course.ts).
 
 ## Inventário histórico do backend do Painel
 

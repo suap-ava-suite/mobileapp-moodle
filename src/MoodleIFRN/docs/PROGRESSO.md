@@ -1,0 +1,39 @@
+# Progresso do Projeto — `release/2.0.1`
+
+Atualizado em **15/12/2026**.
+
+## Estado geral atual
+
+| Funcionalidade | Android | iOS (Simulador iPhone 16e · iOS 26.3.1) | iPhone físico |
+| --- | --- | --- | --- |
+| Compilação Angular/Ionic | ✅ | ✅ | ⏳ |
+| Compilação nativa (Gradle / Swift) | ✅ | ✅ | ⏳ |
+| Autenticação SUAP (e Gov.br no fluxo SUAP) | ✅ (SUAP validado; Gov.br pendente teste físico) | ✅ (SUAP validado) | ⏳ |
+| Painel AVA Angular + filtros + acessibilidade | ✅ | ✅ | ⏳ |
+| Abertura nativa de cursos (Acadêmico / Presencial) | ✅ | ✅ | ⏳ |
+| Preferências de notificação e mensagens | ✅ (testes automatizados) | ⏳ (validar no simulador) | ⏳ |
+| Preferências de idioma | ⏸️ Oculto por flag (`showLanguagePreferences = false`) | ⏸️ Oculto por flag | ⏸️ |
+
+## Entregas recentes na `release/2.0.1`
+
+### 15/12/2026 — Documentação 100% Markdown, Preferências e Cursos
+- **Documentação migrada para 100% Markdown:** removidos o portal HTML offline duplicado, o inventário de 7,7 MB e os relatórios antigos de outubro/2026 (preservados no histórico Git). Pasta `docs/` reduzida de ~9,1 MB para ~200 KB com leitura direta no GitHub.
+- **Ocultação temporária de *Preferências de idioma* (`bfb09c6e9`):** adicionada flag `readonly showLanguagePreferences = false` em `moodle-course/course-header.ts` com `@if (showLanguagePreferences)` em `course-header.html` — preserva toda a tela e lógica para retomada posterior (`course-header.test.cjs`: 4/4).
+- **Auditoria de *Preferências de notificação* e *Preferências de mensagens* (`065772f60`):**
+  - Todas as 4 funções de *Preferências de mensagens* confirmadas íntegras.
+  - Corrigidos 2 bugs upstream em `src/addons/notifications/pages/settings/settings.{html,ts}`: troca de tipo de notificação (`(ngModelChange)` + `changeProcessor` defensivo para `string | CustomEvent`) e `await` ausente em `enableAll()`.
+  - Automatizado em `patch-moodle-ifrn.js` (`--notification-settings-only`) com 3 testes em `tests/notification-settings-patch.test.cjs`.
+- **Aba `Conteúdo` e transição fluida (`0e97ce35c`):** aba inicial renomeada de `Curso` para `Conteúdo` com transição direcional entre abas.
+- **Splash, banner e menu `⋮` (`0e2ac7327`):** splash restrito ao Painel/Curso e correção no banner e abertura do menu de três pontos.
+- **Calendário `calendario2` em gaveta lateral (`82c851bd1`):** calendário do Painel e do Curso em gaveta lateral parcial alinhada ao Figma.
+- **Gov.br dentro do fluxo SUAP (`9f3bbb3ab`):** liberado redirecionamento `sso.acesso.gov.br` na mesma sessão web sem copiar cookies/tokens entre contextos, com timeout de 300s para MFA.
+- **Telas de carregamento (`4cfc93ec1`):** padronizadas conforme `Tela de carregamento-2-Azul`.
+
+### 14/12/2026 — Rolagem do curso, relatório de Notas, Login e CI
+- **Rolagem e Notas (`1a5fa930d`, `f62d85862`):** estabilização de rolagem com cabeçalho/breadcrumb fixos, seletor *Relatório do usuário* / *Relatório geral* na aba Notas (`course-grades-report`), ajustes no Marketplace (`7adcaba9a`) e correção do CI (`.github/workflows/testing.yml`).
+
+### 01–10/12/2026 — Fundações consolidadas
+- **iOS SUAP `loaderror` (`c39deb2c5`):** classificador compartilhado em `inappbrowser-load-error.ts` para ignorar cancelamentos transitórios (`-999` / `102`) no WKWebView mantendo erros reais visíveis.
+- **i18n e catálogo `pt-br` (`278082e81`, `6c599b306`):** catálogo com 2.792 chaves 100% traduzidas e sincronização por conta.
+- **Patch `navigator.ts` `param-N` e tema azul persistente (`60b5ca1cc`):** cache `WeakMap` em `CoreNavigatorService.getStoredParam` e classe `html.ifrn-ava-site`.
+- **Isolamento de sessão P0.4 + PRAGMA V5.6 (01/12/2026):** consolidado em apenas 2 arquivos externos (`SecureStorage.java` e `src/core/services/sites.ts`), validado fisicamente no Android com 2 contas.

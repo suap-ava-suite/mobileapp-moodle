@@ -86,7 +86,7 @@ Há **pull-to-refresh** no painel (componente Ionic `ion-refresher`).
 | `app-keyboard.ts` | Safe-area (status bar) + teclado virtual |
 | `api*.ts` | JWT, HTTP, cache |
 
-Documentação dos scripts: [`../mobilemoodle/core_mobile/SCRIPTS-TS.md`](../../mobilemoodle/core_mobile/SCRIPTS-TS.md)
+Documentação dos scripts: [`../mobilemoodle/core_mobile/SCRIPTS-TS.md`](../mobilemoodle/core_mobile/SCRIPTS-TS.md)
 
 ---
 

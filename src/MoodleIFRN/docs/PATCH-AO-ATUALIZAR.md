@@ -1,6 +1,6 @@
 # Reaplicar integrações MoodleIFRN após atualizar Moodle Mobile
 
-Revisado em 11/11/2026. Este procedimento altera arquivos do projeto e pode modificar o núcleo Moodle. Faça-o numa branch de atualização, com o repositório limpo ou com alterações conhecidas, e revise cada diff antes de aceitar.
+Revisado em 15/12/2026. Este procedimento altera arquivos do projeto e pode modificar o núcleo Moodle. Faça-o numa branch de atualização, com o repositório limpo ou com alterações conhecidas, e revise cada diff antes de aceitar.
 
 ## Scripts envolvidos
 
@@ -26,6 +26,8 @@ A implementação atual integra rotas e guards IFRN no módulo de login e inicia
 - src/core/components/loading/core-loading.html;
 - src/core/components/tabs-outlet/tabs-outlet.ts (guarda de ativação do outlet para evitar `Outlet is not activated` e callbacks atrasados em `lastActiveComponent`);
 - src/core/services/urlschemes.ts (apenas reserva do callback SUAP);
+- src/core/services/navigator.ts e src/core/features/course/pages/contents/contents.ts (`patchNavigatorStoredParams`: cache `WeakMap` para `param-N` e guarda defensiva de curso);
+- src/addons/notifications/pages/settings/settings.html e settings.ts (`patchNotificationSettings`: `ngModelChange`/defensivo em `changeProcessor` e `await` em `enableAll`);
 - src/core/services/sites.ts (ganchos mínimos delegando a `src/MoodleIFRN/services_mobile/ifrn-session-isolation.ts`) e cordova-plugin-moodleapp/src/android/SecureStorage.java (escrita durável Android `commit` + aposentadoria segura);
 - angular.json, gulpfile.js, package.json e src/index.html.
 
@@ -66,7 +68,7 @@ Esse comando compila o painel local TypeScript/SCSS e sincroniza assets. Ele nã
 
 ## Modos restritos
 
-O script também reconhece `--course-menus-only`, `--mobile-auth-callback-only`, `--tabs-outlet-only` e `--p04-session-only`. Esses modos mexem em trechos do núcleo e devem ser utilizados apenas em uma atualização em que o mantenedor confirmou que esse patch isolado é desejado.
+O script também reconhece `--course-menus-only`, `--mobile-auth-callback-only`, `--navigator-params-only`, `--notification-settings-only`, `--tabs-outlet-only` e `--p04-session-only`. Esses modos mexem em trechos do núcleo e devem ser utilizados apenas em uma atualização em que o mantenedor confirmou que esse patch isolado é desejado.
 
 ## Reversão e manutenção
 

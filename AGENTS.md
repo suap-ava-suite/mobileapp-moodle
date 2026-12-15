@@ -4,8 +4,8 @@ Este repositório é o Moodle Mobile oficial personalizado para o IFRN. A aplica
 
 ## Antes de trabalhar
 
-1. Leia `src/MoodleIFRN/AGENTS.md` e o [manual local](src/MoodleIFRN/docs/index.html).
-2. Consulte [progresso-projeto.html](src/MoodleIFRN/docs/progresso-projeto.html), [continuidade-ia.html](src/MoodleIFRN/docs/continuidade-ia.html) e [problemas-conhecidos.html](src/MoodleIFRN/docs/problemas-conhecidos.html).
+1. Leia `src/MoodleIFRN/AGENTS.md` e o [índice da documentação](src/MoodleIFRN/docs/README.md).
+2. Consulte [PROGRESSO.md](src/MoodleIFRN/docs/PROGRESSO.md), [CONTINUIDADE.md](src/MoodleIFRN/docs/CONTINUIDADE.md) e [PROBLEMAS-CONHECIDOS.md](src/MoodleIFRN/docs/PROBLEMAS-CONHECIDOS.md).
 3. Execute `git status --short --branch`, `git branch -vv`, `git worktree list` e `git log -10 --oneline`. Confirme branch, HEAD, worktrees e alterações locais antes de editar ou compilar.
 4. Preserve arquivos modificados e não rastreados. Nunca use `git reset --hard`, `git clean`, `git add .` ou force push.
 
@@ -26,8 +26,8 @@ Este repositório é o Moodle Mobile oficial personalizado para o IFRN. A aplica
 ## Git, documentação e encerramento
 
 - Não troque de branch, faça merge, push ou altere a release sem autorização explícita. Mesmo com autorização, confirme o estado do worktree e prepare commits contendo somente os arquivos da tarefa.
-- Depois de uma correção validada, atualize o portal HTML em `src/MoodleIFRN/docs/`. Separe fatos comprovados, hipóteses e testes pendentes; não declare validação em aparelho que não ocorreu.
-- Ao concluir, registre arquivos, comportamento, testes, build, validação no celular, commit, pendências e próxima ação em `progresso-projeto.html` e no registro de transferência da sessão.
+- Depois de uma correção validada, atualize a documentação Markdown em `src/MoodleIFRN/docs/`. Separe fatos comprovados, hipóteses e testes pendentes; não declare validação em aparelho que não ocorreu.
+- Ao concluir, registre arquivos, comportamento, testes, build, validação no celular, commit, pendências e próxima ação em `PROGRESSO.md` e em `CONTINUIDADE.md`.
 
 ## Continuidade registrada em 14/11/2026
 

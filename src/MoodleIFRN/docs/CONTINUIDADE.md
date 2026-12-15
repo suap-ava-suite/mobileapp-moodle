@@ -1,0 +1,22 @@
+# Continuidade entre Sessões — `release/2.0.1`
+
+Atualizado em **15/12/2026**.
+
+## Ordem de leitura ao iniciar uma tarefa
+
+1. Leia `AGENTS.md` (raiz) e `src/MoodleIFRN/AGENTS.md`.
+2. Confira o estado Git (`git status --short --branch`, `git branch -vv`, `git worktree list`, `git log -10 --oneline`).
+3. Leia [PROGRESSO.md](PROGRESSO.md), [PROBLEMAS-CONHECIDOS.md](PROBLEMAS-CONHECIDOS.md) e [ARQUITETURA.md](ARQUITETURA.md).
+
+## Resumo do estado atual (`release/2.0.1`)
+
+- **Preferências de notificação e mensagens (`065772f60`):** bugs de troca de tipo de notificação (`changeProcessor`) e `await` em `enableAll()` corrigidos e automatizados em `patch-moodle-ifrn.js --notification-settings-only`.
+- **Preferências de idioma (`bfb09c6e9`):** oculto temporariamente na UI via `readonly showLanguagePreferences = false` em `src/MoodleIFRN/moodle-course/course-header.ts`. Todo o código da tela e de `ifrn-language.ts` está preservado; basta trocar para `true` ao retomar o acabamento de idioma.
+- **Documentação:** migrada para 100% Markdown em `src/MoodleIFRN/docs/` (consulte [README.md](README.md)).
+- **Branch paralela de trabalho:** existe `feat/professor-nativo` (e remota `origin/feat/ifrn-teacher-native-features`) com funcionalidades docentes nativas; não misturar com `release/2.0.1` sem autorização explícita.
+
+## Próximas ações pendentes
+
+1. **Validação no simulador iOS / iPhone físico:** testar *Preferências de notificação* (trocar entre Mobile/E-mail/Web e alternar *Permitir notificações*), *Preferências de mensagens*, Gov.br no fluxo SUAP, calendário em gaveta lateral e aba `Conteúdo`.
+2. **Validação em Android físico:** gerar APK da `release/2.0.1` atualizada e conferir visualmente as entregas de 14–15/12/2026.
+3. **Retomar internacionalização (quando priorizado):** reativar `showLanguagePreferences = true` em `course-header.ts` e concluir a revisão de idioma nas telas IFRN (além das nativas Moodle).

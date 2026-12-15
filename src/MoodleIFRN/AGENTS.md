@@ -1,6 +1,6 @@
 # Instruções para o código MoodleIFRN
 
-`src/MoodleIFRN/` contém a customização IFRN sobre o Moodle Mobile. Antes de editar, leia o `AGENTS.md` da raiz, o [manual](docs/index.html), [arquitetura e arquivos críticos](docs/arquitetura-e-arquivos-criticos.html) e o estado em [progresso do projeto](docs/progresso-projeto.html).
+`src/MoodleIFRN/` contém a customização IFRN sobre o Moodle Mobile. Antes de editar, leia o `AGENTS.md` da raiz, o [índice da documentação](docs/README.md), [arquitetura e arquivos críticos](docs/ARQUITETURA.md) e o estado em [progresso do projeto](docs/PROGRESSO.md).
 
 ## Mapa rápido
 
@@ -14,7 +14,7 @@
 - `theme/`, `resources/` e `plugins/`: tema e integração Cordova local.
 - `scripts/` e `patches/`: geração/build e patches versionados; alguns afetam arquivos do Moodle fora desta pasta.
 - `tests/`: regressões Node/Jest, fixtures e harnesses. Fixtures podem ser lidas por caminho dinâmico ou subprocesso.
-- `docs/`: portal HTML offline e registros de investigação.
+- `docs/`: documentação consolidada em Markdown (`README.md`, guias, arquitetura, progresso, continuidade e inventário de fixtures).
 
 O mapa é orientativo: confirme os arquivos presentes, imports, rotas, configurações e scripts na branch atual.
 
@@ -31,7 +31,7 @@ O mapa é orientativo: confirme os arquivos presentes, imports, rotas, configura
 
 ## Atualização de continuidade
 
-Após correções relevantes, atualize as páginas HTML existentes em `docs/`: problema, causa comprovada, arquivos, commit, testes, build, estado de validação no aparelho e pendências. Para uma nova sessão, siga a ordem de leitura de `docs/continuidade-ia.html`. Não duplique os relatórios Markdown históricos; identifique-os como históricos quando não representarem o código atual.
+Após correções relevantes, atualize os arquivos Markdown em `docs/`: problema, causa comprovada, arquivos, commit, testes, build, estado de validação no aparelho e pendências. Para uma nova sessão, siga a ordem de leitura de `docs/CONTINUIDADE.md`. Não duplique documentação em HTML; mantenha uma única fonte em Markdown.
 
 ## Transferência atual — Painel Angular e tema (14/11/2026)
 

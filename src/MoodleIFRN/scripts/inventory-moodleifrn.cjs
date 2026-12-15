@@ -10,10 +10,9 @@ const ts = require('typescript');
 const { fixtures, purposes, folderFor, cleanupBaseline, retiredFiles } = require('./inventory-catalog.cjs');
 
 const PREFIX = 'src/MoodleIFRN/';
-const OUTPUT = `${PREFIX}docs/inventario-arquivos.html`;
-const FIXTURE_OUTPUT = `${PREFIX}docs/inventario-fixtures.html`;
-const GENERATED = new Set([OUTPUT, FIXTURE_OUTPUT]);
-const AUDIT_DOCUMENTS = new Set([...GENERATED, `${PREFIX}docs/estrutura-arquitetura.html`, `${PREFIX}docs/plano-limpeza.html`]);
+const FIXTURE_MD_OUTPUT = `${PREFIX}docs/INVENTARIO-FIXTURES.md`;
+const GENERATED = new Set([FIXTURE_MD_OUTPUT]);
+const AUDIT_DOCUMENTS = new Set([...GENERATED, `${PREFIX}docs/ARQUITETURA.md`]);
 const TEXT = /\.(?:[cm]?js|ts|html|s?css|json|xml|md|txt|py|ps1|sh|ya?ml|java|m|patch|properties|gradle|toml)$/i;
 const slash = value => value.replace(/\\/g, '/');
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -254,15 +253,26 @@ function classify(record, refs) {
 function collect(root, localRoot) {
     const primary = walk(root);
     const local = localRoot ? walk(localRoot) : null;
-    const records = primary.files.map(file => ({ ...file, source: 'release/auditoria' }));
+    const isBulkyVendorAsset = filePath => filePath.startsWith(`${PREFIX}mobilemoodle/static/vendor/`);
+    const records = primary.files
+        .filter(file => !isBulkyVendorAsset(file.path))
+        .map(file => ({ ...file, source: 'release/auditoria' }));
     const byPath = new Map(records.map(file => [file.path, file]));
     for (const file of local?.files || []) {
+        if (isBulkyVendorAsset(file.path)) continue;
         const existing = byPath.get(file.path);
         if (existing) {
             existing.localVariant = existing.hash !== file.hash;
         } else {
             const extra = { ...file, localOnly: true, source: 'somente workspace original' };
             records.push(extra); byPath.set(extra.path, extra);
+        }
+    }
+    for (const relative of Object.keys(retiredFiles)) {
+        const retiredPath = `${PREFIX}${relative}`;
+        if (!byPath.has(retiredPath)) {
+            const extra = { path: retiredPath, bytes: null, hash: null, localOnly: true, source: 'somente workspace original' };
+            records.push(extra); byPath.set(retiredPath, extra);
         }
     }
     for (const output of GENERATED) {
@@ -336,16 +346,36 @@ function inventoryHtml(root, data) {
 
 }
 
+function fixturesMarkdown(data) {
+    const cell = value => String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+    const rows = data.files.filter(file => file.fixture).map(file => {
+        const key = file.path.slice(`${PREFIX}tests/fixtures/`.length);
+        const entry = fixtures[key];
+        return `| \`${cell(key)}\` (${file.bytes} B) | ${cell(entry[0])} | ${cell(entry[1])} | ${cell(entry[2])} | ${cell(file.recommendation)} |`;
+    }).join('\n');
+    return [
+        '# Inventário Individual das Fixtures de Teste',
+        '',
+        `Gerado por \`node src/MoodleIFRN/scripts/inventory-moodleifrn.cjs\` — **${data.summary.fixtures} fixtures ativas** em \`src/MoodleIFRN/tests/fixtures/\`.`,
+        '',
+        'São contratos executáveis e harnesses sintéticos (não dados reais de estudantes). Nunca remova fixtures sem mapear consumidores dinâmicos e harnesses.',
+        '',
+        '| Fixture | Classificação | Finalidade | Consumidores | Recomendação |',
+        '| --- | --- | --- | --- | --- |',
+        rows,
+        '',
+    ].join('\n');
+}
+
 function main() {
     const root = path.resolve(__dirname, '../../..');
     const args = process.argv.slice(2);
     if (args.some(arg => !arg.startsWith('--local-root='))) throw new Error('Uso: node src/MoodleIFRN/scripts/inventory-moodleifrn.cjs [--local-root=workspace]');
     const localRoot = args[0] ? path.resolve(args[0].slice('--local-root='.length)) : null;
     const data = collect(root, localRoot);
-    fs.writeFileSync(path.join(root, OUTPUT), inventoryHtml(root, data));
-    fs.writeFileSync(path.join(root, FIXTURE_OUTPUT), fixturesHtml(root, data));
+    fs.writeFileSync(path.join(root, FIXTURE_MD_OUTPUT), fixturesMarkdown(data));
     console.log(JSON.stringify(data.summary));
 }
 
 if (require.main === module) main();
-module.exports = { escapeHtml, jsonForHtml, walk, resolveReference, documentReferences, classify, collect, portalShell, fixturesHtml, inventoryHtml };
+module.exports = { escapeHtml, jsonForHtml, walk, resolveReference, documentReferences, classify, collect, portalShell, fixturesHtml, inventoryHtml, fixturesMarkdown };
