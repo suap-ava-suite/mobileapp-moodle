@@ -346,6 +346,14 @@
     border-radius: 4px;
     color: var(--calendar-muted);
     font-size: 0.9rem;
+
+    ion-spinner {
+        inline-size: 1rem;
+        block-size: 1rem;
+        margin-inline-end: 0.45rem;
+        vertical-align: middle;
+        --color: var(--calendar-accent);
+    }
 }
 
 .calendar-status--error ion-button {

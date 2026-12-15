@@ -9,12 +9,39 @@ const ts = require('typescript');
 
 const courseDir = path.resolve(__dirname, '../moodle-course');
 
-function loadCourseMenuModule(currentSite) {
+function loadCourseMenuModule(currentSite, options = {}) {
+    const ElementRefToken = Symbol('ElementRef');
+    const ChangeDetectorRefToken = Symbol('ChangeDetectorRef');
+    const calendarMock = { available: true, open: async () => undefined };
+    const hostElement = options.hostElement ?? null;
+    const cdrMock = options.cdr ?? {
+        detectChangesCalls: 0,
+        markForCheckCalls: 0,
+        detectChanges() {
+            this.detectChangesCalls += 1;
+        },
+        markForCheck() {
+            this.markForCheckCalls += 1;
+        },
+    };
+    const listeners = new Map();
+
     const mocks = {
         '@angular/core': {
             Component: () => (c) => c,
             Input: () => () => undefined,
-            inject: () => ({ available: true, open: async () => undefined }),
+            ElementRef: ElementRefToken,
+            ChangeDetectorRef: ChangeDetectorRefToken,
+            inject: (token) => {
+                if (token === ElementRefToken) {
+                    return hostElement ? { nativeElement: hostElement } : null;
+                }
+                if (token === ChangeDetectorRefToken) {
+                    return cdrMock;
+                }
+
+                return calendarMock;
+            },
         },
         '@ionic/core': { createAnimation: () => ({}) },
         '@/core/shared.module': { CoreSharedModule: class {} },
@@ -23,6 +50,8 @@ function loadCourseMenuModule(currentSite) {
         '@services/navigator': { CoreNavigator: { getCurrentPath: () => '/main/home/course/2836/contents' } },
         '@services/overlays/modals': { CoreModals: { openSideModal: async () => undefined } },
         '@services/overlays/alerts': { CoreAlerts: { showError: async () => undefined } },
+        '@features/block/services/block-helper': { CoreBlockHelper: { getCourseBlocks: async () => [] } },
+        '@features/block/services/block-delegate': { CoreBlockDelegate: { isBlockSupported: () => true } },
         '../academic-progress/progress.component': { IfrnAcademicProgressComponent: class {} },
         '../academic-calendar/calendar-navigation.service': { IfrnCalendarNavigationService: 'IfrnCalendarNavigationService' },
         './course-accessibility': { IfrnCourseAccessibilityService: class {} },
@@ -34,8 +63,15 @@ function loadCourseMenuModule(currentSite) {
         require: (id) => mocks[id] || {},
         URL,
         window: {
-            addEventListener: () => undefined,
-            removeEventListener: () => undefined,
+            addEventListener: (name, fn) => {
+                if (!listeners.has(name)) {
+                    listeners.set(name, new Set());
+                }
+                listeners.get(name).add(fn);
+            },
+            removeEventListener: (name, fn) => {
+                listeners.get(name)?.delete(fn);
+            },
             matchMedia: () => ({ matches: false }),
         },
         console,
@@ -46,7 +82,26 @@ function loadCourseMenuModule(currentSite) {
         { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
     ).outputText, context);
 
-    return context.exports;
+    const dispatch = (name, detail) => {
+        const event = {
+            detail,
+            defaultPrevented: false,
+            preventDefault() {
+                this.defaultPrevented = true;
+            },
+        };
+        for (const fn of listeners.get(name) || []) {
+            fn(event);
+        }
+
+        return event;
+    };
+
+    return {
+        ...context.exports,
+        dispatch,
+        cdrMock,
+    };
 }
 
 test('banner da disciplina (camada disciplina-participantes) aplica progresso amarelo <100% e verde =100% abaixo do breadcrumb', () => {
@@ -60,7 +115,10 @@ test('banner da disciplina (camada disciplina-participantes) aplica progresso am
     assert.match(breadcrumbCss, /\[data-breadcrumb-mode="?course"?\][\s\S]*?border-bottom:\s*1px solid/);
 
     // Banner branco com miniatura 72x72, título bold e barra amarela (<100%) / verde (100%)
+    assert.match(courseCss, /html\.ifrn-course-context page-core-course-index > \.core-course-header\s*\{[^}]*flex:\s*0 0 auto;/, 'impede compressão do banner dentro da coluna flex');
+    assert.match(courseCss, /html\.ifrn-course-context page-core-course-index > \.core-course-header ion-item\.core-format-progress-list\s*\{[^}]*--padding-start:\s*0;/, 'remove recuo duplo do ion-item no banner');
     assert.match(courseCss, /core-course-image[\s\S]*?width:\s*72px;[\s\S]*?height:\s*72px;[\s\S]*?border-radius:\s*6px/);
+    assert.match(courseCss, /progress\[value\][\s\S]*?height:\s*6px;[\s\S]*?border-radius:\s*0;/, 'barra retangular de 6px conforme Figma');
     assert.match(courseCss, /linear-gradient\(to right,\s*#fef0c8,\s*#ffcd07\)/, 'barra amarela documentada para disciplina não concluída (<100%)');
     assert.match(courseCss, /\[aria-valuenow="?100"?\][^{]*::-webkit-progress-value[\s\S]*?linear-gradient\(to right,\s*#dfeacd,\s*#168821\)/, 'barra verde documentada para 100%');
     assert.match(courseCss, /page-core-course-contents ifrn-course-menu ifrn-academic-progress\s*\{\s*display:\s*none;/, 'evita barra duplicada abaixo das abas');
@@ -126,4 +184,56 @@ test('IfrnCourseMenuComponent mantém gaveta Outros e ativa Gaveta de blocos ape
 
     menu.format.hasBlocks = true;
     assert.equal(menu.blocksEnabled, true);
+});
+
+test('botão três pontos (⋮) não é capturado por aba Conteúdo oculta (.ion-page-hidden) e recupera estado dessincronizado', () => {
+    const site = {
+        getId: () => 'site-1',
+        getURL: () => 'https://presencial.ava.ifrn.edu.br',
+        isLoggedOut: () => false,
+    };
+
+    const pageClasses = new Set(['ion-page', 'ion-page-hidden']);
+    const fakePage = {
+        classList: { contains: (cls) => pageClasses.has(cls) },
+        getAttribute: () => null,
+        parentElement: null,
+        closest: (selector) => (selector === '.ion-page' ? fakePage : null),
+    };
+    const hostElement = {
+        isConnected: true,
+        closest: (selector) => (selector === '.ion-page' ? fakePage : null),
+    };
+
+    const { IfrnCourseMenuComponent, dispatch, cdrMock } = loadCourseMenuModule(site, { hostElement });
+    const menu = new IfrnCourseMenuComponent({ init() {}, isEnabled: () => false });
+    menu.courseId = 2836;
+    menu.format = { loaded: true, displayCourseIndex: true, displayBlocks: true, hasBlocks: false };
+
+    // 1. Quando o aluno está em Notas/Participantes/Competências, a aba Conteúdo fica oculta com .ion-page-hidden.
+    // O listener de ifrn-course-menu não deve interceptar o evento, permitindo o fallback do cabeçalho abrir a gaveta.
+    const hiddenEvent = dispatch('ifrn:course-menu-open', { courseId: 2836 });
+    assert.equal(hiddenEvent.defaultPrevented, false);
+    assert.equal(menu.menuOpen, false);
+
+    // 2. Quando o aluno volta para Conteúdo (sem .ion-page-hidden), a gaveta abre normalmente.
+    pageClasses.delete('ion-page-hidden');
+    const activeEvent = dispatch('ifrn:course-menu-open', { courseId: 2836 });
+    assert.equal(activeEvent.defaultPrevented, true);
+    assert.equal(menu.menuOpen, true);
+    assert.ok(cdrMock.markForCheckCalls >= 1);
+
+    // 3. Se menuOpen ficar dessincronizado como true, um novo toque em ⋮ força detectChanges(false -> true) e reabre.
+    const beforeDetect = cdrMock.detectChangesCalls;
+    const reopenEvent = dispatch('ifrn:course-menu-open', { courseId: 2836 });
+    assert.equal(reopenEvent.defaultPrevented, true);
+    assert.equal(menu.menuOpen, true);
+    assert.equal(cdrMock.detectChangesCalls, beforeDetect + 1);
+
+    // 4. Quando busy=true, não captura o evento silenciosamente.
+    menu.busy = true;
+    const busyEvent = dispatch('ifrn:course-menu-open', { courseId: 2836 });
+    assert.equal(busyEvent.defaultPrevented, false);
+
+    menu.ngOnDestroy();
 });

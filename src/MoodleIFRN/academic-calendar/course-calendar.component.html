@@ -62,7 +62,10 @@
 
         <div [attr.aria-busy]="loading()">
             @if (loading()) {
-                <ifrn-course-loading [inline]="true" message="Carregando calendário…" [showCancel]="false" />
+                <p class="calendar-status" role="status">
+                    <ion-spinner name="crescent" aria-hidden="true" />
+                    Carregando calendário…
+                </p>
             } @else if (error()) {
                 <div class="calendar-status calendar-status--error" role="alert">
                     <p>{{ error() }}</p>

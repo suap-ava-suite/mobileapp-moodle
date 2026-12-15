@@ -31,7 +31,9 @@
     @if (selectedMode === 'overview') {
         <div class="ifrn-grades-report__overview" role="region" aria-label="Relatório geral de notas">
             @if (loading) {
-                <ifrn-course-loading [inline]="true" message="Carregando relatório geral…" [showCancel]="false" />
+                <div class="ifrn-grades-report__state" role="status" aria-live="polite">
+                    Carregando relatório geral…
+                </div>
             } @else if (errorMessage) {
                 <div class="ifrn-grades-report__state ifrn-grades-report__state--error" role="alert">
                     <p>{{ errorMessage }}</p>

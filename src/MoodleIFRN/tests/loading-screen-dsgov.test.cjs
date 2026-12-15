@@ -59,17 +59,23 @@ test('transição de logout mantém paridade exata entre logout-transition.ts, p
     }
 });
 
-test('todas as telas de carregamento IFRN usam ifrn-course-loading e mobilemoodle não tem gradiente verde legado', () => {
+test('tela de carregamento padrão é usada na entrada do Painel/Curso e não substitui abas internas do curso', () => {
     for (const template of [
         'src/MoodleIFRN/marketplace-ifrn/marketplace-ifrn.html',
         'src/MoodleIFRN/painel-enrol/painel-enrol.html',
         'src/MoodleIFRN/painel/painel.html',
-        'src/MoodleIFRN/academic-calendar/course-calendar.component.html',
-        'src/MoodleIFRN/moodle-course/course-grades-report.html',
     ]) {
         const html = readRepo(template);
         assert.match(html, /<ifrn-course-loading\b/, `${template} deve usar <ifrn-course-loading>`);
         assert.doesNotMatch(html, /<ion-spinner\b/, `${template} não deve renderizar <ion-spinner> legado`);
+    }
+
+    for (const internalTemplate of [
+        'src/MoodleIFRN/moodle-course/course-grades-report.html',
+        'src/MoodleIFRN/academic-calendar/course-calendar.component.html',
+    ]) {
+        const html = readRepo(internalTemplate);
+        assert.doesNotMatch(html, /<ifrn-course-loading\b/, `${internalTemplate} não deve exibir tela cheia de carregamento`);
     }
 
     for (const legacyFile of [
@@ -83,12 +89,8 @@ test('todas as telas de carregamento IFRN usam ifrn-course-loading e mobilemoodl
     }
 });
 
-test('moodle-course.scss padroniza core-loading (sem skeleton) e ion-loading mantendo os skeletons do curso', () => {
+test('moodle-course.scss não substitui core-loading/ion-loading das abas internas (Competências, Conclusão, Participantes)', () => {
     const css = sass.compile(path.join(IFRN_ROOT, 'moodle-course/moodle-course.scss')).css;
-    assert.match(css, /@keyframes ifrn-dsgov-loader-spin/);
-    assert.match(css, /core-loading \.core-loading-container:not\(:has\(\.placeholder\)\)/);
-    assert.match(css, /ion-loading \.loading-wrapper ion-spinner::before/);
-    assert.match(css, /ion-loading \.loading-wrapper ion-spinner::after/);
-    assert.match(css, /splash-logo\.png/);
-    assert.match(css, /prefers-reduced-motion: reduce/);
+    assert.doesNotMatch(css, /ifrn-dsgov-loader-spin/, 'não deve sobrescrever spinner nativo das abas internas');
+    assert.doesNotMatch(css, /ion-loading \.loading-wrapper ion-spinner::after/);
 });

@@ -37,7 +37,6 @@ import {
 } from './calendar-model';
 import type { CalendarExit, CalendarModalResult } from './calendar-navigation.service';
 import { CalendarPendingReads, CalendarReadTimeout, calendarAccessDenied, calendarRead } from './calendar-read';
-import { IfrnCourseLoadingComponent } from '../moodle-course/ifrn-course-loading.component';
 
 const TIME_ZONE_WAIT = 2_500;
 const CHECK_SESSION = 'Não foi possível confirmar o acesso. Volte ao curso e verifique sua sessão.';
@@ -47,7 +46,7 @@ const NO_CONNECTED_AVA = 'Nenhuma sessão AVA conectada ainda. Abra uma discipli
 @Component({
     selector: 'ifrn-course-calendar',
     standalone: true,
-    imports: [CoreSharedModule, IfrnCourseLoadingComponent],
+    imports: [CoreSharedModule],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './course-calendar.component.html',
     styleUrls: ['./course-calendar.component.scss'],

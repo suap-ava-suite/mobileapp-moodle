@@ -1,6 +1,7 @@
 import {
     AfterViewInit,
     ApplicationRef,
+    ChangeDetectorRef,
     Component,
     ComponentRef,
     ElementRef,
@@ -235,6 +236,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         lockUntil: 0,
     };
     private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
+    private readonly cdr = inject(ChangeDetectorRef, { optional: true });
     private readonly router = inject(Router, { optional: true });
     private readonly appRef = inject(ApplicationRef, { optional: true });
     private readonly environmentInjector = inject(EnvironmentInjector, { optional: true });
@@ -457,6 +459,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         if (!this.routerEventsSub && this.router?.events) {
             this.routerEventsSub = this.router.events.subscribe(event => {
                 if (!this.destroyed && event instanceof NavigationEnd) {
+                    this.fallbackMenuOpen = false;
                     this.disableNativeCollapsibleScroll();
                     this.syncGradesReportSwitcher();
                     this.syncActiveTabScrollTracking();
@@ -687,6 +690,8 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         if (!this.visible || this.busy) {
             return;
         }
+        this.a11yOpen = false;
+        this.profileOpen = false;
 
         if (!this.moduleContext && typeof window !== 'undefined' && typeof CustomEvent === 'function' && this.courseId > 0) {
             const event = new CustomEvent(IFRN_OPEN_COURSE_MENU_EVENT, {
@@ -699,7 +704,12 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
             }
         }
 
+        if (this.fallbackMenuOpen) {
+            this.fallbackMenuOpen = false;
+            this.cdr?.detectChanges?.();
+        }
         this.fallbackMenuOpen = true;
+        this.cdr?.markForCheck?.();
         void this.refreshVisibleBlocks();
     }
 
