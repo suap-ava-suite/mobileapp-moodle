@@ -6,14 +6,22 @@
     font-family: var(--ifrn-font, var(--ion-font-family, "Rawline", Roboto, sans-serif));
 }
 
-// Mantem o splash AVA existente: logo central e o mesmo arco SVG rotativo.
+:host(.ifrn-course-loading--inline) {
+    position: relative;
+    z-index: auto;
+    inset: auto;
+    width: 100%;
+}
+
+// Padrão oficial Tela de carregamento-2-Azul (Figma Moodle-DS-gov):
+// fundo branco, círculo branco com sombra suave, ícone azul #1351b4 e arco giratório azul sem trilha.
 .ava-splash {
     align-items: center;
-    background: var(--ifrn-surface, #fefefe);
-    color: var(--ifrn-text, #2b2b2b);
+    background: var(--ifrn-surface, #ffffff);
+    color: var(--ifrn-text, #1d1d1d);
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 1.25rem;
     inset: 0;
     justify-content: center;
     min-height: 100%;
@@ -22,15 +30,27 @@
     text-align: center;
 }
 
+.ava-splash--inline {
+    position: relative;
+    inset: auto;
+    min-height: 220px;
+    padding: 32px 16px;
+    background: transparent;
+}
+
 .ava-splash__brand {
     aspect-ratio: 1;
     display: grid;
     margin: 0 auto;
     place-items: center;
     position: relative;
-    width: min(164px, 44vw);
+    width: min(152px, 44vw);
     flex: 0 0 auto;
     isolation: isolate;
+}
+
+.ava-splash--inline .ava-splash__brand {
+    width: min(124px, 34vw);
 }
 
 .ava-splash__gauge {
@@ -47,8 +67,8 @@
 
 .ava-splash__gauge-track {
     fill: none;
-    stroke: rgba(19, 81, 180, 0.14);
-    stroke-width: 4;
+    stroke: transparent;
+    stroke-width: 0;
 }
 
 .ava-splash__gauge-arc {
@@ -56,25 +76,25 @@
     stroke: url(#ava-splash-gauge-grad);
     stroke-dasharray: 68 271;
     stroke-linecap: round;
-    stroke-width: 5;
+    stroke-width: 7.5;
 }
 
 .ava-splash__logo {
     aspect-ratio: 1;
-    background: var(--ifrn-surface, #ffffff);
+    background: #ffffff;
     border-radius: 50%;
-    box-shadow: 0 2px 10px rgba(7, 29, 65, 0.12);
-    height: 74%;
+    box-shadow: 0 4px 18px rgba(7, 29, 65, 0.16), 0 1px 4px rgba(7, 29, 65, 0.08);
+    height: 86%;
     object-fit: cover;
     position: relative;
-    width: 74%;
+    width: 86%;
     z-index: 1;
 }
 
 .ava-splash__text {
-    color: var(--ifrn-text, #2b2b2b);
+    color: var(--ifrn-text, #1d1d1d);
     font-size: 1rem;
-    font-weight: 600;
+    font-weight: 400;
     margin: 0;
 }
 
@@ -114,20 +134,22 @@
     100% { transform: rotate(360deg); }
 }
 
-:host-context(.dark) .ava-splash { background: var(--ifrn-surface, #1f1f1f); color: var(--ifrn-text, #ffffff); }
-:host-context(.dark) .ava-splash__logo { background: var(--ifrn-surface, #1f1f1f); }
+:host-context(.dark) .ava-splash:not(.ava-splash--inline) { background: var(--ifrn-surface, #1f1f1f); color: var(--ifrn-text, #ffffff); }
+:host-context(.dark) .ava-splash__logo { background: #ffffff; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); }
+:host-context(.dark) .ava-splash__text { color: var(--ifrn-text, #ffffff); }
 
 @media (max-width: 767.98px) {
-    .ava-splash { min-height: 100%; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); gap: 0.85rem; }
+    .ava-splash:not(.ava-splash--inline) { min-height: 100%; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); gap: 1.15rem; }
     .ava-splash__brand { width: min(152px, 44vw); }
+    .ava-splash--inline .ava-splash__brand { width: min(116px, 32vw); }
     .ava-splash__logo { height: 86%; width: 86%; }
-    .ava-splash__gauge-track { stroke-width: 3.5; }
-    .ava-splash__gauge-arc { stroke-width: 4.5; }
+    .ava-splash__gauge-track { stroke-width: 0; }
+    .ava-splash__gauge-arc { stroke-width: 7.5; }
     .ava-splash__text { font-size: 1rem; padding-inline: 8px; }
 }
 
 @media (max-width: 900px) and (orientation: landscape) {
-    .ava-splash { flex-direction: row; flex-wrap: wrap; align-content: center; }
+    .ava-splash:not(.ava-splash--inline) { flex-direction: row; flex-wrap: wrap; align-content: center; }
     .ava-splash__brand { width: 132px; }
 }
 

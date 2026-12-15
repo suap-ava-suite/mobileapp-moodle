@@ -951,11 +951,11 @@ body.color_mode_high_contrast .modal-button-option, body.color_mode_high_contras
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
+  gap: 1.25rem;
   min-height: 50vh;
   padding: 24px 16px;
   text-align: center;
-  background: rgba(255, 255, 255, 0.92);
+  background: #ffffff;
   color: var(--dark);
 }
 
@@ -973,7 +973,7 @@ body.color_mode_high_contrast .modal-button-option, body.color_mode_high_contras
   margin: 0 auto;
   place-items: center;
   position: relative;
-  width: min(164px, 44vw);
+  width: min(152px, 44vw);
   flex: 0 0 auto;
   isolation: isolate;
 }
@@ -992,8 +992,8 @@ body.color_mode_high_contrast .modal-button-option, body.color_mode_high_contras
 
 .ava-splash__gauge-track {
   fill: none;
-  stroke: rgba(19, 81, 180, 0.14);
-  stroke-width: 4;
+  stroke: transparent;
+  stroke-width: 0;
 }
 
 .ava-splash__gauge-arc {
@@ -1001,24 +1001,25 @@ body.color_mode_high_contrast .modal-button-option, body.color_mode_high_contras
   stroke: url(#ava-splash-gauge-grad);
   stroke-dasharray: 68 271;
   stroke-linecap: round;
-  stroke-width: 5;
+  stroke-width: 7.5;
 }
 
 .ava-splash__logo {
   aspect-ratio: 1;
-  background: var(--branco-primario);
+  background: #ffffff;
   border-radius: 50%;
-  box-shadow: 0 2px 10px rgba(7, 29, 65, 0.12);
-  height: 74%;
+  box-shadow: 0 4px 18px rgba(7, 29, 65, 0.16), 0 1px 4px rgba(7, 29, 65, 0.08);
+  height: 86%;
   object-fit: cover;
   position: relative;
-  width: 74%;
+  width: 86%;
   z-index: 1;
 }
 
 .ava-splash__text {
   color: var(--dark);
   font: var(--font-button1);
+  font-weight: 400;
   margin: 0;
 }
 
@@ -1770,7 +1771,7 @@ body.stop_animations .ava-splash__gauge {
   .boot-loading.ava-splash {
     min-height: calc(100dvh - 120px);
     padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
-    gap: 0.85rem;
+    gap: 1.15rem;
   }
   .ava-splash__brand {
     width: min(152px, 44vw);
@@ -1780,13 +1781,14 @@ body.stop_animations .ava-splash__gauge {
     width: 86%;
   }
   .ava-splash__gauge-track {
-    stroke-width: 3.5;
+    stroke-width: 0;
   }
   .ava-splash__gauge-arc {
-    stroke-width: 4.5;
+    stroke-width: 7.5;
   }
   .ava-splash__text {
     font-size: 1rem;
+    font-weight: 400;
     padding-inline: 8px;
   }
 }

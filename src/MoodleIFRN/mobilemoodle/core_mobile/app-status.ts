@@ -11,15 +11,15 @@ import { App, MM } from './namespace';
     const GENERIC_ERROR_TITLE = 'Algo deu errado';
     const GENERIC_ERROR_MESSAGE = 'Não foi possível carregar os dados do painel. Tente novamente.';
 
-    /** SVG do anel animado do splash AVA. */
+    /** SVG do anel animado do splash AVA (padrão Tela de carregamento-2-Azul). */
     const SPLASH_GAUGE_SVG =
         '<div class="ava-splash__gauge" aria-hidden="true">' +
             '<svg class="ava-splash__gauge-svg" viewBox="0 0 120 120" aria-hidden="true">' +
                 '<defs>' +
                     '<linearGradient id="ava-splash-gauge-grad" gradientUnits="userSpaceOnUse" x1="60" y1="6" x2="60" y2="114">' +
-                        '<stop offset="0%" stop-color="#61c924"></stop>' +
-                        '<stop offset="55%" stop-color="#098e95"></stop>' +
-                        '<stop offset="100%" stop-color="#0b6064"></stop>' +
+                        '<stop offset="0%" stop-color="#1351b4"></stop>' +
+                        '<stop offset="55%" stop-color="#1351b4"></stop>' +
+                        '<stop offset="100%" stop-color="#1351b4"></stop>' +
                     '</linearGradient>' +
                 '</defs>' +
                 '<circle class="ava-splash__gauge-track" cx="60" cy="60" r="54"></circle>' +

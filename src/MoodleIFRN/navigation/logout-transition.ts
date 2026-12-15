@@ -104,14 +104,16 @@ function ensureLogoutTransitionStyle(): void {
     const style = document.createElement('style');
     style.id = LOGOUT_TRANSITION_STYLE_ID;
     style.textContent = '@keyframes ifrn-logout-spin{to{transform:rotate(360deg)}}'
-        + '#ifrn-logout-transition{flex-direction:column;gap:1rem;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}'
-        + '#ifrn-logout-transition .ifrn-logout-brand{width:min(164px,44vw)}'
-        + '#ifrn-logout-transition .ifrn-logout-logo{width:74%;height:74%}'
-        + '@media(max-width:767.98px){#ifrn-logout-transition{padding:20px 16px calc(24px + env(safe-area-inset-bottom));gap:0.85rem}'
+        + '#ifrn-logout-transition{flex-direction:column;gap:1.25rem;'
+        + 'padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}'
         + '#ifrn-logout-transition .ifrn-logout-brand{width:min(152px,44vw)}'
         + '#ifrn-logout-transition .ifrn-logout-logo{width:86%;height:86%}'
-        + '#ifrn-logout-transition .ifrn-logout-track{stroke-width:3.5}'
-        + '#ifrn-logout-transition .ifrn-logout-arc{stroke-width:4.5}}'
+        + '@media(max-width:767.98px){#ifrn-logout-transition{'
+        + 'padding:20px 16px calc(24px + env(safe-area-inset-bottom));gap:1.15rem}'
+        + '#ifrn-logout-transition .ifrn-logout-brand{width:min(152px,44vw)}'
+        + '#ifrn-logout-transition .ifrn-logout-logo{width:86%;height:86%}'
+        + '#ifrn-logout-transition .ifrn-logout-track{stroke-width:0}'
+        + '#ifrn-logout-transition .ifrn-logout-arc{stroke-width:7.5}}'
         + '@media(max-width:900px) and (orientation:landscape){#ifrn-logout-transition.ifrn-logout-splash'
         + '{flex-direction:row;flex-wrap:wrap;align-content:center}#ifrn-logout-transition .ifrn-logout-brand{width:132px}}'
         + '#ifrn-logout-transition .ifrn-logout-spinner{animation:ifrn-logout-spin 1.1s linear infinite}'
@@ -223,12 +225,12 @@ export function showLogoutTransition(
         track.setAttribute('cy', '60');
         track.setAttribute('r', '54');
         track.setAttribute('fill', 'none');
-        track.setAttribute('stroke', 'rgba(19,81,180,0.14)');
-        track.setAttribute('stroke-width', '4');
+        track.setAttribute('stroke', 'transparent');
+        track.setAttribute('stroke-width', '0');
         const arc = track.cloneNode(false) as SVGCircleElement;
         arc.setAttribute('class', 'ifrn-logout-arc');
         arc.setAttribute('stroke', '#1351b4');
-        arc.setAttribute('stroke-width', '5');
+        arc.setAttribute('stroke-width', '7.5');
         arc.setAttribute('stroke-dasharray', '68 271');
         arc.setAttribute('stroke-linecap', 'round');
         spinner.appendChild(track);
@@ -245,7 +247,7 @@ export function showLogoutTransition(
             'border-radius:50%',
             'object-fit:cover',
             'background:#ffffff',
-            'box-shadow:0 2px 10px rgba(7,29,65,0.12)',
+            'box-shadow:0 4px 18px rgba(7,29,65,0.16),0 1px 4px rgba(7,29,65,0.08)',
             'z-index:1',
         ].join(';');
         logo.style.borderRadius = '50%';
@@ -257,7 +259,7 @@ export function showLogoutTransition(
         const caption = document.createElement('p');
         caption.setAttribute('data-ifrn-logout-caption', 'true');
         caption.textContent = message;
-        caption.style.cssText = 'margin:0;padding-inline:8px;font-size:1rem;font-weight:600;color:#333333';
+        caption.style.cssText = 'margin:0;padding-inline:8px;font-size:1rem;font-weight:400;color:#1d1d1d';
 
         overlay.appendChild(brand);
         overlay.appendChild(caption);

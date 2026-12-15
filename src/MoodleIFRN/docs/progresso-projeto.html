@@ -27,9 +27,21 @@
         <a href="progresso-projeto.html">Progresso</a>
         <a href="continuidade-ia.html">Continuidade entre IAs</a>
       </nav>
-      <div class="sidebar-note">Atualizado em 14/12/2026</div>
+      <div class="sidebar-note">Atualizado em 15/12/2026</div>
     </aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="tela-carregamento-2-azul-20261215">
+        <p class="eyebrow">TELA DE CARREGAMENTO · PADRÃO DSGOV · 15/12/2026</p>
+        <h2>Padronização de todas as telas de carregamento conforme a camada Tela de carregamento-2-Azul</h2>
+        <p><strong>Alterações em <code>release/2.0.1</code> (sobre <code>1a5fa930d</code>, sem alterar <code>src/core/</code> ou <code>src/addons/</code>):</strong></p>
+        <ul>
+          <li><strong>Ícone central <code>splash-logo.png</code> (512×512):</strong> atualizado para círculo branco <code>#ffffff</code> com o ícone institucional 2×2 + capelo em azul DSGOV <code>#1351b4</code> (gerado a partir da matriz 2732×2732 de <code>resources/splash.png</code> conforme a referência visual da camada Figma <code>Tela de carregamento-2-Azul</code>).</li>
+          <li><strong>Componente compartilhado <code>ifrn-course-loading.{ts,html,scss}</code>:</strong> fundo <code>#ffffff</code>, círculo branco <code>86%</code> com sombra suave, arco giratório azul <code>#1351b4</code> (<code>stroke-width: 7.5</code>, <code>stroke-dasharray: 68 271</code>) sem trilha cinza, tipografia regular <code>#1d1d1d</code>, <code>logoUrl</code> padrão e modo <code>[inline]="true"</code>.</li>
+          <li><strong>Transição de logout (pré e pós-reload):</strong> <code>navigation/logout-transition.ts</code>, <code>patch-moodle-ifrn.js</code> e o bloco <code>logout-transition</code> em <code>src/index.html</code> sincronizados no mesmo padrão visual.</li>
+          <li><strong>Demais telas IFRN e carregamentos nativos do Moodle:</strong> <code>painel-enrol</code>, modal interno de <code>painel</code>, <code>academic-calendar</code> e <code>course-grades-report</code> migrados para <code>&lt;ifrn-course-loading&gt;</code>; <code>mobilemoodle</code> (<code>index.html</code>, <code>app-status.ts</code>, <code>_splash.scss</code>, <code>_mobile.scss</code>, <code>painel.scss</code> e bundles gerados por <code>npm run build:mobilemoodle</code>) atualizado sem gradientes verdes legados; <code>moodle-course/moodle-course.scss</code> padroniza <code>core-loading .core-loading-container:not(:has(.placeholder))</code> e <code>ion-loading</code> mantendo os skeletons do curso intactos.</li>
+        </ul>
+        <p><strong>Validação executada:</strong> <code>npm run build:mobilemoodle</code>, <strong>112/112</strong> testes em 15 suítes focadas Node (incluindo o novo <code>tests/loading-screen-dsgov.test.cjs</code>), Testes visuais/reload <code>E</code>, <code>F</code>, <code>H</code> e <code>I</code> de <code>painel-logout-transition.test.cjs</code> (4/4), <code>tsc --noEmit</code>, <code>ngc --noEmit</code>, ESLint (0 erros em <code>logout-transition.ts</code> e <code>ifrn-course-loading.component.ts</code>) e <code>git diff --check</code> aprovados. <strong>Validação visual em celular físico Android/iOS pendente</strong>. <a href="continuidade-ia.html#tela-carregamento-2-azul-20261215">Continuidade</a>.</p>
+      </section>
       <section class="doc-section searchable" id="rolagem-curso-notas-login-ci-20261214">
         <p class="eyebrow">ROLAGEM DO CURSO · LOGIN · NOTAS (USUÁRIO/GERAL) · GITHUB CI · 14/12/2026</p>
         <h2>Estabilização da rolagem no topo do curso, ajuste da tela de login, seletor de Notas e correção do CI no GitHub</h2>

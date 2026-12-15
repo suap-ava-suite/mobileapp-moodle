@@ -30,9 +30,11 @@
         </ion-header>
         <ion-content class="suap-profile-screen__content" [fullscreen]="true">
             @if (internalPageLoading) {
-                <div class="suap-profile-screen__state" role="status" aria-live="polite">
-                    <ion-spinner name="crescent" aria-label="Carregando conteúdo" />
-                    <p>Abrindo {{ internalPageTitle }}…</p>
+                <div class="suap-profile-screen__state suap-profile-screen__state--loading">
+                    <ifrn-course-loading
+                        [inline]="true"
+                        [message]="'Abrindo ' + internalPageTitle + '…'"
+                        [showCancel]="false" />
                 </div>
             } @else if (internalPageError) {
                 <div class="suap-profile-screen__state" role="alert">

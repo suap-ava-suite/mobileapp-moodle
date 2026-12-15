@@ -20,6 +20,7 @@ import { CoreCourseHelper } from '@features/course/services/course-helper';
 import { CoreSites } from '@services/sites';
 import { CoreAlerts } from '@services/overlays/alerts';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
+import { IfrnCourseLoadingComponent } from './ifrn-course-loading.component';
 
 export type IfrnGradesReportMode = 'user' | 'overview';
 
@@ -67,7 +68,7 @@ export function normalizeOverviewGradeRows(
 @Component({
     selector: 'ifrn-course-grades-report',
     standalone: true,
-    imports: [CommonModule],
+    imports: [CommonModule, IfrnCourseLoadingComponent],
     templateUrl: './course-grades-report.html',
     styleUrls: ['./course-grades-report.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,4 +1,10 @@
-<div class="ava-splash ava-splash--fullscreen" role="status" aria-live="polite" aria-busy="true" [attr.aria-label]="message">
+<div class="ava-splash"
+    [class.ava-splash--fullscreen]="!inline"
+    [class.ava-splash--inline]="inline"
+    role="status"
+    aria-live="polite"
+    aria-busy="true"
+    [attr.aria-label]="message">
     <div class="ava-splash__brand" aria-hidden="true">
         <div class="ava-splash__gauge" aria-hidden="true">
             <svg class="ava-splash__gauge-svg" viewBox="0 0 120 120" aria-hidden="true">

@@ -287,6 +287,7 @@ function componentFixture({ dependencies = dataFixture(), dismiss = async () => 
         '@/core/shared.module': {}, '@services/network': { CoreNetwork: { onlineSignal: online } },
         '@singletons': { ModalController: { dismiss } },
         './calendar-data.service': dependencies, './calendar-model': model, './calendar-read': reads,
+        '../moodle-course/ifrn-course-loading.component': { IfrnCourseLoadingComponent: class {} },
     });
     const component = new IfrnCourseCalendarComponent();
     const journey = new AbortController();
@@ -770,6 +771,7 @@ test('template renderizado por Angular seleciona dias e sanitiza a descrição r
             } },
             '@/core/shared.module': {}, '@services/network': { CoreNetwork: { onlineSignal: angular.signal(true) } },
             '@singletons': {}, './calendar-data.service': dependencies, './calendar-model': model, './calendar-read': reads,
+            '../moodle-course/ifrn-course-loading.component': { IfrnCourseLoadingComponent: class {} },
         });
         TestBed.configureTestingModule({ imports: [IfrnCourseCalendarComponent], providers: [
             { provide: dependencies.IfrnCalendarDataService, useValue: dependencies.data }, angular.provideZonelessChangeDetection(),

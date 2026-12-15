@@ -65,10 +65,8 @@ ion-modal.ifrn-suap-profile-modal {
     text-align: center;
 }
 
-.suap-profile-screen__state ion-spinner {
-    color: var(--ifrn-primary, #1351b4);
-    height: 36px;
-    width: 36px;
+.suap-profile-screen__state--loading {
+    background: var(--ifrn-surface, #ffffff);
 }
 
 .suap-profile-screen__state > ion-icon {

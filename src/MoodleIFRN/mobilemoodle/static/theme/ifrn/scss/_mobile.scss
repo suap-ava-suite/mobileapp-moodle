@@ -166,7 +166,7 @@
     .boot-loading.ava-splash {
         min-height: calc(100dvh - 120px);
         padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
-        gap: 0.85rem;
+        gap: 1.15rem;
     }
 
     .ava-splash__brand {
@@ -179,15 +179,16 @@
     }
 
     .ava-splash__gauge-track {
-        stroke-width: 3.5;
+        stroke-width: 0;
     }
 
     .ava-splash__gauge-arc {
-        stroke-width: 4.5;
+        stroke-width: 7.5;
     }
 
     .ava-splash__text {
         font-size: 1rem;
+        font-weight: 400;
         padding-inline: 8px;
     }
 }
