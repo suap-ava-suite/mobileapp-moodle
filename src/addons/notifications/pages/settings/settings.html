@@ -46,7 +46,7 @@
                 @if (preferences?.processors?.length) {
                     <ion-item class="ion-text-wrap addon-notification-type-form">
                         <!-- Show processor selector. -->
-                        <ion-select [(ngModel)]="currentProcessorName" (ionChange)="changeProcessor($event)" interface="popover">
+                        <ion-select [(ngModel)]="currentProcessorName" (ngModelChange)="changeProcessor($event)" interface="popover">
                             <p class="item-heading" slot="label">{{ 'addon.notifications.typeofnotification' | translate }}</p>
                             <ion-select-option class="ion-text-wrap" *ngFor="let processor of preferences?.processors"
                                 [value]="processor.name">

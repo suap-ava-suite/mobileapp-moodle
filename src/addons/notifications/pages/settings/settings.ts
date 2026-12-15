@@ -191,9 +191,10 @@ export default class AddonNotificationsSettingsPage implements OnInit, OnDestroy
     /**
      * The selected processor was changed.
      *
-     * @param name Name of the selected processor.
+     * @param nameOrEvent Name of the selected processor or Ionic select change event.
      */
-    changeProcessor(name: string): void {
+    changeProcessor(nameOrEvent: string | CustomEvent<{ value?: string }>): void {
+        const name = typeof nameOrEvent === 'string' ? nameOrEvent : nameOrEvent?.detail?.value;
         const processor = this.preferences?.processors.find((processor) => processor.name == name);
 
         if (processor) {
@@ -326,7 +327,7 @@ export default class AddonNotificationsSettingsPage implements OnInit, OnDestroy
         const modal = await CoreLoadings.show('core.sending', true);
 
         try {
-            CoreUserPreferences.setPreferencesOnline([], !enable);
+            await CoreUserPreferences.setPreferencesOnline([], !enable);
 
             // Update the preferences since they were modified.
             this.updatePreferencesAfterDelay();
