@@ -2,17 +2,25 @@
     display: flex;
     flex-direction: column;
     block-size: 100%;
+    font-family: var(--ifrn-font, "Rawline", "Inter", Roboto, sans-serif);
+    background: var(--calendar-surface);
+
     --calendar-accent: var(--ifrn-primary, #1351b4);
     --calendar-accent-dark: var(--ifrn-active, #0c326f);
     --calendar-accent-mid: var(--ifrn-selected-mid, #155bcb);
     --calendar-accent-soft: var(--ifrn-selected, #eaeff8);
-    --calendar-accent-text: var(--ifrn-primary-contrast, #fff);
+    --calendar-accent-text: var(--ifrn-primary-contrast, #ffffff);
     --calendar-accent-rgb: var(--ifrn-primary-rgb, 19, 81, 180);
     --calendar-accent-text-rgb: var(--ifrn-primary-contrast-rgb, 255, 255, 255);
-    --calendar-surface: var(--ion-item-background, var(--ion-background-color, #fff));
-    --calendar-text: var(--ion-text-color, #212529);
-    --calendar-line: var(--ion-color-step-250, #b6bdc4);
-    --calendar-muted: var(--text-color, var(--calendar-text));
+    --calendar-surface: var(--ifrn-surface, #ffffff);
+    --calendar-heading: var(--ifrn-text, #1d1d1d);
+    --calendar-text: var(--ifrn-text, #2b2b2b);
+    --calendar-line: var(--ifrn-border, #b8b8b8);
+    --calendar-divider: #d5d5d5;
+    --calendar-card-border: #cccccc;
+    --calendar-adjacent: #b8bcc0;
+    --calendar-selected-circle: #d4e5ff;
+    --calendar-muted: var(--ifrn-muted, #555555);
 
     --primary: var(--calendar-accent);
     --primary-shade: var(--calendar-accent-dark);
@@ -37,133 +45,199 @@
     --calendar-accent-text: #04122b;
     --calendar-accent-rgb: 130, 177, 255;
     --calendar-accent-text-rgb: 4, 18, 43;
+    --calendar-surface: var(--ifrn-surface, #1f1f1f);
+    --calendar-heading: #ffffff;
+    --calendar-text: #f1f3f5;
+    --calendar-line: #495057;
+    --calendar-divider: #3a3f45;
+    --calendar-card-border: #495057;
+    --calendar-adjacent: #6c757d;
+    --calendar-selected-circle: rgba(130, 177, 255, 0.28);
+    --calendar-muted: #ced4da;
 }
 
-ion-header ion-toolbar {
-    --border-width: 0 0 3px;
-    --border-color: var(--calendar-accent);
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
-ion-header ion-button {
-    --color: var(--calendar-accent-dark);
+.calendar-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    padding: calc(14px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px))) 16px 8px;
+    background: var(--calendar-surface);
+}
+
+.calendar-drawer-header__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: 44px;
+    padding: 4px 8px 4px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--calendar-accent);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+
+    ion-icon {
+        font-size: 0.85rem;
+    }
+}
+
+.calendar-drawer-header__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--calendar-heading);
+    font-size: 1.8rem;
+    cursor: pointer;
 }
 
 .calendar-scroll {
-    --padding-start: max(8px, var(--ion-safe-area-left, 0px));
-    --padding-end: max(8px, var(--ion-safe-area-right, 0px));
-    --padding-bottom: max(16px, var(--ion-safe-area-bottom, 0px));
+    --background: var(--calendar-surface);
+    --padding-start: max(0px, var(--ion-safe-area-left, 0px));
+    --padding-end: max(0px, var(--ion-safe-area-right, 0px));
+    --padding-bottom: max(20px, var(--ion-safe-area-bottom, 0px));
 }
 
 .calendar-body {
     box-sizing: border-box;
-    max-inline-size: 48rem;
-    margin-inline: auto;
-    padding-block: 0.75rem;
+    padding: 12px 18px 24px;
     color: var(--calendar-text);
     overflow-wrap: anywhere;
 }
 
-.calendar-course-name {
-    margin: 0 0 0.75rem;
-    font-weight: 600;
-}
-
-.calendar-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 0.5rem;
+.calendar-course-selector,
+.calendar-course-box {
+    margin: 0;
 }
 
 .calendar-filter {
-    display: flex;
-    flex: 1 1 13rem;
-    flex-direction: column;
+    display: block;
     min-inline-size: 0;
-    gap: 0.25rem;
-    font-size: 0.9rem;
+}
+
+.calendar-filter__wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
 
     select {
         inline-size: 100%;
-        min-block-size: 44px;
-        padding-inline: 0.5rem;
+        min-block-size: 48px;
+        padding: 0 38px 0 14px;
         border: 1px solid var(--calendar-line);
-        border-radius: 0.5rem;
+        border-radius: 6px;
+        appearance: none;
+        -webkit-appearance: none;
         font: inherit;
-        color: inherit;
+        font-size: 0.95rem;
+        color: var(--calendar-heading);
         background: var(--calendar-surface);
         text-overflow: ellipsis;
     }
 }
 
-.calendar-create {
-    --padding-start: 0.5rem;
-    --padding-end: 0.5rem;
-    --border-color: var(--calendar-accent);
-    --color: var(--calendar-accent);
-    --background-hover: var(--calendar-accent-soft);
-    --background-activated: var(--calendar-accent-soft);
-    min-block-size: 44px;
-    margin: 0;
+.calendar-filter__chevron {
+    position: absolute;
+    inset-inline-end: 14px;
+    color: var(--calendar-accent);
+    font-size: 0.85rem;
+    pointer-events: none;
 }
 
-.calendar-display {
+.calendar-course-box {
     display: flex;
-    margin-block: 0.75rem 0.25rem;
-    overflow: hidden;
+    align-items: center;
+    min-block-size: 46px;
+    padding: 10px 14px;
     border: 1px solid var(--calendar-line);
-    border-radius: 0.5rem;
+    border-radius: 6px;
+    background: var(--calendar-surface);
+}
 
-    button {
-        flex: 1;
-        min-block-size: 44px;
-        padding: 0.25rem;
-        color: inherit;
-        background: transparent;
-        font: inherit;
+.calendar-course-name {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--calendar-heading);
+    line-height: 1.35;
+}
 
-        &[aria-pressed='true'] {
-            background: var(--calendar-accent);
-            color: var(--calendar-accent-text);
-            font-weight: 650;
-        }
-    }
+.calendar-divider {
+    border: 0;
+    border-block-start: 1px solid var(--calendar-divider);
+    margin: 18px 0;
+}
+
+.calendar-divider--events {
+    margin: 20px 0 18px;
 }
 
 .calendar-month-nav {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     align-items: center;
+    margin-block-end: 10px;
 
     h2 {
         margin: 0;
-        font-size: 1.12rem;
+        font-size: 1rem;
+        font-weight: 400;
+        color: var(--calendar-heading);
         text-align: center;
     }
+}
 
-    ion-button {
-        --padding-start: 0;
-        --padding-end: 0;
-        --color: var(--calendar-accent);
-        min-block-size: 44px;
-        margin: 0;
+.calendar-month-nav__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--calendar-accent);
+    font-size: 0.9rem;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
     }
 }
 
 .calendar-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    border: 1px solid var(--calendar-line);
-    border-radius: 0.5rem;
-    background: var(--calendar-surface);
-    overflow: hidden;
+    row-gap: 4px;
+    background: transparent;
 
     abbr {
         min-inline-size: 0;
         overflow: hidden;
-        padding-block: 0.3rem;
-        font-size: 0.8rem;
-        font-weight: 650;
+        padding: 4px 0 12px;
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: var(--calendar-heading);
         text-align: center;
         text-decoration: none;
         text-overflow: ellipsis;
@@ -174,52 +248,104 @@ ion-header ion-button {
 .calendar-day,
 .calendar-padding {
     box-sizing: border-box;
-    min-block-size: 44px;
+    min-block-size: 42px;
     min-inline-size: 0;
-    border-block-start: 1px solid var(--calendar-line);
-    border-inline-end: 1px solid var(--calendar-line);
+}
+
+.calendar-padding {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--calendar-adjacent);
+    font-size: 0.95rem;
+    font-weight: 400;
+    user-select: none;
 }
 
 .calendar-day {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    padding: 2px;
+    padding: 0;
+    border: 0;
     background: transparent;
-    color: inherit;
+    color: var(--calendar-heading);
     font: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
 
-    &[aria-current='date'] {
-        box-shadow: inset 0 0 0 2px var(--calendar-accent);
-        font-weight: 700;
+    .calendar-day__num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        inline-size: 38px;
+        block-size: 38px;
+        border-radius: 50%;
+        transition: background-color 0.15s ease;
     }
 
-    &[aria-pressed='true'] {
-        background: var(--calendar-accent);
-        color: var(--calendar-accent-text);
-        text-decoration: underline;
-        font-weight: 700;
+    &[aria-current='date'] .calendar-day__num {
+        box-shadow: inset 0 0 0 1.5px var(--calendar-accent);
+        font-weight: 600;
+    }
 
-        .calendar-dot {
-            background: currentColor;
-        }
+    &[aria-pressed='true'] .calendar-day__num {
+        background: var(--calendar-selected-circle);
+        color: var(--calendar-heading);
+        font-weight: 500;
     }
 }
 
 .calendar-dot {
-    inline-size: 6px;
-    block-size: 6px;
+    position: absolute;
+    inset-block-end: 2px;
+    inline-size: 5px;
+    block-size: 5px;
     border-radius: 50%;
     background: var(--calendar-accent);
+}
+
+.calendar-create-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-block-start: 18px;
+}
+
+.calendar-create-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-block-size: 44px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--calendar-accent);
+    color: var(--calendar-accent-text);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    ion-icon {
+        font-size: 0.9rem;
+    }
+
+    &:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
 }
 
 .calendar-status {
     margin-block: 0.6rem;
     padding: 0.8rem;
-    border: 1px solid var(--calendar-line);
-    border-radius: 0.5rem;
+    border: 1px solid var(--calendar-card-border);
+    border-radius: 4px;
+    color: var(--calendar-muted);
+    font-size: 0.9rem;
 }
 
 .calendar-status--error ion-button {
@@ -229,26 +355,24 @@ ion-header ion-button {
     --background-activated: var(--calendar-accent-soft);
 }
 
-.calendar-status ion-spinner {
-    inline-size: 1rem;
-    block-size: 1rem;
-    margin-inline-end: 0.4rem;
-    vertical-align: middle;
-}
-
 .calendar-note {
-    font-size: 0.9rem;
+    margin: 0 0 0.75rem;
+    color: var(--calendar-muted);
+    font-size: 0.88rem;
 }
 
 .calendar-events {
-    h2, h3 {
-        margin-block: 1rem 0.4rem;
+    h2 {
+        margin: 0 0 14px;
         font-size: 1rem;
+        font-weight: 400;
+        line-height: 1.4;
+        color: var(--calendar-heading);
     }
 
     ul {
         display: grid;
-        gap: 0.35rem;
+        gap: 12px;
         margin: 0;
         padding: 0;
         list-style: none;
@@ -257,33 +381,45 @@ ion-header ion-button {
 
 .calendar-event {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.55rem;
+    gap: 12px;
     inline-size: 100%;
     min-block-size: 44px;
-    padding: 0.65rem;
-    border: 1px solid var(--calendar-line);
-    border-radius: 0.5rem;
+    padding: 14px 16px;
+    border: 1px solid var(--calendar-card-border);
+    border-radius: 2px;
     background: var(--calendar-surface);
     color: var(--calendar-text);
     font: inherit;
     text-align: start;
-
-    ion-icon {
-        color: var(--calendar-accent);
-    }
+    cursor: pointer;
 }
 
 .calendar-event-text {
     display: grid;
-    gap: 0.25rem;
+    gap: 6px;
     min-inline-size: 0;
 
-    span {
-        color: var(--calendar-muted);
-        font-size: 0.9rem;
+    strong {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--calendar-heading);
+        line-height: 1.3;
     }
+}
+
+.calendar-event-course,
+.calendar-event-time {
+    color: var(--calendar-text);
+    font-size: 0.9rem;
+    font-weight: 400;
+    line-height: 1.35;
+}
+
+.calendar-event-chevron {
+    color: var(--calendar-accent);
+    font-size: 0.95rem;
 }
 
 .calendar-event-state,
@@ -291,8 +427,20 @@ ion-header ion-button {
     font-weight: 700;
 }
 
+.calendar-event-state {
+    color: var(--ifrn-error, #d93514);
+    font-size: 0.85rem;
+}
+
+.calendar-detail h2 {
+    margin: 0 0 14px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--calendar-heading);
+}
+
 .calendar-detail dd {
-    margin: 0 0 0.8rem;
+    margin: 0 0 0.85rem;
 }
 
 .calendar-detail ion-button {
@@ -301,30 +449,33 @@ ion-header ion-button {
     --background-focused: var(--calendar-accent-dark);
     --background-hover: var(--calendar-accent-mid);
     --color: var(--calendar-accent-text);
+    --border-radius: 999px;
 }
 
+.calendar-drawer-header__back:focus-visible,
+.calendar-drawer-header__close:focus-visible,
+.calendar-month-nav__btn:focus-visible,
 .calendar-day:focus-visible,
-.calendar-display button:focus-visible,
+.calendar-create-btn:focus-visible,
 .calendar-filter select:focus-visible,
 .calendar-event:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -3px;
+    outline: 2px solid var(--calendar-accent);
+    outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .calendar-status ion-spinner {
-        display: none;
+    .calendar-day .calendar-day__num {
+        transition: none;
     }
 }
 
 @media (forced-colors: active) {
-    .calendar-day[aria-current='date'] {
+    .calendar-day[aria-current='date'] .calendar-day__num {
         outline: 1px solid currentColor;
         outline-offset: -2px;
     }
 
-    .calendar-day[aria-pressed='true'],
-    .calendar-display button[aria-pressed='true'] {
+    .calendar-day[aria-pressed='true'] .calendar-day__num {
         border: 2px solid Highlight;
     }
 

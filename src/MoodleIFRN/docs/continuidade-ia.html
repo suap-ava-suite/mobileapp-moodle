@@ -15,6 +15,12 @@
   <div class="layout">
     <aside id="sidebar" class="sidebar" aria-label="Navegação da documentação"><nav><a href="index.html">Manual principal</a><a href="arquitetura-e-arquivos-criticos.html">Arquitetura e arquivos críticos</a><a href="android-celular-fisico.html">Android físico</a><a href="testes-e-validacao.html">Testes e fixtures</a><a href="problemas-conhecidos.html">Problemas conhecidos</a><a href="progresso-projeto.html">Progresso</a><a href="continuidade-ia.html">Continuidade entre IAs</a></nav><div class="sidebar-note">Leia o estado real antes de continuar.</div></aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="calendario2-gaveta-lateral-20261215">
+        <p class="eyebrow">TRANSFERÊNCIA · CALENDÁRIO (CALENDARIO2) EM GAVETA LATERAL · 15/12/2026</p>
+        <h2>Layout calendario2 em gaveta lateral publicado em release/2.0.1</h2>
+        <p><strong>O que foi entregue em <code>release/2.0.1</code> (sobre <code>9f3bbb3ab</code>, somente em <code>src/MoodleIFRN/</code>):</strong> <code>academic-calendar/calendar-navigation.service.ts</code> e <code>moodle-course/moodle-course.scss</code> abrem o calendário como gaveta lateral parcial (<code>ifrn-ava-side-modal--calendar-drawer</code>, esquerda no Curso e direita no Painel), e <code>academic-calendar/course-calendar.component.{html,ts,scss}</code> replica a camada Figma <code>calendario2</code> (cabeçalho <code>&lt; Voltar</code> + <code>✕</code>, filtro <code>Todas as disciplinas</code>, grade limpa com dias adjacentes em cinza e seleção circular <code>#d4e5ff</code>, botão pílula <code>+ Novo Evento</code> e cartões <code>Eventos para ...:</code> com <code>Prazo final:</code>). Cobertura ampliada em <code>tests/academic-calendar.test.cjs</code>.</p>
+        <p><strong>Fatos comprovados vs pendências:</strong> 29/29 testes (53/53 nas 7 suítes relacionadas), <code>tsc --noEmit</code>, <code>ngc --noEmit</code>, ESLint (0 erros/0 avisos) e <code>git diff --check</code> aprovados. Pendente: conferência visual em aparelho físico Android/iOS. <a href="progresso-projeto.html#calendario2-gaveta-lateral-20261215">Registro de progresso</a>.</p>
+      </section>
       <section class="doc-section searchable" id="govbr-via-suap-20261215">
         <p class="eyebrow">TRANSFERÊNCIA · LOGIN GOV.BR VIA SUAP · 15/12/2026</p>
         <h2>Autenticação Gov.br via SUAP portada para release/2.0.1</h2>

@@ -30,6 +30,17 @@
       <div class="sidebar-note">Atualizado em 15/12/2026</div>
     </aside>
     <main id="conteudo" class="content">
+      <section class="doc-section searchable" id="calendario2-gaveta-lateral-20261215">
+        <p class="eyebrow">CALENDÁRIO (PAINEL E CURSO) · CAMADA CALENDARIO2 · GAVETA LATERAL · 15/12/2026</p>
+        <h2>Calendários do Painel e do Curso atualizados para o layout calendario2 em gaveta lateral</h2>
+        <p><strong>Alterações em <code>release/2.0.1</code> (sobre <code>9f3bbb3ab</code>, somente em <code>src/MoodleIFRN/</code>):</strong></p>
+        <ul>
+          <li><strong>Abertura em gaveta lateral:</strong> <code>academic-calendar/calendar-navigation.service.ts</code> e <code>moodle-course/moodle-course.scss</code> (<code>ifrn-ava-side-modal--calendar-drawer</code>) exibem o calendário como gaveta lateral parcial (<code>min(calc(100vw - 48px), 360px)</code>, backdrop <code>0.35</code>) — pela esquerda no Curso e pela direita no Painel — incluindo o modal de detalhes do evento.</li>
+          <li><strong>Layout da camada <code>calendario2</code>:</strong> <code>academic-calendar/course-calendar.component.{html,ts,scss}</code> atualizado com cabeçalho <code>&lt; Voltar</code> + <code>✕</code>, seletor <code>Todas as disciplinas</code> (Painel) ou caixa com nome da disciplina (Curso), divisórias finas, cabeçalho mensal centralizado com setas azuis, grade limpa de 7 colunas (<code>D S T Q Q S S</code>) com dias de meses adjacentes em cinza claro e dia selecionado em círculo <code>#d4e5ff</code>, botão pílula <code>+ Novo Evento</code> à direita e seção <code>Eventos para &lt;dia&gt;:</code> com cartões bordados (<code>Prazo final: ...</code> + seta <code>&gt;</code> azul).</li>
+          <li><strong>Testes:</strong> novo caso em <code>tests/academic-calendar.test.cjs</code> validando gaveta lateral esquerda/direita, helpers de grade e elementos DSGOV.</li>
+        </ul>
+        <p><strong>Validação executada:</strong> <strong>29/29</strong> em <code>academic-calendar.test.cjs</code> + <code>loading-screen-dsgov.test.cjs</code> (e 53/53 nas 7 suítes relacionadas), <code>tsc --noEmit</code>, <code>ngc --noEmit</code>, ESLint (0 erros e 0 avisos) e <code>git diff --check</code> aprovados. <strong>Validação visual em celular físico Android/iOS pendente</strong>. <a href="continuidade-ia.html#calendario2-gaveta-lateral-20261215">Continuidade</a>.</p>
+      </section>
       <section class="doc-section searchable" id="govbr-via-suap-20261215">
         <p class="eyebrow">LOGIN SUAP · GOV.BR · 15/12/2026</p>
         <h2>Fluxo Gov.br habilitado dentro da autenticação SUAP na release/2.0.1</h2>

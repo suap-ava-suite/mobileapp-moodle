@@ -1599,6 +1599,30 @@ ion-modal.ifrn-ava-side-modal--left.ifrn-ava-side-modal--a11y-drawer {
     --max-width: calc(100vw - 102px);
 }
 
+/* Gaveta lateral de Calendário (Painel e Curso — camada Figma calendario2):
+ * abre no canto lateral (não ocupa a tela inteira), com largura confortável para 7 colunas. */
+ion-modal.ifrn-ava-side-modal--left.ifrn-ava-side-modal--calendar-drawer,
+ion-modal.ifrn-ava-side-modal--right.ifrn-ava-side-modal--calendar-drawer {
+    --width: min(calc(100vw - 48px), 360px);
+    --max-width: calc(100vw - 48px);
+    --height: 100%;
+    --border-radius: 0;
+    --backdrop-opacity: 0.35;
+    --background: var(--ifrn-surface, #ffffff);
+}
+
+ion-modal.ifrn-ava-side-modal--left.ifrn-ava-side-modal--calendar-drawer {
+    --box-shadow: 6px 0 24px rgb(0 0 0 / 18%);
+}
+
+ion-modal.ifrn-ava-side-modal--right.ifrn-ava-side-modal--calendar-drawer {
+    --box-shadow: -6px 0 24px rgb(0 0 0 / 18%);
+}
+
+:root.dark ion-modal.ifrn-ava-side-modal--calendar-drawer::part(content) {
+    background: var(--ifrn-surface, #1f1f1f);
+}
+
 /* Painel lateral direito (Perfil do cabeçalho do curso — padrão perfil2) */
 ion-modal.ifrn-ava-side-modal--right {
     --width: min(calc(100vw - 110px), 360px);
