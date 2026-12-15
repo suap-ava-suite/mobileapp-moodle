@@ -225,13 +225,18 @@ function loadCourseHeaderForScrollTest(collapsibleDirective) {
 
     return {
         IfrnCourseHeaderComponent: context.exports.IfrnCourseHeaderComponent,
+        computeNextCourseSubheadersState: context.exports.computeNextCourseSubheadersState,
         pageClasses,
     };
 }
 
-test('Item 1: IfrnCourseHeaderComponent desativa snap automático do CoreCollapsibleHeaderDirective e estabiliza rolagem', () => {
+test('Item 1: IfrnCourseHeaderComponent desativa snap automático e recolhe apenas banner+abas ao rolar mantendo cabeçalho+breadcrumb fixos', () => {
     const enabledCalls = [];
-    const { IfrnCourseHeaderComponent, pageClasses } = loadCourseHeaderForScrollTest({
+    const {
+        IfrnCourseHeaderComponent,
+        computeNextCourseSubheadersState,
+        pageClasses,
+    } = loadCourseHeaderForScrollTest({
         setEnabled: async (value) => { enabledCalls.push(value); },
     });
 
@@ -242,9 +247,39 @@ test('Item 1: IfrnCourseHeaderComponent desativa snap automático do CoreCollaps
     assert.deepEqual(enabledCalls, [false]);
     assert.equal(pageClasses.has('ifrn-course-scroll-stable'), true);
 
+    // Pequeno movimento perto do topo não recolhe nem dispara puxão
+    let state = { hidden: false, lastScrollTop: 0, accumulatedDelta: 0, lockUntil: 0 };
+    let res = computeNextCourseSubheadersState(state, { scrollTop: 32, maxScrollTop: 600, collapsibleHeight: 148, now: 100 });
+    assert.equal(res.nextState.hidden, false);
+    assert.equal(res.changed, false);
+    state = res.nextState;
+
+    // Página curta (sem espaço suficiente para rolar) não recolhe para evitar oscilação
+    res = computeNextCourseSubheadersState(state, { scrollTop: 90, maxScrollTop: 120, collapsibleHeight: 148, now: 200 });
+    assert.equal(res.nextState.hidden, false);
+
+    // Rolar para baixo além do limiar em página longa oculta banner + abas
+    res = computeNextCourseSubheadersState(state, { scrollTop: 92, maxScrollTop: 600, collapsibleHeight: 148, now: 300 });
+    assert.equal(res.nextState.hidden, true);
+    assert.equal(res.changed, true);
+    state = res.nextState;
+
+    // Durante a janela de transição (260ms), clamps de layout são ignorados
+    res = computeNextCourseSubheadersState(state, { scrollTop: 40, maxScrollTop: 450, collapsibleHeight: 148, now: 400 });
+    assert.equal(res.nextState.hidden, true);
+    assert.equal(res.changed, false);
+    state = res.nextState;
+
+    // Rolar para cima após a transição restaura banner + abas
+    res = computeNextCourseSubheadersState(state, { scrollTop: 15, maxScrollTop: 450, collapsibleHeight: 148, now: 700 });
+    assert.equal(res.nextState.hidden, false);
+    assert.equal(res.changed, true);
+
     const courseCss = require('sass').compile(path.join(courseDir, 'moodle-course.scss')).css;
     assert.match(courseCss, /page-core-course-index\.ifrn-course-scroll-stable[\s\S]*?\.collapsible-header-floating-title[\s\S]*?display:\s*none !important/);
     assert.match(courseCss, /page-core-course-index\.ifrn-course-scroll-stable[\s\S]*?\.collapsible-header-expanded[\s\S]*?height:\s*auto !important/);
+    assert.match(courseCss, /page-core-course-index\.ifrn-course-scroll-stable\.ifrn-course-subheaders-hidden\s*>\s*\.core-course-header[\s\S]*?max-height:\s*0/);
+    assert.match(courseCss, /page-core-course-index\.ifrn-course-scroll-stable\.ifrn-course-subheaders-hidden\s+\.core-tabs-bar[\s\S]*?height:\s*0/);
 });
 
 test('Item 2: tela principal de login usa foto do Campus EaD com eyebrow escuro e layout limpo', () => {
