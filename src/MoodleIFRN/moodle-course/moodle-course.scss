@@ -919,12 +919,17 @@ html.ifrn-course-context page-core-course-index.collapsible-header-page-is-colla
 }
 
 /* Quando o cabeçalho DSGOV desativa o snap automático do CoreCollapsibleHeaderDirective
- * (`ifrn-course-scroll-stable`), mantém o banner da disciplina, a barra de abas e o título
- * sempre visíveis e estáveis, eliminando o puxão automático para o topo ao rolar. */
+ * (`ifrn-course-scroll-stable`), apenas cabeçalho + breadcrumb permanecem fixos no topo.
+ * O banner da disciplina e a barra de abas recolhem suavemente ao rolar para baixo
+ * (`ifrn-course-subheaders-hidden`) e retornam ao rolar para cima, sem nenhum `scrollToPoint`. */
 html.ifrn-course-context page-core-course-index.ifrn-course-scroll-stable {
     > .core-course-header {
         padding: 12px 16px;
         border-bottom: 1px solid var(--ifrn-border, #cccccc);
+        max-height: 240px;
+        opacity: 1;
+        overflow: hidden;
+        transition: max-height 200ms ease, padding 200ms ease, opacity 160ms ease, border-color 180ms ease;
     }
 
     .collapsible-header-floating-title {
@@ -948,6 +953,34 @@ html.ifrn-course-context page-core-course-index.ifrn-course-scroll-stable {
         .collapsible-header-floating-title-wrapper > *:not(.collapsible-header-floating-title):not(.collapsible-header-original-title) {
             opacity: 1 !important;
         }
+    }
+}
+
+html.ifrn-course-context page-core-course-index.ifrn-course-scroll-stable.ifrn-course-subheaders-hidden {
+    > .core-course-header {
+        max-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        border-bottom-width: 0;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    core-tabs-outlet {
+        --height: 0px;
+        padding-top: 0;
+    }
+
+    ion-tab-bar.core-tabs-bar,
+    .core-tabs-bar {
+        height: 0;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        border-bottom-width: 0;
+        overflow: hidden;
+        opacity: 0;
+        pointer-events: none;
     }
 }
 
