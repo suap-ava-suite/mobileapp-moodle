@@ -9,6 +9,8 @@ export const SUAP_PROFILE_URL = 'https://suap.ifrn.edu.br/comum/minha_conta/';
 export interface InternalBrowserPage {
     title: string;
     url: string;
+    /** Destino direto autorizado em allowedHosts para evitar salto extra em encurtadores (ex.: bit.ly). */
+    directUrl?: string;
     allowedHosts: readonly string[];
     /** URLs exatas, usadas somente para redirecionadores conhecidos como links curtos. */
     allowedUrls?: readonly string[];
@@ -42,11 +44,8 @@ interface BrowserAttempt {
     terminal: boolean;
     govRedirect?: string;
     pendingNavigationUrl?: string;
-    redirectFallbackTimer?: ReturnType<typeof setTimeout>;
     releaseBrowserLease?: () => void;
 }
-
-const REDIRECT_ONLY_FALLBACK_MS = 2500;
 
 /**
  * Identifica URLs liberadas apenas como redirecionadores curtos (`allowedUrls`),
@@ -205,7 +204,11 @@ export class SuapProfileBrowserService {
                 return;
             }
             attempt.releaseBrowserLease = release;
-            attempt.browser = CoreOpener.openInApp(page.url, {
+            const initialUrl = page.directUrl && isAllowedInternalBrowserNavigation(page.directUrl, page)
+                && !isRedirectOnlyAllowedUrl(page.directUrl, page)
+                ? page.directUrl
+                : page.url;
+            attempt.browser = CoreOpener.openInApp(initialUrl, {
                 beforeload: 'get',
                 clearcache: 'no',
                 clearsessioncache: 'no',
@@ -276,7 +279,6 @@ export class SuapProfileBrowserService {
         }
 
         if (isAllowedInternalBrowserNavigation(url, attempt.page)) {
-            this.clearRedirectFallbackTimer(attempt);
             if (paused) {
                 attempt.pendingNavigationUrl = url;
                 attempt.browser?._loadAfterBeforeload(url);
@@ -307,19 +309,9 @@ export class SuapProfileBrowserService {
             return;
         }
 
-        // Links curtos (ex.: bit.ly -> suap.ifrn.edu.br) disparam um loadstop intermediário quando
-        // o Android WebView pausa o redirecionamento em beforeload. Mantém a tela de carregamento
-        // visível até o destino final em allowedHosts concluir o carregamento.
+        // Links curtos (ex.: bit.ly -> suap.ifrn.edu.br) nunca devem encerrar o carregamento:
+        // aguarda sempre o loadstop real de um host final em allowedHosts.
         if (isRedirectOnlyAllowedUrl(url, attempt.page)) {
-            if (!attempt.pendingNavigationUrl && !attempt.redirectFallbackTimer && typeof setTimeout === 'function') {
-                attempt.redirectFallbackTimer = setTimeout(() => {
-                    attempt.redirectFallbackTimer = undefined;
-                    if (this.isCurrent(attempt) && !attempt.terminal && !attempt.shown && !attempt.pendingNavigationUrl) {
-                        this.revealBrowser(attempt);
-                    }
-                }, REDIRECT_ONLY_FALLBACK_MS);
-            }
-
             return;
         }
 
@@ -331,7 +323,6 @@ export class SuapProfileBrowserService {
         }
 
         attempt.pendingNavigationUrl = undefined;
-        this.clearRedirectFallbackTimer(attempt);
         this.revealBrowser(attempt);
     }
 
@@ -346,15 +337,6 @@ export class SuapProfileBrowserService {
             this.run(() => attempt.handlers.onReady());
         } catch {
             this.fail(attempt, `Não foi possível exibir ${attempt.page.title} dentro do aplicativo.`);
-        }
-    }
-
-    private clearRedirectFallbackTimer(attempt: BrowserAttempt): void {
-        if (attempt.redirectFallbackTimer !== undefined) {
-            if (typeof clearTimeout === 'function') {
-                clearTimeout(attempt.redirectFallbackTimer);
-            }
-            attempt.redirectFallbackTimer = undefined;
         }
     }
 
@@ -428,7 +410,6 @@ export class SuapProfileBrowserService {
     }
 
     private dispose(attempt: BrowserAttempt): void {
-        this.clearRedirectFallbackTimer(attempt);
         attempt.pendingNavigationUrl = undefined;
         attempt.subscriptions.forEach(subscription => subscription.unsubscribe());
         attempt.subscriptions = [];

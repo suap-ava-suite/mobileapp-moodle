@@ -643,10 +643,13 @@ test('abrir link de Ajuda dentro do curso exibe tela de carregamento cancelável
     assert.equal(header.busy, true);
 
     capturedHandlers.onReady();
+    // Permanece aberto sob o InAppBrowser nativo até onExit para evitar flash/travamento na tela do curso.
+    assert.equal(header.internalPageScreenOpen, true);
+
+    capturedHandlers.onExit();
     assert.equal(header.internalPageScreenOpen, false);
     assert.equal(header.busy, false);
 
-    capturedHandlers.onExit();
     header.openHelpLink('ava-moodle');
     assert.equal(header.internalPageScreenOpen, true);
     header.closeInternalPageScreen();

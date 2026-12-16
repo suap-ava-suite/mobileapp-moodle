@@ -425,9 +425,9 @@ export class PainelPage implements OnInit, OnDestroy {
                 if (this.destroyed) {
                     return;
                 }
-                this.internalPageLoading = false;
+                // Mantém o modal de carregamento por baixo da janela nativa do InAppBrowser até onExit:
+                // impede voltar ao Painel congelado enquanto o Android finaliza postVisualStateCallback.
                 this.internalPageInBrowser = true;
-                this.internalPageScreenOpen = false;
             },
             onError: message => {
                 if (this.destroyed) {

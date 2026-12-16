@@ -318,43 +318,13 @@ test('links curtos (bit.ly -> SUAP) mantêm a tela de carregamento até o loadst
     assert.deepEqual(states, ['ready', 'exit']);
 });
 
-test('cancelar um link curto enquanto o bit.ly aguarda redirecionamento não dispara fallback tardio', async () => {
-    const timers = [];
-    const { browser, service } = (() => {
-        const fakeBrowser = new FakeBrowser();
-        const modules = {
-            '@angular/core': {
-                Injectable: () => value => value,
-                NgZone: class NgZone {},
-                inject: token => token.name === 'NgZone' ? { run: cb => cb() }
-                    : token.name === 'PainelAvaService' ? { acquireInAppBrowserLease: async () => () => {} }
-                    : { open: async () => 'custom-tab' },
-            },
-            '@static/opener': { CoreOpener: { openInApp: () => fakeBrowser } },
-            './govbr-browser.service': { GovBrBrowserService: class {}, isGovBrAuthorizationUrl: () => false },
-            './painel-ava.service': { PainelAvaService: class PainelAvaService {} },
-        };
-        const mod = { exports: {} };
-        vm.runInNewContext(compiled, {
-            module: mod,
-            exports: mod.exports,
-            URL,
-            setTimeout: (fn) => {
-                const entry = { fn, cleared: false };
-                timers.push(entry);
-                return entry;
-            },
-            clearTimeout: (entry) => {
-                if (entry) entry.cleared = true;
-            },
-            require: id => modules[id],
-        });
-        return { browser: fakeBrowser, service: new mod.exports.SuapProfileBrowserService() };
-    })();
-
+test('directUrl autorizado evita salto externo em bit.ly e fallback inseguro é ignorado', async () => {
+    const { service, browser, nativeCalls } = loadService();
+    const directSuap = 'https://suap.ifrn.edu.br/centralservicos/selecionar_servico_abertura/producao-de-material-didatico/?tab=1-ambiente-virtual-de-aprendizagem-moodle';
     const helpPage = {
         title: 'AVA (Moodle)',
         url: 'https://bit.ly/41734xv',
+        directUrl: directSuap,
         allowedHosts: ['suap.ifrn.edu.br'],
         allowedUrls: ['https://bit.ly/41734xv'],
     };
@@ -366,17 +336,31 @@ test('cancelar um link curto enquanto o bit.ly aguarda redirecionamento não dis
     });
     await new Promise(resolve => setImmediate(resolve));
 
-    // loadstop do bit.ly sem beforeload prévio agenda fallback e mantém loading aberto.
-    browser.emit('loadstop', { url: helpPage.url });
-    assert.equal(browser.shown, 0);
-    assert.equal(timers.length, 1);
-    assert.equal(timers[0].cleared, false);
+    assert.equal(nativeCalls.length, 1);
+    assert.equal(nativeCalls[0].url, directSuap, 'deve abrir o destino direto no SUAP sem passar por bit.ly');
+    browser.emit('loadstop', { url: directSuap });
+    assert.equal(browser.shown, 1);
+    assert.deepEqual(states, ['ready']);
+    browser.emit('exit');
 
-    // Cancelamento pelo usuário fecha a tentativa e limpa o timer sem abrir tardiamente.
+    // Se directUrl apontar para host não autorizado, cai para page.url com segurança.
+    const unsafeDirectPage = {
+        title: 'AVA (Moodle)',
+        url: 'https://bit.ly/41734xv',
+        directUrl: 'https://attacker.example/phish',
+        allowedHosts: ['suap.ifrn.edu.br'],
+        allowedUrls: ['https://bit.ly/41734xv'],
+    };
+    service.openPage(unsafeDirectPage, {
+        onReady: () => states.push('ready2'),
+        onError: message => states.push(`error2:${message}`),
+        onExit: () => states.push('exit2'),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(nativeCalls[1].url, unsafeDirectPage.url);
+    // loadstop somente em bit.ly sem redirecionamento nunca revela janela vazia.
+    browser.emit('loadstop', { url: unsafeDirectPage.url });
+    assert.equal(browser.shown, 1);
     service.close();
     browser.emit('exit');
-    assert.equal(timers[0].cleared, true);
-    timers[0].fn();
-    assert.equal(browser.shown, 0);
-    assert.deepEqual(states, ['exit']);
 });

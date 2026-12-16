@@ -348,7 +348,7 @@
     </ion-modal>
 
     <!-- Tela de carregamento cancelável ao abrir páginas internas de Ajuda/Perfil no InAppBrowser -->
-    <ion-modal [isOpen]="internalPageScreenOpen" [backdropDismiss]="false"
+    <ion-modal [isOpen]="internalPageScreenOpen" [animated]="false" [backdropDismiss]="false"
         cssClass="ifrn-suap-profile-modal ifrn-course-internal-page-modal"
         (didDismiss)="onInternalPageScreenDismiss()">
         <ng-template>

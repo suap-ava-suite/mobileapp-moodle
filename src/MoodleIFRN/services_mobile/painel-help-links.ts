@@ -21,18 +21,23 @@ export const PAINEL_HELP_LINKS = {
     'ava-moodle': {
         title: 'AVA (Moodle)',
         url: 'https://bit.ly/41734xv',
+        directUrl: 'https://suap.ifrn.edu.br/centralservicos/selecionar_servico_abertura/'
+            + 'producao-de-material-didatico/?tab=1-ambiente-virtual-de-aprendizagem-moodle',
         allowedHosts: ['suap.ifrn.edu.br'],
         allowedUrls: ['https://bit.ly/41734xv'],
     },
     'secretaria-academica': {
         title: 'Secretaria Acadêmica',
         url: 'https://bit.ly/3odPfis',
+        directUrl: 'https://suap.ifrn.edu.br/centralservicos/selecionar_servico_abertura/ensino/',
         allowedHosts: ['suap.ifrn.edu.br'],
         allowedUrls: ['https://bit.ly/3odPfis'],
     },
     'central-servico-suap': {
         title: 'Central de serviço SUAP',
         url: 'https://bit.ly/3KXiQEH',
+        directUrl: 'https://suap.ifrn.edu.br/centralservicos/selecionar_servico_abertura/'
+            + 'tecnologia-da-informacao/?tab=sistemas-e-aplicativos',
         allowedHosts: ['suap.ifrn.edu.br'],
         allowedUrls: ['https://bit.ly/3KXiQEH'],
     },

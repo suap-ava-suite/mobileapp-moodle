@@ -1161,9 +1161,8 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
                 if (this.destroyed) {
                     return;
                 }
-                this.busy = false;
+                // Mantém o modal de carregamento sob a janela nativa do InAppBrowser até onExit.
                 this.internalPageInBrowser = true;
-                this.internalPageScreenOpen = false;
                 this.cdr?.markForCheck?.();
             },
             onError: (message: string) => {
