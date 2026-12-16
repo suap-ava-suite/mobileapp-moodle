@@ -163,4 +163,12 @@ test('moodle-course.scss oculta toolbar antiga durante carregamento de conteúdo
     assert.match(css, /html\.ifrn-ava-site\s+page-addon-mod-resource-index\s*>\s*ion-header[\s\S]*?display:\s*none\s*!important/);
     assert.match(css, /html\.ifrn-ava-site\s+page-addon-mod-forum-index\s+core-loading:not\(\.core-loading-loaded\)\s+\.core-loading-container/);
     assert.doesNotMatch(css, /html\.ifrn-ava-site\s+page-addon-mod-quiz-index\s*>\s*ion-header/);
+
+    // Em tela cheia (ex.: H5P Livro Interativo com AndroidEdgeToEdge=true), reserva a área segura superior
+    // no próprio core-iframe para que a barra de navegação interna não fique sob a barra de status.
+    assert.match(
+        css,
+        /html\.ifrn-ava-site\s+body\.core-iframe-fullscreen\s+core-iframe\s*\{[^}]*padding-top:\s*calc\(max\(var\(--ion-safe-area-top,\s*0px\),\s*env\(safe-area-inset-top,\s*0px\)\)\s*\+\s*8px\)/,
+        'core-iframe em tela cheia deve reservar safe-area-top + respiro para não colar na barra de status',
+    );
 });

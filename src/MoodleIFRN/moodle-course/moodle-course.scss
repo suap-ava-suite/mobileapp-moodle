@@ -409,6 +409,38 @@ html.ifrn-ava-site body.core-iframe-fullscreen {
     page-addon-mod-lti-index > ion-content {
         --padding-top: 0px !important;
     }
+
+    /* Com AndroidEdgeToEdge=true e o cabeçalho oculto em tela cheia (ex.: H5P Livro Interativo),
+     * reserva a área segura superior (barra de status/recorte) + respiro confortável e laterais/base
+     * diretamente no core-iframe para que os botões de navegação (menu, <, >, sair da tela cheia)
+     * nunca fiquem colados nem sobrepostos pela barra do sistema. */
+    core-iframe {
+        box-sizing: border-box;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        padding-top: calc(max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)) + 8px);
+        padding-bottom: max(var(--ion-safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px));
+        padding-left: max(var(--ion-safe-area-left, 0px), env(safe-area-inset-left, 0px));
+        padding-right: max(var(--ion-safe-area-right, 0px), env(safe-area-inset-right, 0px));
+        background: var(--ion-background-color, #ffffff);
+
+        .core-iframe-container {
+            flex: 1 1 auto;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+        }
+
+        iframe.core-iframe {
+            flex: 1 1 auto;
+            width: 100% !important;
+            height: 100% !important;
+        }
+    }
 }
 
 /* Cabeçalho padrão DSGOV dentro dos conteúdos/atividades da disciplina
