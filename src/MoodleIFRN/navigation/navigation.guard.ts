@@ -2,7 +2,11 @@ import { inject, provideAppInitializer } from '@angular/core';
 import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { MoodleSiteService } from '@/MoodleIFRN/services_mobile/moodle-site.service';
 import { readNativeSuapEntry } from './suap-entry-state';
-import { isCourseStorageManagerRoute, isNativeMoodleLanding } from './navigation-policy';
+import {
+    isCourseStorageManagerRoute,
+    isNativeMoodleLanding,
+    resolveMessagesSearchRedirect,
+} from './navigation-policy';
 
 /** Executado antes de ativar a landing: não depende de o usuário ter aberto um curso. */
 export const ifrnMainMenuGuard: CanActivateFn & CanActivateChildFn = (_route, state) => {
@@ -12,6 +16,14 @@ export const ifrnMainMenuGuard: CanActivateFn & CanActivateChildFn = (_route, st
     // os serviços offline e de armazenamento usados pelo Moodle.
     if (isCourseStorageManagerRoute(state.url) && service.isCurrentSiteIfrn()) {
         return false;
+    }
+
+    if (typeof resolveMessagesSearchRedirect === 'function' && service.isCurrentSiteIfrn()) {
+        const router = inject(Router);
+        const messagesSearchUrl = resolveMessagesSearchRedirect(router?.url || '', state.url);
+        if (messagesSearchUrl) {
+            return router.createUrlTree([messagesSearchUrl]);
+        }
     }
 
     if (!isNativeMoodleLanding(state.url)) {

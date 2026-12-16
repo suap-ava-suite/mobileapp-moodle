@@ -35,7 +35,10 @@ import {
     showLogoutTransition,
 } from '@/MoodleIFRN/navigation/logout-transition';
 import { markNativeSuapEntryAuthenticated } from '@/MoodleIFRN/navigation/suap-entry-state';
-import { isNativeMoodleLanding } from '@/MoodleIFRN/navigation/navigation-policy';
+import {
+    isNativeMoodleLanding,
+    resolveMessagesTabRelativeFallback,
+} from '@/MoodleIFRN/navigation/navigation-policy';
 import { CoreNavigator, CoreRedirectPayload } from '@services/navigator';
 import { CoreSites, CoreSiteCheckResponse, CoreSitesSessionAttempt } from '@services/sites';
 import { CoreSitesFactory } from '@services/sites-factory';
@@ -868,6 +871,18 @@ export class MoodleSiteService {
         this.ensureLoginObserver();
         this.ensureCourseNavObserver();
         this.router.events.subscribe((event) => {
+            if (event instanceof NavigationError) {
+                if (typeof resolveMessagesTabRelativeFallback === 'function' && this.isCurrentSiteIfrn()) {
+                    const messagesFallback = resolveMessagesTabRelativeFallback(this.router.url, event.url);
+                    if (messagesFallback) {
+                        setTimeout(() => {
+                            void CoreNavigator.navigate(messagesFallback);
+                        }, 0);
+                    }
+                }
+
+                return;
+            }
             if (!(event instanceof NavigationEnd)) {
                 return;
             }
