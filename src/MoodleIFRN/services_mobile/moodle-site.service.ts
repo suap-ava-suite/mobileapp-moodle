@@ -59,6 +59,7 @@ import {
 import { openNativeCourse } from '../navigation/open-native-course';
 import { NativeCourseLoginQueue } from '../navigation/native-course-login-queue';
 import { installQuizNavigationSwipe } from '../navigation/quiz-navigation-swipe';
+import { installModuleLoadingHeader } from '../moodle-course/module-loading-header';
 import { selectSuapProvider } from './suap-provider';
 import type { InAppBrowserObject } from '@awesome-cordova-plugins/in-app-browser/ngx';
 import { InAppBrowser } from '@singletons';
@@ -860,6 +861,15 @@ export class MoodleSiteService {
         document.addEventListener('click', this.onIfrnCourseBackClick, true);
         if (typeof installQuizNavigationSwipe === 'function') {
             installQuizNavigationSwipe(document);
+        }
+        if (typeof installModuleLoadingHeader === 'function') {
+            installModuleLoadingHeader({
+                doc: document,
+                router: this.router,
+                applicationRef: this.applicationRef,
+                environmentInjector: this.environmentInjector,
+                isCurrentSiteIfrn: () => this.isCurrentSiteIfrn(),
+            });
         }
         this.ensurePainelRouteRegistered();
         document.documentElement.classList.add('ifrn-shell');

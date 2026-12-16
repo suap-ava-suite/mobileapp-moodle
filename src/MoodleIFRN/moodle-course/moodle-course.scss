@@ -349,6 +349,68 @@ body.color_mode_high_contrast page-core-course-index:has(ifrn-course-header[data
     }
 }
 
+/* Durante o carregamento inicial das atividades/conteúdos (antes de o core-course-module-info
+ * ser montado pelo core-loading), oculta imediatamente a toolbar antiga do Moodle (seta + ícone i),
+ * reserva o espaço exato do cabeçalho IFRN (105px + safe-area) e mantém o spinner abaixo do cabeçalho
+ * em azul DSGOV para eliminar o flash do visual antigo. Exclui explicitamente mod_quiz. */
+html.ifrn-ava-site {
+    page-addon-mod-assign-index,
+    page-addon-mod-bbb-index,
+    page-addon-mod-book-index,
+    page-addon-mod-chat-index,
+    page-addon-mod-choice-index,
+    page-addon-mod-data-index,
+    page-addon-mod-feedback-index,
+    page-addon-mod-folder-index,
+    page-addon-mod-forum-index,
+    page-addon-mod-glossary-index,
+    page-addon-mod-h5pactivity-index,
+    page-addon-mod-imscp-index,
+    page-addon-mod-lesson-index,
+    page-addon-mod-lti-index,
+    page-addon-mod-page-index,
+    page-addon-mod-resource-index,
+    page-addon-mod-scorm-index,
+    page-addon-mod-survey-index,
+    page-addon-mod-url-index,
+    page-addon-mod-wiki-index,
+    page-addon-mod-workshop-index {
+        > ion-header {
+            display: none !important;
+        }
+
+        > ion-content {
+            --offset-top: 0px !important;
+            --padding-top: calc(105px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+        }
+
+        > ion-content > ion-refresher {
+            top: calc(105px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+        }
+
+        core-loading:not(.core-loading-loaded) .core-loading-container {
+            top: calc(105px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+            height: calc(100% - 105px - max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+            --loading-spinner: var(--ifrn-primary, #1351b4);
+            --loading-text-color: var(--ifrn-muted, #475569);
+        }
+    }
+}
+
+html.ifrn-ava-site body.core-iframe-fullscreen {
+    .ifrn-module-loading-header {
+        display: none !important;
+    }
+
+    page-addon-mod-resource-index > ion-content,
+    page-addon-mod-h5pactivity-index > ion-content,
+    page-addon-mod-page-index > ion-content,
+    page-addon-mod-scorm-index > ion-content,
+    page-addon-mod-lti-index > ion-content {
+        --padding-top: 0px !important;
+    }
+}
+
 /* Cabeçalho padrão DSGOV dentro dos conteúdos/atividades da disciplina
  * (documentos, páginas, pastas, H5P, tarefas, fóruns, livros, URLs etc.),
  * excluindo explicitamente a página do curso (já possui cabeçalho próprio)
