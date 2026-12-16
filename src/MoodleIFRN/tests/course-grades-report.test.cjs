@@ -116,18 +116,87 @@ function loadGradesReportModule(options = {}) {
 
 function loadCourseHeaderForScrollTest(collapsibleDirective) {
     const pageClasses = new Set();
-    const headerEl = { tagName: 'ION-HEADER' };
+    const cssProps = new Map();
+    const scrollListeners = [];
+    const headerEl = { tagName: 'ION-HEADER', offsetHeight: 150 };
+    const bannerEl = { tagName: 'DIV', offsetHeight: 100, style: { transform: '' } };
+    const tabsBarEl = { tagName: 'ION-TAB-BAR', offsetHeight: 48, hidden: false, style: { transform: '' } };
+    const scrollEl = {
+        scrollTop: 0,
+        addEventListener: (name, fn, opts) => scrollListeners.push({ name, fn, opts }),
+        removeEventListener: (name, fn) => {
+            const idx = scrollListeners.findIndex((item) => item.name === name && item.fn === fn);
+            if (idx >= 0) {
+                scrollListeners.splice(idx, 1);
+            }
+        },
+    };
+    const splitMenuContentEl = {
+        tagName: 'ION-CONTENT',
+        getScrollElement: async () => scrollEl,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+    };
+    const activeTabPage = {
+        tagName: 'PAGE-CORE-USER-PARTICIPANTS',
+        classList: {
+            add: () => undefined,
+            remove: () => undefined,
+            contains: () => false,
+        },
+        querySelector: (selector) => {
+            if (selector === 'core-split-view > ion-content.menu') {
+                return splitMenuContentEl;
+            }
+            return null;
+        },
+    };
     const pageEl = {
         tagName: 'PAGE-CORE-COURSE-INDEX',
+        style: {
+            setProperty: (key, value) => cssProps.set(key, value),
+        },
         classList: {
-            add: (cls) => pageClasses.add(cls),
-            remove: (cls) => pageClasses.delete(cls),
+            add: (...cls) => cls.forEach((c) => pageClasses.add(c)),
+            remove: (...cls) => cls.forEach((c) => pageClasses.delete(c)),
+            toggle: (cls, force) => {
+                const next = force === undefined ? !pageClasses.has(cls) : !!force;
+                if (next) {
+                    pageClasses.add(cls);
+                } else {
+                    pageClasses.delete(cls);
+                }
+                return next;
+            },
             contains: (cls) => pageClasses.has(cls),
         },
-        querySelector: (selector) => selector === ':scope > ion-header' ? headerEl : null,
+        querySelector: (selector) => {
+            if (selector === ':scope > ion-header') {
+                return headerEl;
+            }
+            if (selector === ':scope > .core-course-header') {
+                return bannerEl;
+            }
+            if (selector === '.core-tabs-bar') {
+                return tabsBarEl;
+            }
+            if (selector === 'core-tabs-outlet ion-router-outlet > .ion-page:not(.ion-page-hidden)') {
+                return activeTabPage;
+            }
+            return null;
+        },
+        querySelectorAll: () => [],
     };
     const hostEl = {
-        closest: (selector) => selector === '.ion-page' ? pageEl : (selector === 'ion-header' ? headerEl : null),
+        closest: (selector) => {
+            if (selector === '.ion-page' || selector === 'page-core-course-index') {
+                return pageEl;
+            }
+            if (selector === 'ion-header') {
+                return headerEl;
+            }
+            return null;
+        },
     };
 
     const ElementRefToken = class ElementRef {};
@@ -142,6 +211,7 @@ function loadCourseHeaderForScrollTest(collapsibleDirective) {
             Output: () => () => undefined,
             EventEmitter: class { emit() {} },
             ElementRef: ElementRefToken,
+            ChangeDetectorRef: Symbol('ChangeDetectorRef'),
             ApplicationRef: ApplicationRefToken,
             EnvironmentInjector: EnvironmentInjectorToken,
             createComponent: () => { throw new Error('not used in scroll test'); },
@@ -225,61 +295,109 @@ function loadCourseHeaderForScrollTest(collapsibleDirective) {
 
     return {
         IfrnCourseHeaderComponent: context.exports.IfrnCourseHeaderComponent,
-        computeNextCourseSubheadersState: context.exports.computeNextCourseSubheadersState,
+        computeCourseSubheadersScrollState: context.exports.computeCourseSubheadersScrollState,
         pageClasses,
+        cssProps,
+        bannerEl,
+        tabsBarEl,
+        scrollEl,
+        scrollListeners,
     };
 }
 
-test('Item 1: IfrnCourseHeaderComponent desativa snap automático e recolhe apenas banner+abas ao rolar mantendo cabeçalho+breadcrumb fixos', () => {
+test('Item 1: IfrnCourseHeaderComponent ancora banner+abas no topo via GPU 1:1 sem reaparecer no meio da rolagem', async () => {
     const enabledCalls = [];
     const {
         IfrnCourseHeaderComponent,
-        computeNextCourseSubheadersState,
+        computeCourseSubheadersScrollState,
         pageClasses,
+        cssProps,
+        bannerEl,
+        tabsBarEl,
+        scrollEl,
+        scrollListeners,
     } = loadCourseHeaderForScrollTest({
         setEnabled: async (value) => { enabledCalls.push(value); },
     });
 
-    const header = new IfrnCourseHeaderComponent({ init() {} });
+    const header = new IfrnCourseHeaderComponent({ init() {}, isEnabled: () => false });
     header.courseId = 101;
     header.ngAfterViewInit();
+    await Promise.resolve();
 
     assert.deepEqual(enabledCalls, [false]);
     assert.equal(pageClasses.has('ifrn-course-scroll-stable'), true);
+    assert.equal(pageClasses.has('ifrn-course-subheaders-scroll-linked'), true);
+    assert.equal(cssProps.get('--ifrn-course-appbar-height'), '150px');
+    assert.equal(cssProps.get('--ifrn-course-banner-height'), '100px');
+    assert.equal(cssProps.get('--ifrn-course-subheaders-height'), '148px');
 
-    // Pequeno movimento perto do topo não recolhe nem dispara puxão
-    let state = { hidden: false, lastScrollTop: 0, accumulatedDelta: 0, lockUntil: 0 };
-    let res = computeNextCourseSubheadersState(state, { scrollTop: 32, maxScrollTop: 600, collapsibleHeight: 148, now: 100 });
-    assert.equal(res.nextState.hidden, false);
-    assert.equal(res.changed, false);
-    state = res.nextState;
+    // Listener nativo passivo anexado diretamente ao scrollEl (incluindo Participantes com core-split-view)
+    assert.equal(scrollListeners.length, 1);
+    assert.equal(scrollListeners[0].name, 'scroll');
+    assert.equal(scrollListeners[0].opts?.passive, true);
 
-    // Página curta (sem espaço suficiente para rolar) não recolhe para evitar oscilação
-    res = computeNextCourseSubheadersState(state, { scrollTop: 90, maxScrollTop: 120, collapsibleHeight: 148, now: 200 });
-    assert.equal(res.nextState.hidden, false);
+    // Estado puro: topo (0) e overscroll negativo iOS (-24) mantêm offset 0 e visível
+    const atTop = computeCourseSubheadersScrollState({ scrollTop: 0, subheadersHeight: 148 });
+    assert.equal(atTop.offset, 0);
+    assert.equal(atTop.hidden, false);
 
-    // Rolar para baixo além do limiar em página longa oculta banner + abas
-    res = computeNextCourseSubheadersState(state, { scrollTop: 92, maxScrollTop: 600, collapsibleHeight: 148, now: 300 });
-    assert.equal(res.nextState.hidden, true);
-    assert.equal(res.changed, true);
-    state = res.nextState;
+    const overscroll = computeCourseSubheadersScrollState({ scrollTop: -24, subheadersHeight: 148 });
+    assert.equal(overscroll.offset, 0);
+    assert.equal(overscroll.hidden, false);
 
-    // Durante a janela de transição (260ms), clamps de layout são ignorados
-    res = computeNextCourseSubheadersState(state, { scrollTop: 40, maxScrollTop: 450, collapsibleHeight: 148, now: 400 });
-    assert.equal(res.nextState.hidden, true);
-    assert.equal(res.changed, false);
-    state = res.nextState;
+    // Rolar parcialmente acompanha 1:1 sem ocultar abruptamente
+    const partial = computeCourseSubheadersScrollState({ scrollTop: 60, subheadersHeight: 148 });
+    assert.equal(partial.offset, 60);
+    assert.equal(partial.hidden, false);
 
-    // Rolar para cima após a transição restaura banner + abas
-    res = computeNextCourseSubheadersState(state, { scrollTop: 15, maxScrollTop: 450, collapsibleHeight: 148, now: 700 });
-    assert.equal(res.nextState.hidden, false);
-    assert.equal(res.changed, true);
+    // Rolar além da altura do banner+abas (148px) oculta fora da tela
+    const deep = computeCourseSubheadersScrollState({ scrollTop: 600, subheadersHeight: 148 });
+    assert.equal(deep.offset, 148);
+    assert.equal(deep.hidden, true);
+
+    // Rolar para cima no meio da página (600 -> 260) NÃO reexibe banner+abas
+    const scrollingUpMidPage = computeCourseSubheadersScrollState({ scrollTop: 260, subheadersHeight: 148 });
+    assert.equal(scrollingUpMidPage.offset, 148);
+    assert.equal(scrollingUpMidPage.hidden, true);
+
+    // Integração DOM: rolar para 60px desliza 1:1 via translate3d
+    scrollEl.scrollTop = 60;
+    scrollListeners[0].fn();
+    assert.equal(bannerEl.style.transform, 'translate3d(0, -60px, 0)');
+    assert.equal(tabsBarEl.style.transform, 'translate3d(0, -60px, 0)');
+    assert.equal(pageClasses.has('ifrn-course-subheaders-hidden'), false);
+
+    // Rolar para 500px oculta fora da tela
+    scrollEl.scrollTop = 500;
+    scrollListeners[0].fn();
+    assert.equal(bannerEl.style.transform, 'translate3d(0, -148px, 0)');
+    assert.equal(tabsBarEl.style.transform, 'translate3d(0, -148px, 0)');
+    assert.equal(pageClasses.has('ifrn-course-subheaders-hidden'), true);
+
+    // Rolar para cima no meio da página (500 -> 220) mantém oculto e sem reescrever transform
+    scrollEl.scrollTop = 220;
+    scrollListeners[0].fn();
+    assert.equal(bannerEl.style.transform, 'translate3d(0, -148px, 0)');
+    assert.equal(tabsBarEl.style.transform, 'translate3d(0, -148px, 0)');
+    assert.equal(pageClasses.has('ifrn-course-subheaders-hidden'), true);
+
+    // Só volta a aparecer quando a rolagem retorna ao topo (220 -> 0)
+    scrollEl.scrollTop = 0;
+    scrollListeners[0].fn();
+    assert.equal(bannerEl.style.transform, 'translate3d(0, 0, 0)');
+    assert.equal(tabsBarEl.style.transform, 'translate3d(0, 0, 0)');
+    assert.equal(pageClasses.has('ifrn-course-subheaders-hidden'), false);
+
+    header.ngOnDestroy();
+    assert.equal(scrollListeners.length, 0);
 
     const courseCss = require('sass').compile(path.join(courseDir, 'moodle-course.scss')).css;
     assert.match(courseCss, /page-core-course-index\.ifrn-course-scroll-stable[\s\S]*?\.collapsible-header-floating-title[\s\S]*?display:\s*none !important/);
     assert.match(courseCss, /page-core-course-index\.ifrn-course-scroll-stable[\s\S]*?\.collapsible-header-expanded[\s\S]*?height:\s*auto !important/);
-    assert.match(courseCss, /page-core-course-index\.ifrn-course-scroll-stable\.ifrn-course-subheaders-hidden\s*>\s*\.core-course-header[\s\S]*?max-height:\s*0/);
-    assert.match(courseCss, /page-core-course-index\.ifrn-course-scroll-stable\.ifrn-course-subheaders-hidden\s+\.core-tabs-bar[\s\S]*?height:\s*0/);
+    assert.match(courseCss, /page-core-course-index\.ifrn-course-scroll-stable\.ifrn-course-subheaders-scroll-linked\s*>\s*\.core-course-header[\s\S]*?will-change:\s*transform/);
+    assert.match(courseCss, /page-core-course-index\.ifrn-course-scroll-stable\.ifrn-course-subheaders-scroll-linked\.ifrn-course-subheaders-hidden[\s\S]*?visibility:\s*hidden/);
+    assert.doesNotMatch(courseCss, /page-core-course-index\.ifrn-course-scroll-stable\.ifrn-course-subheaders-hidden\s*>\s*\.core-course-header[\s\S]*?max-height:\s*0/);
 });
 
 test('Item 2: tela principal de login usa foto do Campus EaD com eyebrow escuro e layout limpo', () => {
