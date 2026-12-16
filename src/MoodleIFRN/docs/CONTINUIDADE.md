@@ -1,6 +1,6 @@
 # Continuidade entre Sessões — `release/2.0.1`
 
-Atualizado em **15/12/2026**.
+Atualizado em **16/12/2026**.
 
 ## Ordem de leitura ao iniciar uma tarefa
 
@@ -10,6 +10,7 @@ Atualizado em **15/12/2026**.
 
 ## Resumo do estado atual (`release/2.0.1`)
 
+- **Links da Central de Ajuda no SUAP (`afcd90879`, `aa0c71b66`):** *AVA (Moodle)*, *Secretaria Acadêmica* e *Central de serviço SUAP* agora abrem diretamente suas URLs autorizadas em `suap.ifrn.edu.br` (`directUrl` em `services_mobile/painel-help-links.ts`), `suap-profile-browser.service.ts` ignora `loadstop` intermediários de encurtadores/redirecionamentos e o modal `<ifrn-course-loading>` (`[animated]="false"`, tanto em `painel/painel.{ts,html}` quanto em `moodle-course/course-header.{ts,html,scss}`) permanece ativo sob o `InAppBrowser` até `onExit` ou cancelamento pelo botão Voltar. Validado fisicamente pelo usuário no Moto G20 (`ZF523NR2XV`); validação iOS pendente.
 - **Cabeçalho IFRN durante carregamento de conteúdos/atividades:** implementado em `src/MoodleIFRN/moodle-course/module-loading-header.ts`, `moodle-course.scss` e `moodle-site.service.ts` (oculta toolbar legada `←` + `ⓘ` desde o Frame 0 nas 21 telas `page-addon-mod-*-index`, exceto `mod_quiz`, exibindo o `<ifrn-course-header>` real com spinner azul DSGOV abaixo e remoção automática sem duplicação quando `<core-course-module-info>` termina; `tests/module-loading-header.test.cjs`). Build web + APK Debug prontos; pendente instalar e validar visualmente no celular quando reconectar o USB.
 - **Botões *Contatos*, *Configurações* e *Pesquisar* em Mensagens dentro do curso:** corrigidos em `src/MoodleIFRN/navigation/navigation-policy.ts`, `navigation.guard.ts` e `services_mobile/moodle-site.service.ts` (fallback de `NavigationError` para Contatos/Configurações + redirecionamento da lupa de Mensagens sem alterar `MAIN_MENU_TAB_ROUTES`; `tests/messages-course-navigation.test.cjs`). Validado no Moto G20 (`ZF523NR2XV`).
 - **Ícone oficial IFRN AVA + tela de abertura + notificações + Play Store:** substituídos os ícones Android (Adaptive + legado + monocromático), iOS (`20`..`1024`), splash nativo (`src/MoodleIFRN/resources/logo-moodle-ifrn.png`, `resources/splash.png`, `src/MoodleIFRN/resources/splash.png` com `Theme.SplashScreen` `192dp` no `config.xml`), notificação (`smallicon.png` `ldpi`..`xxxhdpi` + FCM `default_notification_icon`/`default_notification_color` `#1351B4` + `notificoncolor` em `moodle.config.json`) e gerada a logo `512×512` da Play Store em `src/MoodleIFRN/resources/play-store-icon-512.png`. Validado visualmente pelo usuário no Moto G20 (`ZF523NR2XV`).

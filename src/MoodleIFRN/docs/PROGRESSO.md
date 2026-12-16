@@ -1,6 +1,6 @@
 # Progresso do Projeto — `release/2.0.1`
 
-Atualizado em **15/12/2026**.
+Atualizado em **16/12/2026**.
 
 ## Estado geral atual
 
@@ -15,6 +15,9 @@ Atualizado em **15/12/2026**.
 | Preferências de idioma | ⏸️ Oculto por flag (`showLanguagePreferences = false`) | ⏸️ Oculto por flag | ⏸️ |
 
 ## Entregas recentes na `release/2.0.1`
+
+### 16/12/2026 — Links lentos da Central de Ajuda (SUAP) e tela de carregamento no Painel e Curso
+- **Abertura direta no SUAP e modal de carregamento estável (`afcd90879`, `aa0c71b66`):** adicionados `directUrl` autorizados em `allowedHosts` (`suap.ifrn.edu.br`) em `services_mobile/painel-help-links.ts` para *AVA (Moodle)*, *Secretaria Acadêmica* e *Central de serviço SUAP* (eliminando o salto externo em `bit.ly` e mantendo `url`/`allowedUrls` originais), corrigido `services_mobile/suap-profile-browser.service.ts` para ignorar `loadstop` intermediários em encurtadores/redirecionamentos `beforeload`, adicionado modal cancelável `<ifrn-course-loading>` em `moodle-course/course-header.{ts,html,scss}` e mantido `internalPageScreenOpen` (`[animated]="false"`) em `painel/painel.{ts,html}` e `moodle-course/course-header.{ts,html}` sob a janela nativa do `InAppBrowser` até `onExit`. Coberto por `tests/suap-profile-browser.test.cjs` e `tests/course-header.test.cjs` (`56/56` testes Node focados, `tsc`, `ngc` e ESLint sem erros). APK oficial (`cordova.js` + `pt-br.json`, SHA-256 `a1b0fc1c31b4b866d6754b6fd2500227b5a345c2136d6dc9796099824197c053`) instalada via `adb install -r` preservando sessão e **validada fisicamente pelo usuário no Moto G20 (`ZF523NR2XV`)**; validação iOS segue pendente.
 
 ### 15/12/2026 — Cabeçalho de carregamento nos conteúdos, Mensagens no curso, Ícone oficial IFRN AVA, Splash, Notificações, Play Store, Documentação 100% Markdown, Preferências e Cursos
 - **Cabeçalho IFRN imediato durante carregamento de conteúdos/atividades:** criado `moodle-course/module-loading-header.ts` (conectado ao shell em `moodle-site.service.ts`) e adicionadas regras Frame 0 em `moodle-course.scss` para ocultar imediatamente a toolbar antiga do Moodle (`←` + `ⓘ`) nas 21 páginas de atividades/conteúdos (`page-addon-mod-*-index`, excluindo `mod_quiz`), montar o `<ifrn-course-header>` real enquanto `<core-loading>` carrega em azul DSGOV (`#1351b4`) e desmontá-lo sem piscar assim que `<core-course-module-info>` assume o cabeçalho definitivo. Coberto por `tests/module-loading-header.test.cjs`, com build web (`2792` strings `pt-br`) e APK Debug validados; validação visual no celular pendente reconexão USB.
