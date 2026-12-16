@@ -10,6 +10,7 @@ Atualizado em **15/12/2026**.
 
 ## Resumo do estado atual (`release/2.0.1`)
 
+- **Ícone oficial IFRN AVA + notificações + Play Store:** substituídos os ícones Android (Adaptive + legado + monocromático), iOS (`20`..`1024`), notificação (`smallicon.png` `ldpi`..`xxxhdpi` + FCM `default_notification_icon`/`default_notification_color` `#1351B4` + `notificoncolor` em `moodle.config.json`) e gerada a logo `512×512` da Play Store em `src/MoodleIFRN/resources/play-store-icon-512.png`.
 - **Preferências de notificação e mensagens (`065772f60`):** bugs de troca de tipo de notificação (`changeProcessor`) e `await` em `enableAll()` corrigidos e automatizados em `patch-moodle-ifrn.js --notification-settings-only`.
 - **Preferências de idioma (`bfb09c6e9`):** oculto temporariamente na UI via `readonly showLanguagePreferences = false` em `src/MoodleIFRN/moodle-course/course-header.ts`. Todo o código da tela e de `ifrn-language.ts` está preservado; basta trocar para `true` ao retomar o acabamento de idioma.
 - **Documentação:** migrada para 100% Markdown em `src/MoodleIFRN/docs/` (consulte [README.md](README.md)).

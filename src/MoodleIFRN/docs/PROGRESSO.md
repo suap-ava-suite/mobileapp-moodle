@@ -16,7 +16,8 @@ Atualizado em **15/12/2026**.
 
 ## Entregas recentes na `release/2.0.1`
 
-### 15/12/2026 — Documentação 100% Markdown, Preferências e Cursos
+### 15/12/2026 — Ícone oficial IFRN AVA, ícone de notificação, logo Play Store, Documentação 100% Markdown, Preferências e Cursos
+- **Novo ícone oficial IFRN AVA (launcher, notificações e Play Store):** substituídos o ícone antigo do app (`resources/icon.png`, `src/MoodleIFRN/resources/icon.png`), os ícones Android Adaptive (`foreground`, `background`, `monochrome` + fallback `drawable-*-icon.png` em `ldpi`..`xxxhdpi`), os ícones iOS (`20`..`1024`), o ícone monocromático branco de notificação (`drawable-*-smallicon.png` em `ldpi`..`xxxhdpi` com `AVA` vazado e metadados FCM `@mipmap/smallicon` / `#1351B4` + `notificoncolor: #1351b4` em `moodle.config.json`) e gerada a logo oficial `512×512` para a Google Play Store em `src/MoodleIFRN/resources/play-store-icon-512.png`. Coberto por `tests/app-icons-and-notifications.test.cjs`.
 - **Documentação migrada para 100% Markdown:** removidos o portal HTML offline duplicado, o inventário de 7,7 MB e os relatórios antigos de outubro/2026 (preservados no histórico Git). Pasta `docs/` reduzida de ~9,1 MB para ~200 KB com leitura direta no GitHub.
 - **Ocultação temporária de *Preferências de idioma* (`bfb09c6e9`):** adicionada flag `readonly showLanguagePreferences = false` em `moodle-course/course-header.ts` com `@if (showLanguagePreferences)` em `course-header.html` — preserva toda a tela e lógica para retomada posterior (`course-header.test.cjs`: 4/4).
 - **Auditoria de *Preferências de notificação* e *Preferências de mensagens* (`065772f60`):**

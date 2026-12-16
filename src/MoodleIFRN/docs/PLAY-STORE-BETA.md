@@ -29,7 +29,7 @@ Antes de criar a ficha ou enviar um pacote, resolva estes itens:
 No Play Console, complete a ficha principal e a página **Política > Conteúdo do app**:
 
 - Nome: **Moodle IFRN** (limite atual de 30 caracteres).
-- Descrição curta e completa, ícone de loja PNG de 512 × 512 e capturas reais do app. Não use capturas de telas que não existam no produto.
+- Descrição curta e completa, ícone de loja PNG de 512 × 512 (pronto em `src/MoodleIFRN/resources/play-store-icon-512.png`) e capturas reais do app. Não use capturas de telas que não existam no produto.
 - E-mail de suporte e URL ativa da política de privacidade institucional, aplicável ao app e também acessível dentro dele.
 - Declaração de anúncios, público-alvo e classificação indicativa, com respostas corretas para o uso educacional do app.
 - **Segurança dos dados**: inventarie identificadores, perfil, fotos, dados de autenticação, atividade e eventuais dados compartilhados com SUAP, Painel AVA, Moodle e provedores de push/analytics. Registre finalidade, retenção e compartilhamento de acordo com a implementação real e a política institucional.
