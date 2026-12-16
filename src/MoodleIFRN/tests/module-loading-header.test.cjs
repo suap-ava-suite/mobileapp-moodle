@@ -165,10 +165,45 @@ test('moodle-course.scss oculta toolbar antiga durante carregamento de conteúdo
     assert.doesNotMatch(css, /html\.ifrn-ava-site\s+page-addon-mod-quiz-index\s*>\s*ion-header/);
 
     // Em tela cheia (ex.: H5P Livro Interativo com AndroidEdgeToEdge=true), reserva a área segura superior
-    // no próprio core-iframe para que a barra de navegação interna não fique sob a barra de status.
+    // no próprio core-iframe e no fallback :fullscreen para que a barra de navegação interna não fique colada no topo.
     assert.match(
         css,
-        /html\.ifrn-ava-site\s+body\.core-iframe-fullscreen\s+core-iframe\s*\{[^}]*padding-top:\s*calc\(max\(var\(--ion-safe-area-top,\s*0px\),\s*env\(safe-area-inset-top,\s*0px\)\)\s*\+\s*8px\)/,
-        'core-iframe em tela cheia deve reservar safe-area-top + respiro para não colar na barra de status',
+        /html\.ifrn-ava-site\s+body\.core-iframe-fullscreen\s+core-iframe\s*\{[^}]*padding-top:\s*calc\(max\(var\(--ion-safe-area-top,\s*0px\),\s*env\(safe-area-inset-top,\s*0px\)\)\s*\+\s*20px\)/,
+        'core-iframe em tela cheia deve reservar safe-area-top + 20px de respiro',
     );
+    assert.match(
+        css,
+        /html\.ifrn-ava-site\s+iframe\.core-iframe:fullscreen:not\(\.ifrn-fs-inner-padded\)[\s\S]*?padding-top:\s*calc\(max\(var\(--ion-safe-area-top,\s*0px\),\s*env\(safe-area-inset-top,\s*0px\)\)\s*\+\s*20px\)\s*!important/,
+        'fallback :fullscreen para iframe cross-origin deve reservar safe-area-top + 20px',
+    );
+});
+
+test('applyH5pFullscreenSafeArea injeta padding superior no iframe H5P same-origin ao entrar em tela cheia nativa', () => {
+    const mod = loadModuleLoadingHeader();
+    const dom = new JSDOM('<!doctype html><html class="ifrn-ava-site"><body></body></html>');
+    const innerDom = new JSDOM('<!doctype html><html><head></head><body><div class="h5p-iframe-wrapper h5p-fullscreen"></div></body></html>');
+    const iframe = dom.window.document.createElement('iframe');
+    Object.defineProperty(iframe, 'contentDocument', { value: innerDom.window.document });
+    dom.window.document.body.appendChild(iframe);
+
+    const applied = mod.applyH5pFullscreenSafeArea(dom.window.document, iframe);
+    assert.equal(applied, true);
+    assert.equal(iframe.classList.contains('ifrn-fs-inner-padded'), true);
+
+    const styleEl = innerDom.window.document.getElementById('ifrn-h5p-fullscreen-safe-area');
+    assert.ok(styleEl, 'deve injetar <style> de safe-area dentro do iframe H5P');
+    assert.match(styleEl.textContent, /\.h5p-iframe-wrapper\.h5p-fullscreen/);
+    assert.match(styleEl.textContent, /padding-top:\s*var\(--ifrn-h5p-fs-top,\s*20px\)\s*!important/);
+    assert.match(innerDom.window.document.documentElement.style.getPropertyValue('--ifrn-h5p-fs-top'), /\+\s*20px\)/);
+
+    // Chamar novamente não duplica <style>
+    mod.applyH5pFullscreenSafeArea(dom.window.document, iframe);
+    assert.equal(innerDom.window.document.querySelectorAll('#ifrn-h5p-fullscreen-safe-area').length, 1);
+
+    // Iframe cross-origin (SecurityError) falha de forma segura retornando false
+    const crossOriginIframe = dom.window.document.createElement('iframe');
+    Object.defineProperty(crossOriginIframe, 'contentDocument', {
+        get() { throw new Error('Blocked a frame with origin'); },
+    });
+    assert.equal(mod.applyH5pFullscreenSafeArea(dom.window.document, crossOriginIframe), false);
 });

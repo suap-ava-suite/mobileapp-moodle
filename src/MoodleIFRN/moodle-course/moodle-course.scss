@@ -422,7 +422,7 @@ html.ifrn-ava-site body.core-iframe-fullscreen {
         height: 100%;
         display: flex;
         flex-direction: column;
-        padding-top: calc(max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)) + 8px);
+        padding-top: calc(max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)) + 20px);
         padding-bottom: max(var(--ion-safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px));
         padding-left: max(var(--ion-safe-area-left, 0px), env(safe-area-inset-left, 0px));
         padding-right: max(var(--ion-safe-area-right, 0px), env(safe-area-inset-right, 0px));
@@ -441,6 +441,18 @@ html.ifrn-ava-site body.core-iframe-fullscreen {
             height: 100% !important;
         }
     }
+}
+
+/* Fallback para iframes cross-origin em tela cheia nativa (`requestFullscreen` no Android WebView)
+ * quando não é possível injetar o padding interno via `applyH5pFullscreenSafeArea`. */
+html.ifrn-ava-site iframe.core-iframe:fullscreen:not(.ifrn-fs-inner-padded),
+html.ifrn-ava-site iframe.core-iframe:-webkit-full-screen:not(.ifrn-fs-inner-padded) {
+    box-sizing: border-box !important;
+    padding-top: calc(max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)) + 20px) !important;
+    padding-bottom: max(var(--ion-safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: max(var(--ion-safe-area-left, 0px), env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(var(--ion-safe-area-right, 0px), env(safe-area-inset-right, 0px)) !important;
+    background: var(--ion-background-color, #ffffff) !important;
 }
 
 /* Cabeçalho padrão DSGOV dentro dos conteúdos/atividades da disciplina

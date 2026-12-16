@@ -121,6 +121,90 @@ export function isNonQuizModuleUrl(url: string): boolean {
     return /\/mod_(?!quiz(?:\/|$))[a-z0-9_]+\/\d+/i.test(cleanPath);
 }
 
+const IFRN_H5P_FS_STYLE_ID = 'ifrn-h5p-fullscreen-safe-area';
+const IFRN_H5P_FS_INNER_CLASS = 'ifrn-fs-inner-padded';
+const IFRN_H5P_FS_CSS = [
+    '.h5p-iframe-wrapper.h5p-fullscreen,',
+    '.h5p-iframe-wrapper.h5p-semi-fullscreen,',
+    '.h5p-container.h5p-fullscreen,',
+    '.h5p-container.h5p-semi-fullscreen {',
+    '    box-sizing: border-box !important;',
+    '    padding-top: var(--ifrn-h5p-fs-top, 20px) !important;',
+    '    padding-bottom: var(--ifrn-h5p-fs-bottom, 0px) !important;',
+    '    padding-left: var(--ifrn-h5p-fs-left, 0px) !important;',
+    '    padding-right: var(--ifrn-h5p-fs-right, 0px) !important;',
+    '    background-color: var(--ifrn-h5p-fs-bg, #ffffff) !important;',
+    '}',
+].join('\n');
+
+/**
+ * Injeta o espaçamento seguro superior (barra de status/recorte + 20px de respiro)
+ * dentro do iframe H5P same-origin quando entra em tela cheia nativa (`requestFullscreen`),
+ * evitando que a barra do Livro Interativo fique colada no topo da tela.
+ *
+ * @param doc Documento principal do aplicativo.
+ * @param iframe Elemento iframe que entrou em tela cheia.
+ * @returns Verdadeiro se o estilo foi aplicado diretamente ao documento interno do iframe.
+ */
+export function applyH5pFullscreenSafeArea(doc: Document, iframe: Element | null): boolean {
+    if (!iframe || iframe.tagName?.toUpperCase() !== 'IFRAME') {
+        return false;
+    }
+
+    try {
+        const innerDoc = (iframe as HTMLIFrameElement).contentDocument;
+        if (!innerDoc?.head || !innerDoc.documentElement) {
+            return false;
+        }
+
+        const win = doc.defaultView;
+        const rootStyle = win && typeof win.getComputedStyle === 'function'
+            ? win.getComputedStyle(doc.documentElement)
+            : null;
+        const readInset = (name: string): string => {
+            const raw = rootStyle?.getPropertyValue(name)?.trim();
+
+            return raw || '0px';
+        };
+
+        const isDark = doc.documentElement.classList.contains('dark')
+            || doc.body?.classList.contains('dark')
+            || doc.documentElement.classList.contains('ion-palette-dark');
+
+        const innerRoot = innerDoc.documentElement.style;
+        const topInset = readInset('--ion-safe-area-top');
+        const bottomInset = readInset('--ion-safe-area-bottom');
+        const leftInset = readInset('--ion-safe-area-left');
+        const rightInset = readInset('--ion-safe-area-right');
+
+        innerRoot.setProperty('--ifrn-h5p-fs-top', `calc(max(${topInset}, env(safe-area-inset-top, 0px)) + 20px)`);
+        innerRoot.setProperty('--ifrn-h5p-fs-bottom', `max(${bottomInset}, env(safe-area-inset-bottom, 0px))`);
+        innerRoot.setProperty('--ifrn-h5p-fs-left', `max(${leftInset}, env(safe-area-inset-left, 0px))`);
+        innerRoot.setProperty('--ifrn-h5p-fs-right', `max(${rightInset}, env(safe-area-inset-right, 0px))`);
+        innerRoot.setProperty('--ifrn-h5p-fs-bg', isDark ? '#121212' : '#ffffff');
+
+        let styleEl = innerDoc.getElementById(IFRN_H5P_FS_STYLE_ID);
+        if (!styleEl) {
+            styleEl = innerDoc.createElement('style');
+            styleEl.id = IFRN_H5P_FS_STYLE_ID;
+            styleEl.textContent = IFRN_H5P_FS_CSS;
+            innerDoc.head.appendChild(styleEl);
+        }
+
+        iframe.classList.add(IFRN_H5P_FS_INNER_CLASS);
+        try {
+            innerDoc.defaultView?.dispatchEvent(new Event('resize'));
+        } catch {
+            // Ambiente de teste sem Event/defaultView completo.
+        }
+
+        return true;
+    } catch {
+        // Iframe cross-origin: o fallback CSS em moodle-course.scss atua no próprio iframe:fullscreen.
+        return false;
+    }
+}
+
 /**
  * Mantém o cabeçalho padrão IFRN DSGOV visível imediatamente desde o primeiro frame ao abrir
  * qualquer conteúdo/atividade da disciplina (enquanto `<core-loading>` ainda não montou
@@ -375,6 +459,27 @@ export function installModuleLoadingHeader(deps: ModuleLoadingHeaderDeps): () =>
         bodyObserver.observe(deps.doc.body, { childList: true, subtree: true });
     }
 
+    let trackedFullscreenIframe: Element | null = null;
+    const onFullscreenChange = (): void => {
+        if (trackedFullscreenIframe) {
+            trackedFullscreenIframe.classList.remove(IFRN_H5P_FS_INNER_CLASS);
+            trackedFullscreenIframe = null;
+        }
+        if (disposed || !deps.isCurrentSiteIfrn()) {
+            return;
+        }
+        const fsEl = deps.doc.fullscreenElement
+            ?? (deps.doc as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement
+            ?? null;
+        if (fsEl && applyH5pFullscreenSafeArea(deps.doc, fsEl)) {
+            trackedFullscreenIframe = fsEl;
+        }
+    };
+    if (typeof deps.doc.addEventListener === 'function') {
+        deps.doc.addEventListener('fullscreenchange', onFullscreenChange);
+        deps.doc.addEventListener('webkitfullscreenchange', onFullscreenChange);
+    }
+
     sync();
 
     return () => {
@@ -382,6 +487,14 @@ export function installModuleLoadingHeader(deps: ModuleLoadingHeaderDeps): () =>
         if (syncTimer) {
             clearTimeout(syncTimer);
             syncTimer = null;
+        }
+        if (typeof deps.doc.removeEventListener === 'function') {
+            deps.doc.removeEventListener('fullscreenchange', onFullscreenChange);
+            deps.doc.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+        }
+        if (trackedFullscreenIframe) {
+            trackedFullscreenIframe.classList.remove(IFRN_H5P_FS_INNER_CLASS);
+            trackedFullscreenIframe = null;
         }
         routerSub.unsubscribe();
         bodyObserver?.disconnect();
