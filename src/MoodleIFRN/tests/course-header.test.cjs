@@ -542,3 +542,117 @@ test('aba inicial do curso é renomeada de Curso para Conteúdo e alternância d
 
     header.ngOnDestroy();
 });
+
+test('abrir link de Ajuda dentro do curso exibe tela de carregamento cancelável até o InAppBrowser ficar pronto', () => {
+    const html = fs.readFileSync(path.join(courseDir, 'course-header.html'), 'utf8');
+    assert.match(html, /\[isOpen\]="internalPageScreenOpen"/);
+    assert.match(html, /<ifrn-course-loading[\s\S]*?'Abrindo ' \+ internalPageTitle \+ '…'/);
+
+    let capturedHandlers;
+    let closeCalls = 0;
+    const site = {
+        getId: () => 'site-1',
+        getURL: () => 'https://presencial.ava.ifrn.edu.br',
+        isLoggedOut: () => false,
+        isFeatureDisabled: () => false,
+        getInfo: () => ({ username: '20241014040001', fullname: 'Matheus', userid: 42 }),
+    };
+    const mocks = {
+        '@angular/core': {
+            Component: () => (c) => c,
+            Input: () => () => undefined,
+            Output: () => () => undefined,
+            EventEmitter: class { emit() {} },
+            ElementRef: Symbol('ElementRef'),
+            ChangeDetectorRef: Symbol('ChangeDetectorRef'),
+            ApplicationRef: Symbol('ApplicationRef'),
+            EnvironmentInjector: Symbol('EnvironmentInjector'),
+            createComponent: () => ({ instance: {}, changeDetectorRef: { markForCheck() {} }, destroy() {} }),
+            inject: (token) => {
+                if (token === 'SuapProfileBrowserService') {
+                    return {
+                        openPage: (_page, handlers) => { capturedHandlers = handlers; },
+                        close: () => { closeCalls += 1; },
+                    };
+                }
+                return { available: true, open: async () => undefined };
+            },
+        },
+        '@angular/router': { Router: Symbol('Router'), NavigationEnd: class {} },
+        'rxjs': { Subscription: class {} },
+        '@ionic/core': { createAnimation: () => ({}) },
+        '@/core/shared.module': { CoreSharedModule: class {} },
+        '@/core/constants': { ContextLevel: { COURSE: 'course' } },
+        '@directives/collapsible-header': { CoreCollapsibleHeaderDirective: class {} },
+        '@static/directives-registry': { CoreDirectivesRegistry: { resolve: () => null } },
+        '@services/sites': { CoreSites: { getCurrentSite: () => site, getCurrentSiteId: () => 'site-1' } },
+        '@services/navigator': { CoreNavigator: { getCurrentPath: () => '/main/home/course/2836/contents' } },
+        '@services/overlays/alerts': { CoreAlerts: { showError: async () => undefined } },
+        '@services/overlays/modals': { CoreModals: { openSideModal: async () => undefined } },
+        '@features/block/services/block-helper': { CoreBlockHelper: { getCourseBlocks: async () => [] } },
+        '@features/block/services/block-delegate': { CoreBlockDelegate: { isBlockSupported: () => true } },
+        '@addons/messages/services/messages': { AddonMessages: { isPluginEnabled: async () => true } },
+        '@addons/messages/constants': { ADDON_MESSAGES_PAGE_NAME: 'messages', ADDON_MESSAGES_SETTINGS_PAGE_NAME: 'messages', ADDONS_MESSAGES_MENU_FEATURE_NAME: 'messages' },
+        '@addons/notifications/constants': { ADDONS_NOTIFICATIONS_MAIN_PAGE_NAME: 'notifications', ADDONS_NOTIFICATIONS_MENU_FEATURE_NAME: 'notifications', ADDONS_NOTIFICATIONS_SETTINGS_PAGE_NAME: 'notifications' },
+        '@addons/calendar/constants': { ADDON_CALENDAR_PAGE_NAME: 'calendar', ADDONS_CALENDAR_MENU_FEATURE_NAME: 'calendar' },
+        '@addons/badges/constants': { ADDONS_BADGES_USER_MENU_FEATURE_NAME: 'badges' },
+        '../academic-calendar/calendar-navigation.service': { IfrnCalendarNavigationService: 'IfrnCalendarNavigationService' },
+        '../services_mobile/moodle-site.service': { MoodleSiteService: 'MoodleSiteService' },
+        '../services_mobile/suap-profile-browser.service': {
+            SUAP_PROFILE_PAGE: { title: 'Perfil SUAP', url: 'https://suap.ifrn.edu.br/comum/minha_conta/', allowedHosts: ['suap.ifrn.edu.br'] },
+            SuapProfileBrowserService: 'SuapProfileBrowserService',
+        },
+        '../services_mobile/painel-help-links': {
+            PAINEL_HELP_LINKS: { 'ava-moodle': { title: 'AVA (Moodle)', url: 'https://bit.ly/41734xv', allowedHosts: ['suap.ifrn.edu.br'], allowedUrls: ['https://bit.ly/41734xv'] } },
+            getPainelHelpLink: (id) => (id === 'ava-moodle'
+                ? { title: 'AVA (Moodle)', url: 'https://bit.ly/41734xv', allowedHosts: ['suap.ifrn.edu.br'], allowedUrls: ['https://bit.ly/41734xv'] }
+                : undefined),
+        },
+        '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => null },
+        '../services_mobile/ifrn-error-message': { formatIfrnErrorMessage: (_e, fb) => fb },
+        '../services_mobile/ifrn-language': {
+            IFRN_SUPPORTED_LANGUAGES: [{ code: 'pt-br', label: 'Português' }],
+            getIfrnCurrentLanguage: () => 'pt-br',
+            setIfrnUserLanguage: async () => undefined,
+        },
+        './course-accessibility': { IfrnCourseAccessibilityService: class {} },
+        './course-breadcrumb-bar': { IfrnCourseBreadcrumbBarComponent: class {} },
+        './course-grades-report': { IfrnCourseGradesReportComponent: class {} },
+        './ifrn-course-loading.component': { IfrnCourseLoadingComponent: class {} },
+    };
+    const context = {
+        exports: {},
+        require: (id) => mocks[id] || {},
+        URL,
+        window: { addEventListener: () => undefined, removeEventListener: () => undefined, matchMedia: () => ({ matches: false }) },
+        console,
+    };
+    vm.runInNewContext(ts.transpileModule(
+        fs.readFileSync(path.join(courseDir, 'course-header.ts'), 'utf8'),
+        { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+    ).outputText, context);
+
+    const header = new context.exports.IfrnCourseHeaderComponent({ init() {}, isEnabled: () => false });
+    header.courseId = 2836;
+    header.helpOpen = true;
+    header.openHelpLink('ava-moodle');
+
+    assert.equal(header.helpOpen, false);
+    assert.equal(header.internalPageScreenOpen, true);
+    assert.equal(header.internalPageTitle, 'AVA (Moodle)');
+    assert.equal(header.busy, true);
+
+    capturedHandlers.onReady();
+    assert.equal(header.internalPageScreenOpen, false);
+    assert.equal(header.busy, false);
+
+    capturedHandlers.onExit();
+    header.openHelpLink('ava-moodle');
+    assert.equal(header.internalPageScreenOpen, true);
+    header.closeInternalPageScreen();
+    assert.equal(closeCalls, 1);
+    assert.equal(header.internalPageScreenOpen, false);
+    assert.equal(header.busy, false);
+
+    header.ngOnDestroy();
+});

@@ -269,3 +269,114 @@ test('o link do perfil envia um comando same-origin ao Angular sem target extern
     assert.match(template, /Tentar novamente/);
     assert.match(template, /Voltar ao Painel/);
 });
+
+test('links curtos (bit.ly -> SUAP) mantêm a tela de carregamento até o loadstop do destino real', async () => {
+    const { service, browser, nativeCalls } = loadService();
+    const states = [];
+    const suapTarget = 'https://suap.ifrn.edu.br/centralservicos/selecionar_servico_abertura/ensino/';
+    const suapLogin = 'https://suap.ifrn.edu.br/accounts/login/?next=/centralservicos/selecionar_servico_abertura/ensino/';
+    const helpPage = {
+        title: 'Secretaria Acadêmica',
+        url: 'https://bit.ly/3odPfis',
+        allowedHosts: ['suap.ifrn.edu.br'],
+        allowedUrls: ['https://bit.ly/3odPfis'],
+    };
+
+    service.openPage(helpPage, {
+        onReady: () => states.push('ready'),
+        onError: message => states.push(`error:${message}`),
+        onExit: () => states.push('exit'),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(nativeCalls.length, 1);
+    assert.equal(nativeCalls[0].url, helpPage.url);
+
+    // 1. Android WebView intercepta o 301 bit.ly -> suap.ifrn.edu.br via beforeload
+    //    e dispara um loadstop intermediário para bit.ly enquanto o SUAP ainda responde.
+    browser.emit('beforeload', { url: suapTarget });
+    assert.deepEqual(browser.loaded, [suapTarget]);
+    browser.emit('loadstop', { url: helpPage.url });
+    assert.equal(browser.shown, 0, 'loadstop intermediário do bit.ly não pode encerrar o loading prematuramente');
+    assert.deepEqual(states, []);
+
+    // 2. Se o próprio SUAP redirecionar via beforeload (/centralservicos -> /accounts/login),
+    //    um loadstop residual da URL anterior também não encerra o loading antes da hora.
+    browser.emit('beforeload', { url: suapLogin });
+    assert.deepEqual(browser.loaded, [suapTarget, suapLogin]);
+    browser.emit('loadstop', { url: suapTarget });
+    assert.equal(browser.shown, 0, 'loadstop residual anterior ao redirect do SUAP não deve revelar janela vazia');
+    assert.deepEqual(states, []);
+
+    // 3. Somente quando o destino final no SUAP conclui o loadstop, o InAppBrowser aparece e encerra o loading.
+    browser.emit('loadstart', { url: suapLogin });
+    browser.emit('loadstop', { url: suapLogin });
+    assert.equal(browser.shown, 1);
+    assert.deepEqual(states, ['ready']);
+
+    browser.emit('exit', { url: suapLogin });
+    assert.deepEqual(states, ['ready', 'exit']);
+});
+
+test('cancelar um link curto enquanto o bit.ly aguarda redirecionamento não dispara fallback tardio', async () => {
+    const timers = [];
+    const { browser, service } = (() => {
+        const fakeBrowser = new FakeBrowser();
+        const modules = {
+            '@angular/core': {
+                Injectable: () => value => value,
+                NgZone: class NgZone {},
+                inject: token => token.name === 'NgZone' ? { run: cb => cb() }
+                    : token.name === 'PainelAvaService' ? { acquireInAppBrowserLease: async () => () => {} }
+                    : { open: async () => 'custom-tab' },
+            },
+            '@static/opener': { CoreOpener: { openInApp: () => fakeBrowser } },
+            './govbr-browser.service': { GovBrBrowserService: class {}, isGovBrAuthorizationUrl: () => false },
+            './painel-ava.service': { PainelAvaService: class PainelAvaService {} },
+        };
+        const mod = { exports: {} };
+        vm.runInNewContext(compiled, {
+            module: mod,
+            exports: mod.exports,
+            URL,
+            setTimeout: (fn) => {
+                const entry = { fn, cleared: false };
+                timers.push(entry);
+                return entry;
+            },
+            clearTimeout: (entry) => {
+                if (entry) entry.cleared = true;
+            },
+            require: id => modules[id],
+        });
+        return { browser: fakeBrowser, service: new mod.exports.SuapProfileBrowserService() };
+    })();
+
+    const helpPage = {
+        title: 'AVA (Moodle)',
+        url: 'https://bit.ly/41734xv',
+        allowedHosts: ['suap.ifrn.edu.br'],
+        allowedUrls: ['https://bit.ly/41734xv'],
+    };
+    const states = [];
+    service.openPage(helpPage, {
+        onReady: () => states.push('ready'),
+        onError: message => states.push(`error:${message}`),
+        onExit: () => states.push('exit'),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+
+    // loadstop do bit.ly sem beforeload prévio agenda fallback e mantém loading aberto.
+    browser.emit('loadstop', { url: helpPage.url });
+    assert.equal(browser.shown, 0);
+    assert.equal(timers.length, 1);
+    assert.equal(timers[0].cleared, false);
+
+    // Cancelamento pelo usuário fecha a tentativa e limpa o timer sem abrir tardiamente.
+    service.close();
+    browser.emit('exit');
+    assert.equal(timers[0].cleared, true);
+    timers[0].fn();
+    assert.equal(browser.shown, 0);
+    assert.deepEqual(states, ['exit']);
+});

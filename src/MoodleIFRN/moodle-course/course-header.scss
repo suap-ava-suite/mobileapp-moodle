@@ -945,3 +945,34 @@
         gap: 6px;
     }
 }
+
+ion-modal.ifrn-course-internal-page-modal {
+    --height: 100%;
+    --width: 100%;
+    --border-radius: 0;
+    --background: var(--ifrn-surface, #ffffff);
+}
+
+.ifrn-course-internal-page__header ion-toolbar {
+    --background: var(--dsgov-blue-70, #1351b4);
+    --color: #ffffff;
+    --border-width: 0;
+}
+
+.ifrn-course-internal-page__header ion-button {
+    --color: #ffffff;
+}
+
+.ifrn-course-internal-page__content {
+    --background: var(--ifrn-surface, #ffffff);
+}
+
+.ifrn-course-internal-page__state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+    background: var(--ifrn-surface, #ffffff);
+}

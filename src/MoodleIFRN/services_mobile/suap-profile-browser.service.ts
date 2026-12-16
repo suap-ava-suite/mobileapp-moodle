@@ -41,7 +41,50 @@ interface BrowserAttempt {
     shown: boolean;
     terminal: boolean;
     govRedirect?: string;
+    pendingNavigationUrl?: string;
+    redirectFallbackTimer?: ReturnType<typeof setTimeout>;
     releaseBrowserLease?: () => void;
+}
+
+const REDIRECT_ONLY_FALLBACK_MS = 2500;
+
+/**
+ * Identifica URLs liberadas apenas como redirecionadores curtos (`allowedUrls`),
+ * cujo host não pertence aos destinos finais (`allowedHosts`), como `bit.ly`.
+ *
+ * @param candidate URL recebida do InAppBrowser.
+ * @param page Configuração local da página aberta.
+ * @returns Verdadeiro quando a URL é apenas um redirecionador intermediário.
+ */
+export function isRedirectOnlyAllowedUrl(candidate: string, page: InternalBrowserPage): boolean {
+    if (!isAllowedInternalBrowserNavigation(candidate, page)) {
+        return false;
+    }
+
+    try {
+        const host = new URL(candidate).hostname.toLowerCase();
+
+        return !page.allowedHosts.some(allowedHost => host === allowedHost.toLowerCase());
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Normaliza URL removendo apenas o fragmento (`#...`) para comparar navegações pendentes.
+ *
+ * @param candidate URL a normalizar.
+ * @returns URL normalizada sem hash.
+ */
+function normalizeNavigationTarget(candidate: string): string {
+    try {
+        const parsed = new URL(candidate);
+        parsed.hash = '';
+
+        return parsed.href;
+    } catch {
+        return candidate;
+    }
 }
 
 /**
@@ -233,8 +276,12 @@ export class SuapProfileBrowserService {
         }
 
         if (isAllowedInternalBrowserNavigation(url, attempt.page)) {
+            this.clearRedirectFallbackTimer(attempt);
             if (paused) {
+                attempt.pendingNavigationUrl = url;
                 attempt.browser?._loadAfterBeforeload(url);
+            } else if (!isRedirectOnlyAllowedUrl(url, attempt.page)) {
+                attempt.pendingNavigationUrl = undefined;
             }
 
             return;
@@ -260,12 +307,54 @@ export class SuapProfileBrowserService {
             return;
         }
 
+        // Links curtos (ex.: bit.ly -> suap.ifrn.edu.br) disparam um loadstop intermediário quando
+        // o Android WebView pausa o redirecionamento em beforeload. Mantém a tela de carregamento
+        // visível até o destino final em allowedHosts concluir o carregamento.
+        if (isRedirectOnlyAllowedUrl(url, attempt.page)) {
+            if (!attempt.pendingNavigationUrl && !attempt.redirectFallbackTimer && typeof setTimeout === 'function') {
+                attempt.redirectFallbackTimer = setTimeout(() => {
+                    attempt.redirectFallbackTimer = undefined;
+                    if (this.isCurrent(attempt) && !attempt.terminal && !attempt.shown && !attempt.pendingNavigationUrl) {
+                        this.revealBrowser(attempt);
+                    }
+                }, REDIRECT_ONLY_FALLBACK_MS);
+            }
+
+            return;
+        }
+
+        // Se beforeload acabou de despachar outro endereço autorizado (ex.: /centralservicos -> /accounts/login),
+        // ignora o loadstop residual da URL anterior e aguarda o destino recém-solicitado.
+        if (attempt.pendingNavigationUrl
+            && normalizeNavigationTarget(url) !== normalizeNavigationTarget(attempt.pendingNavigationUrl)) {
+            return;
+        }
+
+        attempt.pendingNavigationUrl = undefined;
+        this.clearRedirectFallbackTimer(attempt);
+        this.revealBrowser(attempt);
+    }
+
+    private revealBrowser(attempt: BrowserAttempt): void {
+        if (!this.isCurrent(attempt) || attempt.terminal || attempt.shown) {
+            return;
+        }
+
         attempt.shown = true;
         try {
             attempt.browser?.show();
             this.run(() => attempt.handlers.onReady());
         } catch {
             this.fail(attempt, `Não foi possível exibir ${attempt.page.title} dentro do aplicativo.`);
+        }
+    }
+
+    private clearRedirectFallbackTimer(attempt: BrowserAttempt): void {
+        if (attempt.redirectFallbackTimer !== undefined) {
+            if (typeof clearTimeout === 'function') {
+                clearTimeout(attempt.redirectFallbackTimer);
+            }
+            attempt.redirectFallbackTimer = undefined;
         }
     }
 
@@ -339,6 +428,8 @@ export class SuapProfileBrowserService {
     }
 
     private dispose(attempt: BrowserAttempt): void {
+        this.clearRedirectFallbackTimer(attempt);
+        attempt.pendingNavigationUrl = undefined;
         attempt.subscriptions.forEach(subscription => subscription.unsubscribe());
         attempt.subscriptions = [];
         attempt.releaseBrowserLease?.();

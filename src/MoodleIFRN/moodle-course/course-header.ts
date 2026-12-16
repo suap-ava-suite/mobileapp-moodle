@@ -43,7 +43,11 @@ import {
 import { ADDONS_BADGES_USER_MENU_FEATURE_NAME } from '@addons/badges/constants';
 import { IfrnCalendarNavigationService } from '../academic-calendar/calendar-navigation.service';
 import { MoodleSiteService } from '../services_mobile/moodle-site.service';
-import { SuapProfileBrowserService } from '../services_mobile/suap-profile-browser.service';
+import {
+    type InternalBrowserPage,
+    SUAP_PROFILE_PAGE,
+    SuapProfileBrowserService,
+} from '../services_mobile/suap-profile-browser.service';
 import { getPainelHelpLink, PAINEL_HELP_LINKS, type PainelHelpLinkId } from '../services_mobile/painel-help-links';
 import { readOAuthProfile } from '../mobilemoodle/core_mobile/oauth-profile';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
@@ -56,6 +60,7 @@ import {
 import { IfrnA11yBoolKey, IfrnCourseAccessibilityService } from './course-accessibility';
 import { IfrnCourseBreadcrumbBarComponent } from './course-breadcrumb-bar';
 import { IfrnCourseGradesReportComponent, type IfrnGradesReportMode } from './course-grades-report';
+import { IfrnCourseLoadingComponent } from './ifrn-course-loading.component';
 
 export const IFRN_OPEN_COURSE_MENU_EVENT = 'ifrn:course-menu-open';
 export const IFRN_OPEN_COURSE_SUMMARY_EVENT = 'ifrn:course-open-summary';
@@ -167,7 +172,7 @@ interface A11yToggle {
 @Component({
     selector: 'ifrn-course-header',
     standalone: true,
-    imports: [CoreSharedModule, IfrnCourseBreadcrumbBarComponent],
+    imports: [CoreSharedModule, IfrnCourseBreadcrumbBarComponent, IfrnCourseLoadingComponent],
     providers: [IfrnCalendarNavigationService],
     templateUrl: './course-header.html',
     styleUrls: ['./course-header.scss'],
@@ -189,6 +194,8 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     a11yOpen = false;
     helpOpen = false;
     fallbackMenuOpen = false;
+    internalPageScreenOpen = false;
+    internalPageTitle = '';
     hasVisibleBlocks = false;
     busy = false;
     photoFailed = false;
@@ -220,6 +227,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     ];
 
     private destroyed = false;
+    private internalPageInBrowser = false;
     private blocksCheckSeq = 0;
     private routerEventsSub?: Subscription;
     private tabsMutationObserver?: MutationObserver;
@@ -438,10 +446,16 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
             window.removeEventListener(IFRN_OPEN_COURSE_SUMMARY_EVENT, this.onSummaryRequest);
             window.removeEventListener(IFRN_OPEN_COURSE_HELP_EVENT, this.onHelpRequest);
         }
+        if (this.internalPageScreenOpen || this.internalPageInBrowser) {
+            this.suapProfileBrowser.close?.();
+        }
         this.profileOpen = false;
         this.a11yOpen = false;
         this.helpOpen = false;
         this.fallbackMenuOpen = false;
+        this.internalPageScreenOpen = false;
+        this.internalPageInBrowser = false;
+        this.internalPageTitle = '';
     }
 
     /**
@@ -1102,7 +1116,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     }
 
     openHelpLink(id: PainelHelpLinkId): void {
-        if (this.busy) {
+        if (this.busy || this.internalPageScreenOpen || this.internalPageInBrowser) {
             return;
         }
         const page = getPainelHelpLink(id);
@@ -1110,23 +1124,70 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
             return;
         }
         this.helpOpen = false;
+        this.openInternalBrowserPage(page, 'Não foi possível abrir o link de ajuda.');
+    }
+
+    closeInternalPageScreen(): void {
+        this.suapProfileBrowser.close?.();
+        this.internalPageScreenOpen = false;
+        this.internalPageInBrowser = false;
+        this.internalPageTitle = '';
+        this.busy = false;
+    }
+
+    onInternalPageScreenDismiss(): void {
+        if (this.internalPageInBrowser) {
+            return;
+        }
+        this.closeInternalPageScreen();
+    }
+
+    /**
+     * Abre páginas internas autorizadas (Ajuda e Perfil SUAP) com tela de carregamento
+     * institucional cancelável até o destino real concluir o carregamento no InAppBrowser.
+     *
+     * @param page Configuração local da página autorizada.
+     * @param fallbackError Mensagem padrão em caso de erro de carregamento.
+     */
+    private openInternalBrowserPage(page: InternalBrowserPage, fallbackError: string): void {
+        this.internalPageTitle = page.title;
+        this.internalPageScreenOpen = true;
+        this.internalPageInBrowser = false;
         this.busy = true;
-        this.suapProfileBrowser.openPage(page, {
+        this.cdr?.markForCheck?.();
+
+        const handlers = {
             onReady: () => {
+                if (this.destroyed) {
+                    return;
+                }
                 this.busy = false;
+                this.internalPageInBrowser = true;
+                this.internalPageScreenOpen = false;
+                this.cdr?.markForCheck?.();
             },
             onError: (message: string) => {
                 this.busy = false;
+                this.internalPageInBrowser = false;
+                this.internalPageScreenOpen = false;
+                this.cdr?.markForCheck?.();
                 if (!this.destroyed) {
-                    void CoreAlerts.showError(
-                        formatIfrnErrorMessage(message, 'Não foi possível abrir o link de ajuda.'),
-                    );
+                    void CoreAlerts.showError(formatIfrnErrorMessage(message, fallbackError));
                 }
             },
             onExit: () => {
                 this.busy = false;
+                this.internalPageInBrowser = false;
+                this.internalPageScreenOpen = false;
+                this.cdr?.markForCheck?.();
             },
-        });
+        };
+
+        if (page === SUAP_PROFILE_PAGE && typeof this.suapProfileBrowser.open === 'function') {
+            this.suapProfileBrowser.open(handlers);
+        } else {
+            this.suapProfileBrowser.openPage(page, handlers);
+        }
     }
 
     closeFallbackMenu(): void {
@@ -1280,27 +1341,11 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     }
 
     openSuapProfile(): void {
-        if (this.busy) {
+        if (this.busy || this.internalPageScreenOpen || this.internalPageInBrowser) {
             return;
         }
         this.profileOpen = false;
-        this.busy = true;
-        this.suapProfileBrowser.open({
-            onReady: () => {
-                this.busy = false;
-            },
-            onError: (message: string) => {
-                this.busy = false;
-                if (!this.destroyed) {
-                    void CoreAlerts.showError(
-                        formatIfrnErrorMessage(message, 'Não foi possível abrir o perfil no SUAP.'),
-                    );
-                }
-            },
-            onExit: () => {
-                this.busy = false;
-            },
-        });
+        this.openInternalBrowserPage(SUAP_PROFILE_PAGE, 'Não foi possível abrir o perfil no SUAP.');
     }
 
     async logout(): Promise<void> {
