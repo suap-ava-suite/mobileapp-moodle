@@ -1,19 +1,20 @@
 # Como trocar a imagem de abertura do Android
 
-Atualizado em 25/10/2026.
+Atualizado em 15/12/2026.
 
 ## O que foi alterado
 
 O splash nativo que aparece ao iniciar o aplicativo usava o “M” laranja do Moodle,
-definido em `resources/android/android-splash.xml`.
+definido em `resources/android/android-splash.xml`, e depois o antigo “m” vermelho/verde.
 
-Agora usa a logo principal do Moodle IFRN, escolhida a partir da proposta v6:
+Agora usa a nova logo oficial do IFRN AVA (símbolo IFRN com capelo e selo azul `AVA`):
 
 `src/MoodleIFRN/resources/logo-moodle-ifrn.png`
 
-A imagem tem fundo transparente, “m” vermelho/verde e capelo azul-escuro com
-pendão laranja. O fundo do splash e o fundo ao redor do ícone usam branco
-(`#FFFFFF`). A escolha e a origem estão em `LOGO-MOODLE-IFRN.md`.
+A imagem é quadrada (`1024×1024`), com fundo transparente e margem segura interna para a
+máscara circular do splash Android 12+ (`32dp` em `android-splash.xml`). O fundo do splash
+e o fundo ao redor do ícone usam branco (`#FFFFFF`). Os mestres `resources/splash.png` e
+`src/MoodleIFRN/resources/splash.png` (`2732×2732`) também foram atualizados para a mesma arte.
 
 ## Onde configurar
 
@@ -23,7 +24,9 @@ Na raiz do projeto, edite `config.xml`, dentro de `<platform name="android">`:
 <preference name="AndroidWindowSplashScreenAnimatedIcon" value="src/MoodleIFRN/resources/android-splash.xml" />
 <resource-file src="src/MoodleIFRN/resources/logo-moodle-ifrn.png" target="app/src/main/res/drawable-nodpi/ifrn_splash_logo.png" />
 <preference name="AndroidWindowSplashScreenBackground" value="#FFFFFF" />
-<preference name="AndroidWindowSplashScreenIconBackgroundColor" value="#FFFFFF" />
+<edit-config file="app/src/main/res/values/cdv_themes.xml" mode="merge" target="/resources/style[@name='Theme.App.SplashScreen']">
+    <style name="Theme.App.SplashScreen" parent="Theme.SplashScreen" />
+</edit-config>
 ```
 
 Apesar do nome `AnimatedIcon`, essa configuração aceita um PNG estático. O código

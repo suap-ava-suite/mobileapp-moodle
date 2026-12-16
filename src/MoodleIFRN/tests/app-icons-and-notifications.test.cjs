@@ -94,4 +94,21 @@ test('ícones oficiais do app, Play Store (512x512) e notificações Android est
 
     const moodleConfig = JSON.parse(fs.readFileSync(path.join(rootDir, 'moodle.config.json'), 'utf8'));
     assert.equal(moodleConfig.notificoncolor.toLowerCase(), '#1351b4');
+
+    // Tela de abertura (splash nativo Android + mestres 2732x2732)
+    const splashLogo = readPngDimensions(path.join(rootDir, 'src/MoodleIFRN/resources/logo-moodle-ifrn.png'));
+    assert.deepEqual({ w: splashLogo.width, h: splashLogo.height }, { w: 1024, h: 1024 }, 'logo-moodle-ifrn.png');
+
+    const rootSplash = readPngDimensions(path.join(rootDir, 'resources/splash.png'));
+    assert.deepEqual({ w: rootSplash.width, h: rootSplash.height }, { w: 2732, h: 2732 }, 'resources/splash.png');
+
+    const ifrnSplash = readPngDimensions(path.join(rootDir, 'src/MoodleIFRN/resources/splash.png'));
+    assert.deepEqual({ w: ifrnSplash.width, h: ifrnSplash.height }, { w: 2732, h: 2732 }, 'src/MoodleIFRN/resources/splash.png');
+
+    assert.ok(
+        configXml.includes('name="AndroidWindowSplashScreenAnimatedIcon" value="src/MoodleIFRN/resources/android-splash.xml"')
+            && configXml.includes('src="src/MoodleIFRN/resources/logo-moodle-ifrn.png" target="app/src/main/res/drawable-nodpi/ifrn_splash_logo.png"')
+            && configXml.includes('parent="Theme.SplashScreen"'),
+        'config.xml deve apontar o splash nativo Android para logo-moodle-ifrn.png com Theme.SplashScreen (área 192dp)',
+    );
 });
