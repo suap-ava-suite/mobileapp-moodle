@@ -1248,7 +1248,7 @@ const IFRN_PT_BR: Record<string, string> = {
     'addon.storagemanager.confirmdeletecourses': 'Limpar dados de todos os cursos?',
     'addon.storagemanager.confirmdeletedatafrom': 'Limpar todos os dados de \'{{name}}\'?',
     'addon.storagemanager.coursedownloads': 'Downloads de cursos',
-    'addon.storagemanager.courseinfo': 'Baixe o conteúdo do curso para trabalhar offline. Sua atividade será sincronizada automaticamente quando seu dispositivo estiver online novamente.',
+    'addon.storagemanager.courseinfo': 'O download inclui apenas materiais compatíveis. Vídeos externos podem exigir internet. Baixar uma prova pode iniciar uma tentativa. Reconecte-se antes do prazo e confira se as respostas foram enviadas.',
     'addon.storagemanager.deleteall': 'Excluir todos',
     'addon.storagemanager.deleteallsitedata': 'Limpar todos os dados do site',
     'addon.storagemanager.deleteallsitedatainfo':

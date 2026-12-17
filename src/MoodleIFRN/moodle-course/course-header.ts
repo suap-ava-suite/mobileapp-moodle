@@ -1356,6 +1356,43 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         }
     }
 
+    get downloadsEnabled(): boolean {
+        return this.moodleSite.canManageCourseDownloads(this.courseId);
+    }
+
+    async openCourseDownloads(drawer: { onDidDismiss(): Promise<unknown> }, readingsOnly = false): Promise<void> {
+        if (this.destroyed || !this.visible || this.busy || !this.downloadsEnabled) {
+            return;
+        }
+        const courseId = this.courseId;
+        const site = CoreSites.getCurrentSite();
+        const active = () => !this.destroyed && this.visible && this.courseId === courseId &&
+            CoreSites.getCurrentSite() === site && this.downloadsEnabled;
+
+        this.busy = true;
+        try {
+            const closed = drawer.onDidDismiss();
+            this.fallbackMenuOpen = false;
+            this.cdr?.markForCheck?.();
+            await closed;
+            if (!active()) {
+                return;
+            }
+            if (readingsOnly) {
+                const { downloadReadings } = await import('./download-readings');
+                await downloadReadings(courseId, active);
+            } else {
+                await this.moodleSite.openCourseDownloads(courseId, this.courseTitle);
+            }
+        } catch (error) {
+            if (!this.destroyed) {
+                await CoreAlerts.showError(formatIfrnErrorMessage(error, 'Não foi possível abrir os downloads.'));
+            }
+        } finally {
+            this.busy = false;
+        }
+    }
+
     async openCourseCalendar(): Promise<void> {
         if (!this.calendarEnabled || this.busy) {
             return;

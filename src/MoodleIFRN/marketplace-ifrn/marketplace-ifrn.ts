@@ -20,6 +20,7 @@ import { readNativeSuapEntry } from '../navigation/suap-entry-state';
 import { clearLogoutTransitionOnNextFrame } from '../navigation/logout-transition';
 import { CoreSharedModule } from '@/core/shared.module';
 import { PainelAvaService } from '@/MoodleIFRN/services_mobile/painel-ava.service';
+import { CoreNetwork } from '@services/network';
 import { CorePlatform } from '@services/platform';
 import { CoreNavigator } from '@services/navigator';
 import { CoreOpener } from '@static/opener';
@@ -210,6 +211,8 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
         }
         if (CoreNavigator.getRouteBooleanParam('directSuap')) {
             await this.enterAva();
+        } else if (this.canContinue && !this.formError && !readNativeSuapEntry() && !CoreNetwork.isOnline()) {
+            this.continueSession();
         }
     }
 

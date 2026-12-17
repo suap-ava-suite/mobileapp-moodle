@@ -12,10 +12,11 @@ import {
 export const ifrnMainMenuGuard: CanActivateFn & CanActivateChildFn = (_route, state) => {
     const service = inject(MoodleSiteService);
 
-    // Mantém o gerenciador de downloads fora da interface IFRN sem remover
-    // os serviços offline e de armazenamento usados pelo Moodle.
+    // Não liberar a gestão global nem downloads de outra disciplina por link direto.
     if (isCourseStorageManagerRoute(state.url) && service.isCurrentSiteIfrn()) {
-        return false;
+        const match = state.url.split(/[?#]/)[0].match(/^\/main\/[^/]+\/storage\/([1-9]\d*)\/?$/);
+
+        return !!match && service.canManageCourseDownloads(Number(match[1]));
     }
 
     if (typeof resolveMessagesSearchRedirect === 'function' && service.isCurrentSiteIfrn()) {

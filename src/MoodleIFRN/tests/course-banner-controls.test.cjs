@@ -26,7 +26,9 @@ function loadCourseMenuModule(currentSite, options = {}) {
     };
     const listeners = new Map();
 
+    const MoodleSiteService = class {};
     const mocks = {
+        '../services_mobile/moodle-site.service': { MoodleSiteService },
         '@angular/core': {
             Component: () => (c) => c,
             Input: () => () => undefined,
@@ -40,6 +42,7 @@ function loadCourseMenuModule(currentSite, options = {}) {
                     return cdrMock;
                 }
 
+                if (token === MoodleSiteService) return options.downloads;
                 return calendarMock;
             },
         },
@@ -235,5 +238,32 @@ test('botão três pontos (⋮) não é capturado por aba Conteúdo oculta (.ion
     const busyEvent = dispatch('ifrn:course-menu-open', { courseId: 2836 });
     assert.equal(busyEvent.defaultPrevented, false);
 
+    menu.ngOnDestroy();
+});
+
+test('Baixar disciplina aguarda fechamento do menu, ignora duplo toque e revalida a permissão', async () => {
+    const site = { getId: () => 'site-a', getURL: () => 'https://academico.ava.ifrn.edu.br', isLoggedOut: () => false };
+    const opened = [];
+    let enabled = true;
+    const downloads = {
+        canManageCourseDownloads: id => enabled && id === 2836,
+        openCourseDownloads: async (...args) => opened.push(args),
+    };
+    const { IfrnCourseMenuComponent } = loadCourseMenuModule(site, { downloads });
+    const menu = new IfrnCourseMenuComponent({ init() {} });
+    menu.courseId = 2836;
+    menu.format = { loaded: true, course: { id: 2836, fullname: 'Disciplina' } };
+    await menu.openMenu();
+    menu.choose('downloads');
+    menu.choose('downloads');
+    assert.equal(opened.length, 0);
+    await menu.menuDismissed();
+    assert.deepEqual(opened, [[2836, 'Disciplina']]);
+    await menu.openMenu();
+    menu.choose('downloads');
+    enabled = false;
+    await menu.menuDismissed();
+    assert.equal(opened.length, 1);
+    assert.equal(menu.busy, false);
     menu.ngOnDestroy();
 });

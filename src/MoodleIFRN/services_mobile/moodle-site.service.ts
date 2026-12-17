@@ -19,6 +19,7 @@ import { NavigationEnd, NavigationError, NavigationSkipped, Router } from '@angu
 import { CoreSiteIdentityProvider } from '@classes/sites/unauthenticated-site';
 import { LOGIN_SSO_LAUNCH_DATA, NO_SITE_ID } from '@features/login/constants';
 import { MAIN_MENU_HOME_PAGE_NAME } from '@features/mainmenu/constants';
+import { CoreNetwork } from '@services/network';
 import { CoreCourses, CoreEnrolledCourseData } from '@features/courses/services/courses';
 import { CoreLoginHelper } from '@features/login/services/login-helper';
 import { CoreSitePlugins } from '@features/siteplugins/services/siteplugins';
@@ -741,6 +742,7 @@ export class MoodleSiteService {
      * Evita redirecionar no salto intermediário /login → /main antes do curso abrir.
      */
     private courseOpenedFromPainel = false;
+    private courseOriginSiteId?: string;
 
     /** URL anterior (path) para detectar saída course → main. */
     private previousCourseNavUrl = '';
@@ -1437,6 +1439,7 @@ export class MoodleSiteService {
     private markCourseOriginFromPainel(courseId: number): void {
         document.documentElement.classList.add('ifrn-course-context');
         this.syncIfrnAvaSiteThemeClass();
+        this.courseOriginSiteId = CoreSites.getCurrentSiteId();
         sessionStorage.setItem(COURSE_ORIGIN_KEY, 'painel');
         sessionStorage.setItem(COURSE_ORIGIN_ID_KEY, String(courseId));
         this.courseOpenedFromPainel = false;
@@ -1450,6 +1453,7 @@ export class MoodleSiteService {
     /** Remove flags de origem Painel↔curso (após redirect ou falha ao abrir). */
     private clearCourseOriginFlags(): void {
         this.stopNativeCourseProgression();
+        this.courseOriginSiteId = undefined;
         sessionStorage.removeItem(COURSE_ORIGIN_KEY);
         sessionStorage.removeItem(COURSE_ORIGIN_ID_KEY);
         this.courseOpenedFromPainel = false;
@@ -1634,6 +1638,27 @@ export class MoodleSiteService {
         void CoreNavigator.navigate('/login/painel', { reset: true, animated: false });
     }
 
+    /** Somente o curso cuja matrícula já foi validada neste ambiente e nesta conta. */
+    canManageCourseDownloads(courseId: number): boolean {
+        const site = CoreSites.getCurrentSite();
+
+        return !!site && !site.isLoggedOut() && CoreSites.isLoggedIn() && this.isCurrentSiteIfrn()
+            && !!this.courseOriginSiteId && this.courseOriginSiteId === site.getId()
+            && Number.isSafeInteger(courseId) && courseId > 0 && this.courseOpenedFromPainel
+            && sessionStorage.getItem(COURSE_ORIGIN_ID_KEY) === String(courseId)
+            && sessionStorage.getItem(COURSE_ORIGIN_KEY) === 'painel'
+            && !this.isLogoutInProgress() && !this.identityMismatchPending && !this.courseSessionQuarantined
+            && !CoreCourses.isDownloadCourseDisabledInSite(site)
+            && this.hasAuthenticatedPainel() && this.matchCurrentMoodleIdentity().matches;
+    }
+
+    async openCourseDownloads(courseId: number, title?: string): Promise<void> {
+        if (!this.canManageCourseDownloads(courseId)
+            || !await CoreNavigator.navigateToSitePath(`storage/${courseId}`, { params: { title, isGuest: false } })) {
+            throw new Error('Downloads indisponíveis. Volte ao Painel e reabra a disciplina.');
+        }
+    }
+
     /** O token Moodle sozinho não autoriza recuperar o Painel. */
     hasAuthenticatedPainel(): boolean {
         return this.authService.isAuthenticated() && this.painelAva.hasDashboard();
@@ -1788,6 +1813,10 @@ export class MoodleSiteService {
 
         // eslint-disable-next-line no-console
         console.log(COURSE_LOG, 'sessão Moodle ausente — aguardando Entrar com SUAP');
+
+        if (!CoreNetwork.isOnline()) {
+            throw new Error('Conecte-se à internet para iniciar a sessão Moodle desta disciplina.');
+        }
 
         return 'need-connect';
     }
@@ -2289,9 +2318,12 @@ export class MoodleSiteService {
         let courses: MoodleCourseSummary[];
 
         try {
-            // Esta resposta atualizada valida a matrícula. A rota nativa recebe somente
-            // o ID: objetos em parâmetros temporários podem ser consumidos por outra etapa.
-            enrolledCourses = await attempt.stage('enrolments-fresh', () => CoreCourses.getUserCourses(false, siteId));
+            // Sem rede, exigir a matrícula exata no cache do próprio site Moodle.
+            const offline = !CoreNetwork.isOnline();
+            if (offline && (activeSite.isOfflineDisabled() || !this.hasAuthenticatedPainel())) {
+                throw new Error('Conecte-se à internet para confirmar o acesso a esta disciplina.');
+            }
+            enrolledCourses = await attempt.stage('enrolments-fresh', () => CoreCourses.getUserCourses(offline, siteId));
             assertSessionStillCurrent();
             courses = enrolledCourses.map((course) => this.toCourseSummary(course));
         } catch (error) {

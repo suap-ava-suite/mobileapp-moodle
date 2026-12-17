@@ -74,9 +74,16 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.match(headerCss, /\.ifrn-course-profile-drawer__radio[\s\S]*?border:\s*2px solid var\(--ifrn-header-primary\)/);
     assert.match(courseCss, /page-addon-badges-user-badges/);
 
-    // Menu ⋮ ("Outros" — camada ellipses do Figma): gaveta parcial esquerda com exatamente 4 itens
+    // Menu ⋮ ("Outros" — camada ellipses do Figma): gaveta parcial esquerda com download condicionado à disciplina
     const courseMenuHtml = fs.readFileSync(path.join(courseDir, 'course-menu.html'), 'utf8');
     const courseMenuCss = require('sass').compile(path.join(courseDir, 'course-menu.scss')).css;
+    for (const template of [courseMenuHtml, html]) {
+        assert.equal(template.split('Baixar leituras').length, 2);
+        assert.match(template, /Baixar disciplina[\s\S]*?Baixar leituras[\s\S]*?Gaveta de blocos/);
+        assert.match(template, /Índice da disciplina[\s\S]*?Baixar disciplina[\s\S]*?Gaveta de blocos/);
+        assert.equal(template.match(/Baixar disciplina/g)?.length, 1);
+        assert.equal(template.split('Baixar disciplina ou atualizar downloads').length, 2);
+    }
     assert.ok(courseMenuHtml.includes('ifrn-ava-side-modal--a11y-drawer'), 'menu ⋮ usa largura parcial responsiva');
     assert.ok(courseMenuHtml.includes('name="fas-ellipsis-vertical"'), 'ícone ⋮ no cabeçalho do menu Outros');
     assert.ok(courseMenuHtml.includes('<span>Outros</span>'), 'título Outros presente');
@@ -298,6 +305,24 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
     header.openCourseMenu();
     assert.equal(dispatched.length, dispatchedBeforeModuleMenu);
     assert.equal(header.fallbackMenuOpen, true);
+    const openedDownloads = [];
+    moodleSiteMock.canManageCourseDownloads = id => id === 2836;
+    moodleSiteMock.openCourseDownloads = async id => openedDownloads.push(id);
+    let dismiss;
+    const drawer = { onDidDismiss: () => new Promise(resolve => { dismiss = resolve; }) };
+    const opening = header.openCourseDownloads(drawer);
+    assert.equal(header.fallbackMenuOpen, false);
+    assert.deepEqual(openedDownloads, []);
+    dismiss();
+    await opening;
+    assert.deepEqual(openedDownloads, [2836]);
+    header.openCourseMenu();
+    const stale = header.openCourseDownloads(drawer);
+    moodleSiteMock.canManageCourseDownloads = () => false;
+    dismiss();
+    await stale;
+    assert.deepEqual(openedDownloads, [2836]);
+    assert.equal(header.busy, false);
     header.moduleContext = false;
     header.fallbackMenuOpen = false;
 

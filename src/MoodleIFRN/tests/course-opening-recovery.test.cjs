@@ -65,7 +65,7 @@ function observe(promise) {
     return result;
 }
 
-function setup({ saved = true, navigationShell = false, acceptCourseToken } = {}) {
+function setup({ saved = true, navigationShell = false, online = true, acceptCourseToken } = {}) {
     const values = new Map([['ifrn_painel_owner', 'student-a'], ['ifrn_username', 'student-a'], [epochKey, '1']]);
     const timers = new Map();
     const routeListeners = new Set();
@@ -273,6 +273,7 @@ function setup({ saved = true, navigationShell = false, acceptCourseToken } = {}
         '@services/sites': { CoreSites: sites },
         '@services/navigator': { CoreNavigator: navigator },
         '@services/config': { CoreConfig: { delete: async () => {} } },
+        '@services/network': { CoreNetwork: { isOnline: () => online } },
         '@features/courses/services/courses': { CoreCourses: courses },
         '../mobilemoodle/core_mobile/course-session-flags': { COURSE_SESSION_EPOCH_KEY: epochKey },
         '../navigation/course-opening-attempt': load('navigation/course-opening-attempt'),
@@ -1095,5 +1096,66 @@ test('the Router can skip an already active course without a timeout or a duplic
     s.routes[1].finish(undefined, true);
     assert.equal(await reopening, 'opened');
     assert.equal(s.timers.size, 0);
+    assert.equal(s.overlay.visible, false);
+});
+
+function offlineCourse() {
+    const s = setup({ navigationShell: true, online: false });
+    s.service.authService.isAuthenticated = () => true;
+    s.service.painelAva.hasDashboard = () => true;
+    s.sites.getCurrentSite().isOfflineDisabled = () => false;
+    s.courses.isDownloadCourseDisabledInSite = site => site.isOfflineDisabled();
+    return s;
+}
+
+test('offline: sessão salva abre curso pelo cache da conta e só libera os downloads do curso validado', async () => {
+    const s = offlineCourse();
+    const storage = '/main/home/storage/' + courseId;
+    assert.equal(s.landingGuard(storage), false);
+    s.courses.getUserCourses = async (preferCache, id) => {
+        assert.equal(preferCache, true);
+        assert.equal(id, 'student-a');
+        return [{ id: courseId }];
+    };
+    const opening = s.open();
+    await tick();
+    s.routes[0].finish();
+    assert.equal(await opening, 'opened');
+    assert.equal(s.browsers.length, 0);
+    assert.equal(s.landingGuard(storage), true);
+    assert.equal(s.landingGuard('/main/home/storage/' + otherCourseId), false);
+    assert.equal(s.landingGuard('/main/home/storage'), false);
+    s.navigator.navigateToSitePath = async (path, options) => {
+        assert.equal(path, 'storage/' + courseId);
+        assert.equal(options.params.title, 'Disciplina');
+        return true;
+    };
+    await s.service.openCourseDownloads(courseId, 'Disciplina');
+    s.courses.isDownloadCourseDisabledInSite = () => true;
+    assert.equal(s.landingGuard(storage), false);
+    s.courses.isDownloadCourseDisabledInSite = () => false;
+    s.changeAccount('student-b');
+    assert.equal(s.landingGuard(storage), false);
+    await assert.rejects(s.service.openCourseDownloads(courseId), /indisponíveis/);
+});
+
+test('offline: sem permissão, Painel expirado ou matrícula ausente não abre curso', async () => {
+    for (const condition of ['disabled', 'expired', 'missing']) {
+        const s = offlineCourse();
+        s.sites.getCurrentSite().isOfflineDisabled = () => condition === 'disabled';
+        s.service.authService.isAuthenticated = () => condition !== 'expired';
+        s.courses.getUserCourses = async () => [];
+        await assert.rejects(s.open(), condition === 'missing' ? /matriculad|matrícula|inscrit/i : /internet/);
+        assert.equal(s.routes.length, 0);
+        assert.equal(s.browsers.length, 0);
+    }
+});
+
+test('sem rede e sem sessão Moodle salva, orienta reconexão sem iniciar OAuth', async () => {
+    const s = setup({ saved: false, online: false });
+    s.sites.getSites = async () => [];
+    await assert.rejects(s.open(), /Conecte-se à internet/);
+    assert.equal(s.routes.length, 0);
+    assert.equal(s.browsers.length, 0);
     assert.equal(s.overlay.visible, false);
 });

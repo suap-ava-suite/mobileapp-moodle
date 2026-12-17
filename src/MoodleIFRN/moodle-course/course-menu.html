@@ -38,6 +38,16 @@
                             <span>Índice da disciplina</span>
                         </button>
 
+                        @if (downloadsEnabled) {
+                            <button type="button" class="ifrn-ava-nav-btn" [disabled]="busy" (click)="choose('downloads')">
+                                <ion-icon name="fas-cloud-arrow-down" aria-hidden="true" />
+                                <span>Baixar disciplina ou atualizar downloads</span>
+                            </button>
+                            <button type="button" class="ifrn-ava-nav-btn" [disabled]="busy" (click)="choose('readings')">
+                                <ion-icon name="fas-book-open-reader" aria-hidden="true" />
+                                <span>Baixar leituras</span>
+                            </button>
+                        }
                         <button type="button" class="ifrn-ava-nav-btn"
                             [disabled]="!blocksEnabled || busy" (click)="choose('blocks')">
                             <ion-icon name="fas-box-archive" aria-hidden="true" />

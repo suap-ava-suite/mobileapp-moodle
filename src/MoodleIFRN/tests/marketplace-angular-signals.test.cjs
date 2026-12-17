@@ -50,6 +50,7 @@ function loadMarketplace() {
         '../navigation/suap-entry-state': { readNativeSuapEntry: () => state.nativeEntry },
         '@/core/shared.module': { CoreSharedModule: tokens.CoreSharedModule },
         '@/MoodleIFRN/services_mobile/painel-ava.service': { PainelAvaService: tokens.PainelAvaService },
+        '@services/network': { CoreNetwork: { isOnline: () => state.online !== false } },
         '@services/lang': { CoreLang: tokens.CoreLang },
         '@services/platform': { CorePlatform: tokens.CorePlatform },
         '@services/navigator': { CoreNavigator: tokens.CoreNavigator },
@@ -390,4 +391,23 @@ test('a stale Panel navigation result cannot hide the newer shared handoff', asy
 
     assert.equal(hideCalls, 0);
     assert.equal(visible, true);
+});
+
+test('offline: só entra direto no Painel com sessão válida, dados locais e sem troca de conta', async () => {
+    for (const mode of ['saved', 'expired', 'missing', 'switch', 'pending']) {
+        const h = setupLifecycle();
+        const paths = [];
+        h.state.online = false;
+        h.state.nativeEntry = mode === 'pending' ? {} : null;
+        h.route.forceLogin = mode === 'switch';
+        h.get('CoreNavigator').getRouteParam = () => '';
+        h.get('AuthService').isAuthenticated = () => mode !== 'expired';
+        h.get('PainelAvaService').hasDashboard = () => mode !== 'missing';
+        h.get('MoodleSiteService').showNativeCourseHandoff = () => {};
+        h.get('CoreNavigator').navigate = async path => { paths.push(path); return true; };
+        h.suap.loginWithSuap = assert.fail;
+        await h.page.ngOnInit();
+        assert.deepEqual(paths, mode === 'saved' ? ['/login/painel'] : [], mode);
+        h.page.ngOnDestroy();
+    }
 });

@@ -54,7 +54,7 @@
     }
 
     <!-- Fallback do menu "Outros" (camada ellipses) quando outra aba do curso está ativa -->
-    <ion-modal [isOpen]="fallbackMenuOpen" (didDismiss)="closeFallbackMenu()"
+    <ion-modal #courseDrawer [isOpen]="fallbackMenuOpen" (didDismiss)="closeFallbackMenu()"
         [enterAnimation]="menuEnterAnimation" [leaveAnimation]="menuLeaveAnimation"
         aria-label="Outros"
         class="ifrn-ava-side-modal ifrn-ava-side-modal--left ifrn-ava-side-modal--a11y-drawer">
@@ -76,6 +76,16 @@
                             <ion-icon name="fas-list-ol" aria-hidden="true" />
                             <span>Índice da disciplina</span>
                         </button>
+                        @if (downloadsEnabled) {
+                            <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="busy" (click)="openCourseDownloads(courseDrawer)">
+                                <ion-icon name="fas-cloud-arrow-down" aria-hidden="true" />
+                                <span>Baixar disciplina ou atualizar downloads</span>
+                            </button>
+                            <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="busy" (click)="openCourseDownloads(courseDrawer, true)">
+                                <ion-icon name="fas-book-open-reader" aria-hidden="true" />
+                                <span>Baixar leituras</span>
+                            </button>
+                        }
                         <button type="button" class="ifrn-course-a11y-drawer__item" [disabled]="!blocksEnabled || busy"
                             (click)="openCourseBlocks()">
                             <ion-icon name="fas-box-archive" aria-hidden="true" />

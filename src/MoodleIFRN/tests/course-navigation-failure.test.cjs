@@ -37,6 +37,7 @@ function setup(navigate) {
     } }, currentNavigation: () => nativeNavigation };
     const site = { getURL: () => siteUrl, getInfo: () => ({ username: 'synthetic-owner', userid: 7 }) };
     const mocks = {
+        '@services/network': { CoreNetwork: { isOnline: () => true } },
         '@angular/core': { Injectable: () => target => target },
         '@angular/router': { NavigationEnd, NavigationError, NavigationSkipped: class {} },
         '@services/sites': { CoreSites: { getCurrentSite: () => site,

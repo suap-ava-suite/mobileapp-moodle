@@ -14,8 +14,9 @@ import { IfrnAcademicProgressComponent } from '../academic-progress/progress.com
 import { IfrnCalendarNavigationService } from '../academic-calendar/calendar-navigation.service';
 import { IfrnCourseAccessibilityService } from './course-accessibility';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
+import { MoodleSiteService } from '../services_mobile/moodle-site.service';
 
-type CourseMenuAction = 'index' | 'blocks' | 'calendar' | 'summary';
+type CourseMenuAction = 'readings' | 'downloads' | 'index' | 'blocks' | 'calendar' | 'summary';
 
 export interface IfrnCourseBlockLike {
     name?: string;
@@ -85,6 +86,7 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
     private pendingAction?: CourseMenuAction;
     private verifiedHasBlocks?: boolean;
     private blocksCheckSeq = 0;
+    private readonly moodleSite = inject(MoodleSiteService);
     private readonly calendar = inject(IfrnCalendarNavigationService);
     private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
     private readonly cdr = inject(ChangeDetectorRef, { optional: true });
@@ -165,6 +167,10 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
         }
 
         return this.verifiedHasBlocks ?? true;
+    }
+
+    get downloadsEnabled(): boolean {
+        return this.moodleSite.canManageCourseDownloads(this.courseId);
     }
 
     get calendarEnabled(): boolean {
@@ -294,6 +300,12 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
             } else if (action === 'calendar') {
                 const course = this.format?.course;
                 await this.calendar.open(this.courseId, course?.id === this.courseId ? course.fullname : undefined);
+            } else if (action === 'readings') {
+                const { downloadReadings } = await import('./download-readings');
+                await downloadReadings(this.courseId, () => this.sameContext() && this.downloadsEnabled);
+            } else if (action === 'downloads') {
+                const course = this.format?.course;
+                await this.moodleSite.openCourseDownloads(this.courseId, course?.id === this.courseId ? course.fullname : undefined);
             } else if (action === 'summary') {
                 if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
                     window.dispatchEvent(new CustomEvent('ifrn:course-open-summary', {
@@ -336,6 +348,8 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
             case 'index': return this.indexEnabled;
             case 'blocks': return this.blocksEnabled;
             case 'calendar': return this.calendarEnabled;
+            case 'readings':
+            case 'downloads': return this.downloadsEnabled;
             case 'summary': return true;
         }
     }

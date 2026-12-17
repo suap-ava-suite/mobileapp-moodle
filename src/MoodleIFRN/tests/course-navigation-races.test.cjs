@@ -37,7 +37,7 @@ function guardSetup() {
         getCourseRecoveryTarget: () => null, isIdentityMismatchPending: () => false,
         blockLandingDuringCourseResume: () => false,
         isNativeCourseHandoffActive: () => false, returnToPainelOnCourseExit: () => false,
-        isCurrentSiteIfrn: () => true,
+        isCurrentSiteIfrn: () => true, canManageCourseDownloads: () => false,
         hasAuthenticatedPainel: () => true, showNativeCourseHandoff() {}, hideNativeCourseHandoff() {},
         setPendingOpenCourse() {},
     };
@@ -67,7 +67,7 @@ test('course opening and course activities are never redirected by the landing g
     }
 });
 
-test('IFRN course-download routes are blocked without changing other course routes', () => {
+test('IFRN blocks downloads without a verified course and preserves unrelated routes', () => {
     const { service, guards } = guardSetup();
     for (const url of ['/main/home/storage', '/main/home/storage/42', '/main/settings/storage/42?from=course']) {
         assert.equal(guards.ifrnMainMenuGuard({}, { url }), false, url);
@@ -84,7 +84,7 @@ test('download UI selectors target only Moodle course download controls', () => 
     assert.match(styles, /html\.ifrn-course-context page-core-course-index core-navbar-buttons ion-button:has\(ion-icon\[name="fas-cloud-arrow-down"\]\)/);
     assert.match(styles, /html\.ifrn-course-context page-core-course-index ion-header ion-buttons\[slot="end"\] > ion-button:has\(ion-icon\[name="fas-cloud-arrow-down"\]\)/);
     assert.match(styles, /html\.ifrn-course-context page-core-site-preferences ion-item\.addon-storagemanager-settings-handler/);
-    assert.match(styles, /html\.ifrn-course-context ion-modal core-course-module-summary ion-card:has\(ion-icon\[name="fas-cloud-arrow-down"\]\)/);
+    assert.doesNotMatch(styles, /html\.ifrn-course-context ion-modal core-course-module-summary ion-card:has\(ion-icon\[name="fas-cloud-arrow-down"\]\)/);
     assert.doesNotMatch(styles, /(^|\n)\s*ion-button\s*\{[^}]*display:\s*none/s);
 });
 test('session recovery retains the Moodle environment with the course ID', () => {
@@ -101,4 +101,19 @@ test('an old login marker cannot interrupt an active course opening', () => {
     assert.equal(guards.ifrnMainMenuGuard({}, { url: '/main/home/dashboard' }), true);
     service.isNativeCourseHandoffActive = () => false;
     assert.equal(guards.ifrnMainMenuGuard({}, { url: '/main/home/dashboard' }).queryParams.nativeSuapReturn, true);
+});
+
+test('reconexão estável reativa os handlers nativos de rede do Moodle', () => {
+    const network = new (require('rxjs').Subject)();
+    let starts = 0;
+    const watch = load('src/core/initializers/watch-network.ts', {
+        '@services/network': { CoreNetwork: { onConnectShouldBeStable: () => network } },
+        '@services/cron': { CoreCronDelegate: { startNetworkHandlers: () => starts++ } },
+        '@singletons': { NgZone: { run: callback => callback() } },
+    });
+    watch.default();
+    assert.equal(starts, 0);
+    network.next();
+    assert.equal(starts, 1);
+    network.complete();
 });

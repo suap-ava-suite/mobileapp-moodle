@@ -550,6 +550,7 @@ function navigationFixture() {
         '@addons/messages/services/messages': { AddonMessages: { isPluginEnabled: async () => true } },
         '@addons/messages/constants': {}, '@addons/notifications/constants': {},
         '../academic-progress/progress.component': {}, '../academic-calendar/calendar-navigation.service': nav, './course-accessibility': {},
+        '../services_mobile/moodle-site.service': { MoodleSiteService: class {} },
         '../services_mobile/ifrn-error-message': load('../services_mobile/ifrn-error-message'),
     });
     const menu = new IfrnCourseMenuComponent({ init() {} });

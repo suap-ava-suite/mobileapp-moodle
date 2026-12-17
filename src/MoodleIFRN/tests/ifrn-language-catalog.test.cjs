@@ -11,8 +11,8 @@ const root = path.join(__dirname, '..');
 const file = path.join(root, 'services_mobile', 'ifrn-language.ts');
 const text = fs.readFileSync(file, 'utf8');
 const sha256 = content => createHash('sha256').update(content).digest('hex');
-const orderedPairsHash = '6b54855f64bc7623a445b78ff4fb6913c45e5e583d9c20f0b3759f4cc046120a';
-const androidJsonHash = 'b490a0c1752d14e5b0845a380d6451a77d9106a61beb2c8c9611276ef91cc6e5';
+const orderedPairsHash = '236240325d6e17228c99a44aad6081247b776059e5365218ba0ae7fc85253b49';
+const androidJsonHash = '2fd694c5b3d008b9974708948a36d301a498fed2b2350de1d39f4476ca1c775c';
 
 const asSource = properties => `const IFRN_PT_BR = { ${properties} };`;
 
