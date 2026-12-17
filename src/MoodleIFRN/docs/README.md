@@ -1,24 +1,30 @@
-# Documentação do Moodle IFRN Mobile
+# Documentação — Moodle IFRN Mobile
 
-## Rodar o app
+Documentação consolidada em **100% Markdown** na branch `release/2.0.1` (revisada em 15/12/2026). Todos os guias são legíveis diretamente no GitHub ou na IDE, sem duplicação em HTML.
 
-- [Comandos rápidos para Windows, Linux e macOS](markdown/Como_rodar_Moodle_IFRN_Mobile.md)
-- [Guia completo Android e iOS](markdown/GUIA-MOODLE-IFRN-ANDROID-IOS.md) · [versão HTML offline](como-executar-android-ios.html)
-- [Manual offline](index.html) · abra no navegador para navegar sem servidor.
+## Rodar o aplicativo
 
-## Entender e manter
+- [Comandos rápidos (índice por sistema operacional)](Como_rodar_Moodle_IFRN_Mobile.md)
+  - [Linux](Como_rodar_Moodle_IFRN_Mobile_Linux.md) · [macOS](Como_rodar_Moodle_IFRN_Mobile_macOS.md) · [Windows](Como_rodar_Moodle_IFRN_Mobile_Windows.md)
+- [Guia completo Android e iOS](GUIA-MOODLE-IFRN-ANDROID-IOS.md)
+- [Checklist de compatibilidade Android](TESTAR-COMPATIBILIDADE-ANDROID.md)
 
-- [Arquitetura e arquivos críticos](arquitetura-e-arquivos-criticos.html)
-- [Fluxo SUAP → Painel AVA → curso Moodle](markdown/PONTE-PAINEL-MOODLE.md)
-- [APIs e endpoints](markdown/apis-e-endpoints.md) · [contrato da API](markdown/CONTRATO-API.md)
-- [Tema](markdown/TEMA-VISUAL.md) · [segurança](markdown/SEGURANCA.md) · [atualização e patches](markdown/PATCH-AO-ATUALIZAR.md)
+## Arquitetura, segurança e manutenção
 
-## Testar e publicar
+- [Arquitetura e arquivos críticos](ARQUITETURA.md)
+- [Ponte Painel AVA → Moodle](PONTE-PAINEL-MOODLE.md)
+- [Entrada direta SUAP](ENTRADA-DIRETA-SUAP.md) · [Login IFRN](LOGIN-IFRN.md) · [Serviços de autenticação e biometria](SERVICOS-AUTH-BIOMETRIA.md)
+- [APIs e endpoints](APIS-E-ENDPOINTS.md) · [Contrato da API](CONTRATO-API.md)
+- [Segurança](SEGURANCA.md)
+- [Atualização do Moodle Mobile e patches](PATCH-AO-ATUALIZAR.md)
+- [Painel de cursos](PAINEL-CURSOS.md) · [Tema visual](TEMA-VISUAL.md) · [Templates HTML](TEMPLATES-HTML.md)
+- [Identidade visual (logo)](LOGO-MOODLE-IFRN.md) · [Trocar imagem de abertura Android](TROCAR-IMAGEM-ABERTURA-ANDROID.md)
+- [Publicação beta na Google Play](PLAY-STORE-BETA.md)
 
-- [Testes e validação](testes-e-validacao.html) · [problemas conhecidos](problemas-conhecidos.html)
-- [Compatibilidade Android](compatibilidade-android.html) · [guia de beta na Google Play](markdown/PLAY-STORE-BETA.md)
+## Estado do projeto, testes e inventário
 
-## Consultar registros
-
-- [Histórico técnico](markdown/historico/README.md) · investigações e testes anteriores, não instruções atuais.
-- [Progresso do projeto](progresso-projeto.html) · [continuidade](continuidade-ia.html) · [inventário da documentação](html/INVENTARIO-DOCUMENTACAO.html)
+- [Progresso do projeto](PROGRESSO.md)
+- [Continuidade entre sessões](CONTINUIDADE.md)
+- [Problemas conhecidos e pendências](PROBLEMAS-CONHECIDOS.md)
+- [Testes e validação](TESTES-E-VALIDACAO.md)
+- [Inventário de fixtures de teste](INVENTARIO-FIXTURES.md)

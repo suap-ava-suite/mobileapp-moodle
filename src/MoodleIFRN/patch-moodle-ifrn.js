@@ -532,14 +532,14 @@ const INDEX_LOGOUT_TRANSITION_BLOCK = `${MARKER.logoutTransitionStart}
                 var style = document.createElement('style');
                 style.id = 'ifrn-logout-transition-style';
                 style.textContent = '@keyframes ifrn-logout-spin{to{transform:rotate(360deg)}}'
-                    + '#ifrn-logout-transition{flex-direction:column;gap:1rem;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}'
-                    + '#ifrn-logout-transition .ifrn-logout-brand{width:min(164px,44vw)}'
-                    + '#ifrn-logout-transition .ifrn-logout-logo{width:74%;height:74%}'
-                    + '@media(max-width:767.98px){#ifrn-logout-transition{padding:20px 16px calc(24px + env(safe-area-inset-bottom));gap:0.85rem}'
+                    + '#ifrn-logout-transition{flex-direction:column;gap:1.25rem;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}'
                     + '#ifrn-logout-transition .ifrn-logout-brand{width:min(152px,44vw)}'
                     + '#ifrn-logout-transition .ifrn-logout-logo{width:86%;height:86%}'
-                    + '#ifrn-logout-transition .ifrn-logout-track{stroke-width:3.5}'
-                    + '#ifrn-logout-transition .ifrn-logout-arc{stroke-width:4.5}}'
+                    + '@media(max-width:767.98px){#ifrn-logout-transition{padding:20px 16px calc(24px + env(safe-area-inset-bottom));gap:1.15rem}'
+                    + '#ifrn-logout-transition .ifrn-logout-brand{width:min(152px,44vw)}'
+                    + '#ifrn-logout-transition .ifrn-logout-logo{width:86%;height:86%}'
+                    + '#ifrn-logout-transition .ifrn-logout-track{stroke-width:0}'
+                    + '#ifrn-logout-transition .ifrn-logout-arc{stroke-width:7.5}}'
                     + '@media(max-width:900px) and (orientation:landscape){#ifrn-logout-transition.ifrn-logout-splash'
                     + '{flex-direction:row;flex-wrap:wrap;align-content:center}#ifrn-logout-transition .ifrn-logout-brand{width:132px}}'
                     + '#ifrn-logout-transition .ifrn-logout-spinner{animation:ifrn-logout-spin 1.1s linear infinite}'
@@ -571,12 +571,12 @@ const INDEX_LOGOUT_TRANSITION_BLOCK = `${MARKER.logoutTransitionStart}
                 track.setAttribute('cy', '60');
                 track.setAttribute('r', '54');
                 track.setAttribute('fill', 'none');
-                track.setAttribute('stroke', 'rgba(19,81,180,0.14)');
-                track.setAttribute('stroke-width', '4');
+                track.setAttribute('stroke', 'transparent');
+                track.setAttribute('stroke-width', '0');
                 var arc = track.cloneNode(false);
                 arc.setAttribute('class', 'ifrn-logout-arc');
                 arc.setAttribute('stroke', '#1351b4');
-                arc.setAttribute('stroke-width', '5');
+                arc.setAttribute('stroke-width', '7.5');
                 arc.setAttribute('stroke-dasharray', '68 271');
                 arc.setAttribute('stroke-linecap', 'round');
                 spinner.appendChild(track);
@@ -586,14 +586,14 @@ const INDEX_LOGOUT_TRANSITION_BLOCK = `${MARKER.logoutTransitionStart}
                 logo.src = 'mobilemoodle/static/theme/ifrn/img/splash-logo.png';
                 logo.alt = '';
                 logo.className = 'ifrn-logout-logo';
-                logo.style.cssText = 'position:relative;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#ffffff;box-shadow:0 2px 10px rgba(7,29,65,0.12);z-index:1';
+                logo.style.cssText = 'position:relative;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#ffffff;box-shadow:0 4px 18px rgba(7,29,65,0.16),0 1px 4px rgba(7,29,65,0.08);z-index:1';
                 logo.style.borderRadius = '50%';
                 logo.onerror = function () { logo.style.display = 'none'; };
                 brand.appendChild(logo);
                 var caption = document.createElement('p');
                 caption.setAttribute('data-ifrn-logout-caption', 'true');
                 caption.textContent = 'Saindo da conta…';
-                caption.style.cssText = 'margin:0;padding-inline:8px;font-size:1rem;font-weight:600;color:#333333';
+                caption.style.cssText = 'margin:0;padding-inline:8px;font-size:1rem;font-weight:400;color:#1d1d1d';
                 overlay.appendChild(brand);
                 overlay.appendChild(caption);
                 (document.body || document.documentElement).appendChild(overlay);
@@ -770,6 +770,86 @@ function patchNavigatorStoredParams(projectRoot = PROJECT_ROOT) {
     return nextNavigator !== prevNavigator || nextContents !== prevContents;
 }
 
+/** Corrige a troca de tipo de notificação (ngModelChange/CustomEvent) e o await em enableAll. */
+function patchNotificationSettingsTemplateSource(content) {
+    const eol = content.includes('\r\n') ? '\r\n' : '\n';
+    const normalized = content.replace(/\r\n/g, '\n');
+    const patchedTag = '<ion-select [(ngModel)]="currentProcessorName" (ngModelChange)="changeProcessor($event)" interface="popover">';
+    if (normalized.includes(patchedTag)) {
+        return content;
+    }
+    const originalTag = '<ion-select [(ngModel)]="currentProcessorName" (ionChange)="changeProcessor($event)" interface="popover">';
+    if (!normalized.includes(originalTag)) {
+        throw new Error('Não foi possível localizar o seletor de tipo de notificação em notifications/pages/settings/settings.html.');
+    }
+
+    return normalized.replace(originalTag, patchedTag).replace(/\n/g, eol);
+}
+
+function patchNotificationSettingsSource(content) {
+    const eol = content.includes('\r\n') ? '\r\n' : '\n';
+    let normalized = content.replace(/\r\n/g, '\n');
+
+    const patchedSignature = 'changeProcessor(nameOrEvent: string | CustomEvent<{ value?: string }>): void {';
+    if (!normalized.includes(patchedSignature)) {
+        const originalBlock = `    /**
+     * The selected processor was changed.
+     *
+     * @param name Name of the selected processor.
+     */
+    changeProcessor(name: string): void {
+        const processor = this.preferences?.processors.find((processor) => processor.name == name);`;
+        const patchedBlock = `    /**
+     * The selected processor was changed.
+     *
+     * @param nameOrEvent Name of the selected processor or Ionic select change event.
+     */
+    changeProcessor(nameOrEvent: string | CustomEvent<{ value?: string }>): void {
+        const name = typeof nameOrEvent === 'string' ? nameOrEvent : nameOrEvent?.detail?.value;
+        const processor = this.preferences?.processors.find((processor) => processor.name == name);`;
+        if (!normalized.includes(originalBlock)) {
+            throw new Error('Não foi possível localizar changeProcessor() em notifications/pages/settings/settings.ts.');
+        }
+        normalized = normalized.replace(originalBlock, patchedBlock);
+    }
+
+    const patchedEnableAll = 'await CoreUserPreferences.setPreferencesOnline([], !enable);';
+    if (!normalized.includes(patchedEnableAll)) {
+        const originalEnableAll = '            CoreUserPreferences.setPreferencesOnline([], !enable);';
+        if (!normalized.includes(originalEnableAll)) {
+            throw new Error('Não foi possível localizar setPreferencesOnline() em notifications/pages/settings/settings.ts.');
+        }
+        normalized = normalized.replace(originalEnableAll, `            ${patchedEnableAll}`);
+    }
+
+    return normalized.replace(/\n/g, eol);
+}
+
+function patchNotificationSettings(projectRoot = PROJECT_ROOT) {
+    const htmlPath = path.join(projectRoot, 'src/addons/notifications/pages/settings/settings.html');
+    const tsPath = path.join(projectRoot, 'src/addons/notifications/pages/settings/settings.ts');
+
+    const prevHtml = readFile(htmlPath);
+    const nextHtml = patchNotificationSettingsTemplateSource(prevHtml);
+    if (nextHtml !== prevHtml) {
+        writeFile(htmlPath, nextHtml);
+        console.log('✔ notifications settings.html — seletor de tipo usa ngModelChange');
+    } else {
+        console.log('• notifications settings.html já usa ngModelChange no seletor de tipo');
+    }
+
+    const prevTs = readFile(tsPath);
+    const nextTs = patchNotificationSettingsSource(prevTs);
+    if (nextTs !== prevTs) {
+        writeFile(tsPath, nextTs);
+        console.log('✔ notifications settings.ts — changeProcessor defensivo e await em enableAll aplicados');
+    } else {
+        console.log('• notifications settings.ts já possui changeProcessor defensivo e await em enableAll');
+    }
+
+    return nextHtml !== prevHtml || nextTs !== prevTs;
+}
+
 /** Evita acessar outlet.component quando o IonRouterOutlet foi desativado antes de activateEvents. */
 function patchTabsOutletActivation(projectRoot = PROJECT_ROOT) {
     const manifestPath = path.join(
@@ -820,6 +900,7 @@ function main() {
     patchLoadingAnimation(PROJECT_ROOT);
     console.log(menuChanged ? '✔ Menu IFRN registrado no curso nativo' : '• Menu IFRN do curso já estava atualizado');
     patchNavigatorStoredParams(PROJECT_ROOT);
+    patchNotificationSettings(PROJECT_ROOT);
     patchTabsOutletActivation(PROJECT_ROOT);
     patchP04SessionQuarantine(PROJECT_ROOT);
 
@@ -851,6 +932,11 @@ function patchNavigatorParamsOnly() {
     patchNavigatorStoredParams(PROJECT_ROOT);
 }
 
+function patchNotificationSettingsOnly() {
+    console.log('MoodleIFRN — aplicando somente a correção de preferências de notificação...\n');
+    patchNotificationSettings(PROJECT_ROOT);
+}
+
 function patchP04SessionOnly() {
     console.log('MoodleIFRN — aplicando somente o patch P0.4 de isolamento e quarentena de sessão...\n');
     patchMobileAuthCallback();
@@ -865,6 +951,8 @@ if (require.main === module) {
             patchCourseMenusOnly();
         } else if (process.argv.includes('--navigator-params-only')) {
             patchNavigatorParamsOnly();
+        } else if (process.argv.includes('--notification-settings-only')) {
+            patchNotificationSettingsOnly();
         } else if (process.argv.includes('--tabs-outlet-only')) {
             patchTabsOutletOnly();
         } else if (process.argv.includes('--p04-session-only')) {
@@ -882,4 +970,7 @@ module.exports = {
     patchNavigatorStoredParamsSource,
     patchCourseContentsGuardSource,
     patchNavigatorStoredParams,
+    patchNotificationSettingsTemplateSource,
+    patchNotificationSettingsSource,
+    patchNotificationSettings,
 };

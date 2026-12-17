@@ -1,6 +1,7 @@
 import {
     AfterViewInit,
     ApplicationRef,
+    ChangeDetectorRef,
     Component,
     ComponentRef,
     ElementRef,
@@ -43,7 +44,11 @@ import {
 import { ADDONS_BADGES_USER_MENU_FEATURE_NAME } from '@addons/badges/constants';
 import { IfrnCalendarNavigationService } from '../academic-calendar/calendar-navigation.service';
 import { MoodleSiteService } from '../services_mobile/moodle-site.service';
-import { SuapProfileBrowserService } from '../services_mobile/suap-profile-browser.service';
+import {
+    type InternalBrowserPage,
+    SUAP_PROFILE_PAGE,
+    SuapProfileBrowserService,
+} from '../services_mobile/suap-profile-browser.service';
 import { getPainelHelpLink, PAINEL_HELP_LINKS, type PainelHelpLinkId } from '../services_mobile/painel-help-links';
 import { readOAuthProfile } from '../mobilemoodle/core_mobile/oauth-profile';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
@@ -56,101 +61,43 @@ import {
 import { IfrnA11yBoolKey, IfrnCourseAccessibilityService } from './course-accessibility';
 import { IfrnCourseBreadcrumbBarComponent } from './course-breadcrumb-bar';
 import { IfrnCourseGradesReportComponent, type IfrnGradesReportMode } from './course-grades-report';
+import { IfrnCourseLoadingComponent } from './ifrn-course-loading.component';
 
 export const IFRN_OPEN_COURSE_MENU_EVENT = 'ifrn:course-menu-open';
 export const IFRN_OPEN_COURSE_SUMMARY_EVENT = 'ifrn:course-open-summary';
 export const IFRN_OPEN_COURSE_HELP_EVENT = 'ifrn:course-open-help';
 
 export interface CourseSubheadersScrollState {
+    offset: number;
     hidden: boolean;
-    lastScrollTop: number;
-    accumulatedDelta: number;
-    lockUntil: number;
 }
 
 /**
- * Máquina de estados pura para ocultar o banner da disciplina e a barra de abas ao rolar para baixo
- * e restaurá-los ao rolar para cima, mantendo apenas cabeçalho + breadcrumb fixos no topo e sem
- * jamais chamar `scrollToPoint` (zero puxão automático).
+ * Calcula o deslocamento 1:1 do banner da disciplina + barra de abas em relação ao `scrollTop`.
+ * Banner e abas ficam ancorados no topo da página: acompanham a rolagem para cima ao descer,
+ * não reaparecem ao rolar para cima no meio da página (zero transição / zero reflow) e só
+ * voltam a aparecer quando a rolagem retorna ao topo.
+ *
+ * @param params Parâmetros atuais de rolagem e altura total do bloco superior.
+ * @param params.scrollTop Posição vertical atual da rolagem em pixels.
+ * @param params.subheadersHeight Soma das alturas do banner da disciplina e da barra de abas.
+ * @returns Estado calculado contendo deslocamento em pixels e se o bloco saiu totalmente da tela.
  */
-export function computeNextCourseSubheadersState(
-    state: CourseSubheadersScrollState,
-    params: {
-        scrollTop: number;
-        maxScrollTop: number;
-        collapsibleHeight: number;
-        now: number;
-    },
-): { nextState: CourseSubheadersScrollState; changed: boolean } {
+export function computeCourseSubheadersScrollState(params: {
+    scrollTop: number;
+    subheadersHeight: number;
+}): CourseSubheadersScrollState {
     const scrollTop = Math.max(0, Number.isFinite(params.scrollTop) ? params.scrollTop : 0);
-    const maxScrollTop = Math.max(0, Number.isFinite(params.maxScrollTop) ? params.maxScrollTop : 0);
-    const collapsibleHeight = Math.max(0, Number.isFinite(params.collapsibleHeight) ? params.collapsibleHeight : 0);
-
-    if (params.now < state.lockUntil) {
-        return {
-            nextState: {
-                ...state,
-                lastScrollTop: scrollTop,
-                accumulatedDelta: 0,
-            },
-            changed: false,
-        };
+    const subheadersHeight = Math.max(0, Number.isFinite(params.subheadersHeight) ? params.subheadersHeight : 0);
+    if (subheadersHeight <= 0) {
+        return { offset: 0, hidden: false };
     }
 
-    if (scrollTop <= 10) {
-        const changed = state.hidden;
-
-        return {
-            nextState: {
-                hidden: false,
-                lastScrollTop: scrollTop,
-                accumulatedDelta: 0,
-                lockUntil: changed ? params.now + 260 : state.lockUntil,
-            },
-            changed,
-        };
-    }
-
-    const delta = scrollTop - state.lastScrollTop;
-    if (Math.abs(delta) < 1) {
-        return { nextState: state, changed: false };
-    }
-
-    const sameDirection = (delta > 0 && state.accumulatedDelta >= 0) || (delta < 0 && state.accumulatedDelta <= 0);
-    const accumulatedDelta = sameDirection ? state.accumulatedDelta + delta : delta;
-
-    const minScrollableRoom = Math.max(180, collapsibleHeight + 72);
-    if (!state.hidden && scrollTop >= 56 && accumulatedDelta >= 24 && maxScrollTop >= minScrollableRoom) {
-        return {
-            nextState: {
-                hidden: true,
-                lastScrollTop: scrollTop,
-                accumulatedDelta: 0,
-                lockUntil: params.now + 260,
-            },
-            changed: true,
-        };
-    }
-
-    if (state.hidden && accumulatedDelta <= -20) {
-        return {
-            nextState: {
-                hidden: false,
-                lastScrollTop: scrollTop,
-                accumulatedDelta: 0,
-                lockUntil: params.now + 260,
-            },
-            changed: true,
-        };
-    }
+    const offset = Math.min(scrollTop, subheadersHeight);
 
     return {
-        nextState: {
-            ...state,
-            lastScrollTop: scrollTop,
-            accumulatedDelta,
-        },
-        changed: false,
+        offset,
+        hidden: offset >= subheadersHeight,
     };
 }
 
@@ -167,7 +114,7 @@ interface A11yToggle {
 @Component({
     selector: 'ifrn-course-header',
     standalone: true,
-    imports: [CoreSharedModule, IfrnCourseBreadcrumbBarComponent],
+    imports: [CoreSharedModule, IfrnCourseBreadcrumbBarComponent, IfrnCourseLoadingComponent],
     providers: [IfrnCalendarNavigationService],
     templateUrl: './course-header.html',
     styleUrls: ['./course-header.scss'],
@@ -190,6 +137,8 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     a11yOpen = false;
     helpOpen = false;
     fallbackMenuOpen = false;
+    internalPageScreenOpen = false;
+    internalPageTitle = '';
     hasVisibleBlocks = false;
     forumSearchEnabled = false;
     busy = false;
@@ -198,6 +147,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     userPhoto = '';
     currentLanguage: IfrnSupportedLanguage = 'pt-br';
 
+    readonly showLanguagePreferences = false;
     readonly supportedLanguages = IFRN_SUPPORTED_LANGUAGES;
 
     readonly helpLinks = Object.entries(PAINEL_HELP_LINKS).map(([id, page]) => ({
@@ -221,24 +171,35 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     ];
 
     private destroyed = false;
+    private internalPageInBrowser = false;
     private blocksCheckSeq = 0;
     private forumSearchCheckSeq = 0;
     private routerEventsSub?: Subscription;
     private tabsMutationObserver?: MutationObserver;
+    private tabsBarMutationObserver?: MutationObserver;
     private collapsibleStabilityRafId: number | null = null;
     private gradesReportRef?: ComponentRef<IfrnCourseGradesReportComponent>;
     private gradesReportHostEl?: HTMLElement;
     private gradesReportPageEl?: HTMLElement;
     private trackedScrollContent?: HTMLIonContentElement;
     private trackedScrollEl?: HTMLElement;
-    private trackedScrollListener?: EventListener;
-    private subheadersScrollState: CourseSubheadersScrollState = {
-        hidden: false,
-        lastScrollTop: 0,
-        accumulatedDelta: 0,
-        lockUntil: 0,
-    };
+    private trackedNativeScrollListener?: EventListener;
+    private trackedIonScrollListener?: EventListener;
+    private trackedCoursePage?: HTMLElement;
+    private trackedBannerEl?: HTMLElement;
+    private trackedTabsBarEl?: HTMLElement;
+    private subheadersResizeObserver?: ResizeObserver;
+    private observedResizeEls = new Set<Element>();
+    private cachedAppbarHeight = 0;
+    private cachedBannerHeight = 0;
+    private cachedSubheadersHeight = 0;
+    private lastSubheadersOffset = -1;
+    private lastSubheadersHidden = false;
+    private lastActiveTabPage?: HTMLElement;
+    private lastActiveTabIndex = -1;
+    private tabTransitionTimer?: ReturnType<typeof setTimeout>;
     private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
+    private readonly cdr = inject(ChangeDetectorRef, { optional: true });
     private readonly router = inject(Router, { optional: true });
     private readonly appRef = inject(ApplicationRef, { optional: true });
     private readonly environmentInjector = inject(EnvironmentInjector, { optional: true });
@@ -385,6 +346,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
                 this.collapsibleStabilityRafId = null;
                 if (!this.destroyed && this.visible) {
                     this.disableNativeCollapsibleScroll();
+                    this.syncContentsTabLabel();
                     this.syncGradesReportSwitcher();
                     this.syncActiveTabScrollTracking();
                 }
@@ -392,6 +354,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         }
         if (!this.moduleContext) {
             this.setupGradesReportObserver();
+            this.syncContentsTabLabel();
             this.syncGradesReportSwitcher();
             this.syncActiveTabScrollTracking();
         }
@@ -401,6 +364,8 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         if (changes['courseId']) {
             this.hasVisibleBlocks = false;
             this.blocksCheckSeq++;
+            this.lastActiveTabPage = undefined;
+            this.lastActiveTabIndex = -1;
             this.refreshUserIdentity();
             if (this.gradesReportRef) {
                 this.gradesReportRef.instance.courseId = this.courseId;
@@ -411,6 +376,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
                 void this.refreshVisibleBlocks();
                 this.disableNativeCollapsibleScroll();
                 if (!this.moduleContext) {
+                    this.syncContentsTabLabel();
                     this.syncGradesReportSwitcher();
                     this.syncActiveTabScrollTracking();
                 }
@@ -432,20 +398,37 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
             window.cancelAnimationFrame(this.collapsibleStabilityRafId);
             this.collapsibleStabilityRafId = null;
         }
+        if (this.tabTransitionTimer !== undefined) {
+            clearTimeout(this.tabTransitionTimer);
+            this.tabTransitionTimer = undefined;
+        }
         this.routerEventsSub?.unsubscribe();
         this.routerEventsSub = undefined;
         this.tabsMutationObserver?.disconnect();
         this.tabsMutationObserver = undefined;
+        this.tabsBarMutationObserver?.disconnect();
+        this.tabsBarMutationObserver = undefined;
+        this.subheadersResizeObserver?.disconnect();
+        this.subheadersResizeObserver = undefined;
+        this.observedResizeEls.clear();
+        this.lastActiveTabPage = undefined;
+        this.lastActiveTabIndex = -1;
         this.detachActiveTabScrollTracking();
         this.destroyGradesReportSwitcher();
         if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
             window.removeEventListener(IFRN_OPEN_COURSE_SUMMARY_EVENT, this.onSummaryRequest);
             window.removeEventListener(IFRN_OPEN_COURSE_HELP_EVENT, this.onHelpRequest);
         }
+        if (this.internalPageScreenOpen || this.internalPageInBrowser) {
+            this.suapProfileBrowser.close?.();
+        }
         this.profileOpen = false;
         this.a11yOpen = false;
         this.helpOpen = false;
         this.fallbackMenuOpen = false;
+        this.internalPageScreenOpen = false;
+        this.internalPageInBrowser = false;
+        this.internalPageTitle = '';
     }
 
     /**
@@ -481,7 +464,9 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         if (!this.routerEventsSub && this.router?.events) {
             this.routerEventsSub = this.router.events.subscribe(event => {
                 if (!this.destroyed && event instanceof NavigationEnd) {
+                    this.fallbackMenuOpen = false;
                     this.disableNativeCollapsibleScroll();
+                    this.syncContentsTabLabel();
                     this.syncGradesReportSwitcher();
                     this.syncActiveTabScrollTracking();
                 }
@@ -494,6 +479,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         if (!this.tabsMutationObserver && outletEl && typeof MutationObserver === 'function') {
             this.tabsMutationObserver = new MutationObserver(() => {
                 if (!this.destroyed) {
+                    this.syncContentsTabLabel();
                     this.syncGradesReportSwitcher();
                     this.syncActiveTabScrollTracking();
                 }
@@ -505,11 +491,228 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
                 attributeFilter: ['class'],
             });
         }
+
+        const tabsBarEl = pageEl?.querySelector<HTMLElement>('core-tabs-outlet .core-tabs-bar');
+        if (!this.tabsBarMutationObserver && tabsBarEl && typeof MutationObserver === 'function') {
+            this.tabsBarMutationObserver = new MutationObserver(() => {
+                if (!this.destroyed) {
+                    this.syncContentsTabLabel();
+                    if (pageEl) {
+                        this.measureCourseSubheaders(pageEl);
+                    }
+                }
+            });
+            this.tabsBarMutationObserver.observe(tabsBarEl, {
+                childList: true,
+                subtree: true,
+                characterData: true,
+                attributes: true,
+                attributeFilter: ['hidden'],
+            });
+        }
     }
 
     /**
-     * Observa passivamente `ionScroll` da aba ativa do curso para recolher banner + abas
-     * ao rolar para baixo e restaurá-los ao rolar para cima, deixando fixos apenas cabeçalho e breadcrumb.
+     * Mantém o rótulo da primeira aba do curso (ao lado de Participantes) como "Conteúdo"
+     * em português ("Content" em inglês), sem alterar globalmente a chave `core.course`
+     * usada em outras telas nativas (como Calendário).
+     */
+    syncContentsTabLabel(): void {
+        if (this.destroyed || this.moduleContext || !this.visible) {
+            return;
+        }
+        const hostEl = this.hostRef?.nativeElement;
+        const coursePage = hostEl?.closest<HTMLElement>('page-core-course-index');
+        if (!coursePage || typeof coursePage.querySelectorAll !== 'function') {
+            return;
+        }
+
+        const targetLabel = getIfrnCurrentLanguage() === 'en' ? 'Content' : 'Conteúdo';
+        const buttons = Array.from(coursePage.querySelectorAll('.core-tabs-bar ion-tab-button'));
+        for (const button of buttons) {
+            const tabAttr = (button.getAttribute('tab') || '').trim().toLowerCase();
+            const heading = button.querySelector<HTMLElement>('ion-label h2, h2');
+            if (!heading) {
+                continue;
+            }
+            const currentText = (heading.textContent || '').trim();
+            const isContentsTab = tabAttr === 'contents' || tabAttr.endsWith('/contents')
+                || currentText.toLowerCase() === 'curso' || currentText.toLowerCase() === 'course';
+            if (!isContentsTab) {
+                continue;
+            }
+            if (currentText !== targetLabel) {
+                heading.textContent = targetLabel;
+            }
+            break;
+        }
+    }
+
+    /**
+     * Aplica transição direcional suave (slide + fade) ao alternar entre abas do curso.
+     *
+     * @param coursePage Elemento raiz da página do curso.
+     * @param activeTabPage Elemento da aba recém-ativada.
+     */
+    private animateCourseTabEntrance(coursePage: HTMLElement, activeTabPage: HTMLElement): void {
+        const slides = typeof coursePage.querySelectorAll === 'function'
+            ? Array.from(coursePage.querySelectorAll('.core-tabs-bar swiper-slide:not(.hidden)'))
+            : [];
+        const nextIndex = slides.findIndex(slide =>
+            slide.classList.contains('selected') || slide.getAttribute('aria-selected') === 'true');
+
+        const previousPage = this.lastActiveTabPage;
+        const previousIndex = this.lastActiveTabIndex;
+        this.lastActiveTabPage = activeTabPage;
+        if (nextIndex >= 0) {
+            this.lastActiveTabIndex = nextIndex;
+        }
+
+        if (!previousPage || previousPage === activeTabPage) {
+            return;
+        }
+
+        const reducedMotion = this.a11y.isEnabled('stop_animations')
+            || (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+                && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (reducedMotion) {
+            return;
+        }
+
+        const enterClass = nextIndex >= 0 && previousIndex >= 0 && nextIndex !== previousIndex
+            ? (nextIndex > previousIndex ? 'ifrn-tab-enter-from-right' : 'ifrn-tab-enter-from-left')
+            : 'ifrn-tab-enter-fade';
+
+        activeTabPage.classList.remove('ifrn-tab-enter-from-right', 'ifrn-tab-enter-from-left', 'ifrn-tab-enter-fade');
+        activeTabPage.classList.add(enterClass);
+
+        const clearClasses = (): void => {
+            activeTabPage.classList.remove('ifrn-tab-enter-from-right', 'ifrn-tab-enter-from-left', 'ifrn-tab-enter-fade');
+        };
+        if (typeof activeTabPage.addEventListener === 'function') {
+            activeTabPage.addEventListener('animationend', clearClasses, { once: true });
+        }
+        if (this.tabTransitionTimer !== undefined) {
+            clearTimeout(this.tabTransitionTimer);
+        }
+        this.tabTransitionTimer = setTimeout(() => {
+            this.tabTransitionTimer = undefined;
+            clearClasses();
+        }, 280);
+    }
+
+    /**
+     * Mede as alturas do cabeçalho fixo, do banner da disciplina e da barra de abas para
+     * posicionar banner + abas ancorados no topo da rolagem sem jamais alterar layout durante o scroll.
+     *
+     * @param coursePage Elemento raiz `page-core-course-index`.
+     */
+    private measureCourseSubheaders(coursePage: HTMLElement): void {
+        const headerEl = coursePage.querySelector<HTMLElement>(':scope > ion-header');
+        const bannerEl = coursePage.querySelector<HTMLElement>(':scope > .core-course-header');
+        const tabsBarEl = coursePage.querySelector<HTMLElement>('.core-tabs-bar');
+
+        this.trackedCoursePage = coursePage;
+        this.trackedBannerEl = bannerEl ?? undefined;
+        this.trackedTabsBarEl = tabsBarEl ?? undefined;
+
+        if (typeof ResizeObserver === 'function') {
+            if (!this.subheadersResizeObserver) {
+                this.subheadersResizeObserver = new ResizeObserver(() => {
+                    if (!this.destroyed && this.trackedCoursePage) {
+                        this.measureCourseSubheaders(this.trackedCoursePage);
+                    }
+                });
+            }
+            for (const el of [headerEl, bannerEl, tabsBarEl]) {
+                if (el && !this.observedResizeEls.has(el)) {
+                    this.subheadersResizeObserver.observe(el);
+                    this.observedResizeEls.add(el);
+                }
+            }
+        }
+
+        const appbarHeight = Math.round(headerEl?.offsetHeight || 0);
+        const bannerHeight = Math.round(bannerEl?.offsetHeight || 0);
+        const tabsVisible = !!tabsBarEl && !tabsBarEl.hidden;
+        const tabsHeight = tabsVisible ? Math.round(tabsBarEl.offsetHeight || 0) : 0;
+        const subheadersHeight = bannerHeight + tabsHeight;
+
+        const ready = appbarHeight > 0 && bannerHeight > 0;
+        const dimensionsChanged = appbarHeight !== this.cachedAppbarHeight
+            || bannerHeight !== this.cachedBannerHeight
+            || subheadersHeight !== this.cachedSubheadersHeight;
+
+        this.cachedAppbarHeight = appbarHeight;
+        this.cachedBannerHeight = bannerHeight;
+        this.cachedSubheadersHeight = subheadersHeight;
+
+        if (ready) {
+            if (dimensionsChanged && coursePage.style && typeof coursePage.style.setProperty === 'function') {
+                coursePage.style.setProperty('--ifrn-course-appbar-height', `${appbarHeight}px`);
+                coursePage.style.setProperty('--ifrn-course-banner-height', `${bannerHeight}px`);
+                coursePage.style.setProperty('--ifrn-course-subheaders-height', `${subheadersHeight}px`);
+            }
+            coursePage.classList.add('ifrn-course-subheaders-scroll-linked');
+            const currentScrollTop = Math.max(0, this.trackedScrollEl?.scrollTop ?? 0);
+            this.applyCourseSubheadersScrollTop(coursePage, currentScrollTop, dimensionsChanged);
+        } else {
+            coursePage.classList.remove('ifrn-course-subheaders-scroll-linked', 'ifrn-course-subheaders-hidden');
+            this.resetSubheadersTransform();
+        }
+    }
+
+    /**
+     * Aplica o deslocamento GPU (`translate3d`) 1:1 sem tocar em propriedades de layout.
+     * Quando a rolagem está abaixo de `subheadersHeight` (descendo ou subindo no meio da página),
+     * não executa nenhuma escrita no DOM.
+     *
+     * @param coursePage Elemento raiz `page-core-course-index`.
+     * @param scrollTop Posição vertical atual da rolagem em pixels.
+     * @param force Força atualização mesmo se o valor calculado coincidir com o anterior.
+     */
+    private applyCourseSubheadersScrollTop(coursePage: HTMLElement, scrollTop: number, force = false): void {
+        const state = computeCourseSubheadersScrollState({
+            scrollTop,
+            subheadersHeight: this.cachedSubheadersHeight,
+        });
+        const offset = Math.round(state.offset * 2) / 2;
+
+        if (!force && offset === this.lastSubheadersOffset && state.hidden === this.lastSubheadersHidden) {
+            return;
+        }
+
+        if (force || offset !== this.lastSubheadersOffset) {
+            const transformValue = offset > 0 ? `translate3d(0, ${-offset}px, 0)` : 'translate3d(0, 0, 0)';
+            if (this.trackedBannerEl?.style) {
+                this.trackedBannerEl.style.transform = transformValue;
+            }
+            if (this.trackedTabsBarEl?.style) {
+                this.trackedTabsBarEl.style.transform = transformValue;
+            }
+            this.lastSubheadersOffset = offset;
+        }
+
+        if (force || state.hidden !== this.lastSubheadersHidden) {
+            coursePage.classList.toggle('ifrn-course-subheaders-hidden', state.hidden);
+            this.lastSubheadersHidden = state.hidden;
+        }
+    }
+
+    private resetSubheadersTransform(): void {
+        if (this.trackedBannerEl?.style) {
+            this.trackedBannerEl.style.transform = '';
+        }
+        if (this.trackedTabsBarEl?.style) {
+            this.trackedTabsBarEl.style.transform = '';
+        }
+        this.lastSubheadersOffset = -1;
+        this.lastSubheadersHidden = false;
+    }
+
+    /**
+     * Observa passivamente a rolagem nativa da aba ativa do curso para deslizar banner + abas
+     * 1:1 com o topo da página (sem reaparecer no meio da rolagem e sem transição de altura/reflow).
      */
     syncActiveTabScrollTracking(): void {
         if (this.destroyed || this.moduleContext || !this.visible) {
@@ -522,86 +725,100 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
             return;
         }
 
+        this.measureCourseSubheaders(coursePage);
+
         const activeTabPage = coursePage.querySelector<HTMLElement>(
             'core-tabs-outlet ion-router-outlet > .ion-page:not(.ion-page-hidden)',
         );
-        const contentEl = activeTabPage?.querySelector<HTMLIonContentElement>(':scope > ion-content') ?? null;
+        if (activeTabPage) {
+            this.animateCourseTabEntrance(coursePage, activeTabPage);
+        }
+
+        const contentEl = activeTabPage?.querySelector<HTMLIonContentElement>('core-split-view > ion-content.menu')
+            ?? activeTabPage?.querySelector<HTMLIonContentElement>(':scope > ion-content')
+            ?? null;
 
         if (!contentEl) {
             return;
         }
 
         if (this.trackedScrollContent === contentEl) {
+            if (this.trackedScrollEl) {
+                this.applyCourseSubheadersScrollTop(coursePage, this.trackedScrollEl.scrollTop);
+            }
+
             return;
         }
 
         this.detachActiveTabScrollTracking();
-        this.subheadersScrollState = {
-            hidden: false,
-            lastScrollTop: 0,
-            accumulatedDelta: 0,
-            lockUntil: 0,
-        };
-        coursePage.classList.remove('ifrn-course-subheaders-hidden');
-
-        contentEl.scrollEvents = true;
         this.trackedScrollContent = contentEl;
         this.trackedScrollEl = undefined;
+        this.applyCourseSubheadersScrollTop(coursePage, 0, true);
+
+        const attachIonScrollFallback = (): void => {
+            if (this.destroyed || this.trackedScrollContent !== contentEl || this.trackedIonScrollListener) {
+                return;
+            }
+            contentEl.scrollEvents = true;
+            const ionListener: EventListener = (event: Event) => {
+                if (this.destroyed || this.trackedScrollContent !== contentEl) {
+                    return;
+                }
+                const detail = (event as CustomEvent<{ scrollTop?: number }>).detail;
+                const scrollTop = typeof detail?.scrollTop === 'number'
+                    ? detail.scrollTop
+                    : (this.trackedScrollEl?.scrollTop ?? 0);
+                this.applyCourseSubheadersScrollTop(coursePage, scrollTop);
+            };
+            this.trackedIonScrollListener = ionListener;
+            contentEl.addEventListener('ionScroll', ionListener);
+        };
 
         if (typeof contentEl.getScrollElement === 'function') {
             void contentEl.getScrollElement().then((scrollEl) => {
-                if (!this.destroyed && this.trackedScrollContent === contentEl) {
-                    this.trackedScrollEl = scrollEl;
-                    this.subheadersScrollState.lastScrollTop = Math.max(0, scrollEl?.scrollTop ?? 0);
+                if (this.destroyed || this.trackedScrollContent !== contentEl) {
+                    return undefined;
                 }
-            }).catch(() => undefined);
-        }
+                if (!scrollEl || typeof scrollEl.addEventListener !== 'function') {
+                    attachIonScrollFallback();
 
-        const listener: EventListener = (event: Event) => {
-            if (this.destroyed || this.trackedScrollContent !== contentEl) {
-                return;
-            }
-            const detail = (event as CustomEvent<{ scrollTop?: number }>).detail;
-            const scrollEl = this.trackedScrollEl;
-            const scrollTop = typeof detail?.scrollTop === 'number'
-                ? detail.scrollTop
-                : (scrollEl?.scrollTop ?? 0);
-            const maxScrollTop = scrollEl
-                ? Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight)
-                : 0;
-            const bannerEl = coursePage.querySelector<HTMLElement>(':scope > .core-course-header');
-            const tabsBarEl = coursePage.querySelector<HTMLElement>('.core-tabs-bar');
-            const collapsibleHeight = (bannerEl?.offsetHeight || 100) + (tabsBarEl?.offsetHeight || 48);
+                    return undefined;
+                }
+                this.trackedScrollEl = scrollEl;
+                const nativeListener: EventListener = () => {
+                    if (this.destroyed || this.trackedScrollEl !== scrollEl) {
+                        return;
+                    }
+                    this.applyCourseSubheadersScrollTop(coursePage, scrollEl.scrollTop);
+                };
+                this.trackedNativeScrollListener = nativeListener;
+                scrollEl.addEventListener('scroll', nativeListener, { passive: true });
+                this.applyCourseSubheadersScrollTop(coursePage, scrollEl.scrollTop, true);
 
-            const { nextState, changed } = computeNextCourseSubheadersState(this.subheadersScrollState, {
-                scrollTop,
-                maxScrollTop,
-                collapsibleHeight,
-                now: typeof performance !== 'undefined' && typeof performance.now === 'function'
-                    ? performance.now()
-                    : Date.now(),
+                return undefined;
+            }).catch(() => {
+                attachIonScrollFallback();
             });
-            this.subheadersScrollState = nextState;
-            if (changed) {
-                coursePage.classList.toggle('ifrn-course-subheaders-hidden', nextState.hidden);
-            }
-        };
-
-        this.trackedScrollListener = listener;
-        contentEl.addEventListener('ionScroll', listener);
+        } else {
+            attachIonScrollFallback();
+        }
     }
 
     private detachActiveTabScrollTracking(): void {
-        if (this.trackedScrollContent && this.trackedScrollListener) {
-            this.trackedScrollContent.removeEventListener('ionScroll', this.trackedScrollListener);
+        if (this.trackedScrollEl && this.trackedNativeScrollListener) {
+            this.trackedScrollEl.removeEventListener('scroll', this.trackedNativeScrollListener);
+        }
+        if (this.trackedScrollContent && this.trackedIonScrollListener) {
+            this.trackedScrollContent.removeEventListener('ionScroll', this.trackedIonScrollListener);
         }
         this.trackedScrollContent = undefined;
         this.trackedScrollEl = undefined;
-        this.trackedScrollListener = undefined;
+        this.trackedNativeScrollListener = undefined;
+        this.trackedIonScrollListener = undefined;
 
-        const hostEl = this.hostRef?.nativeElement;
-        const coursePage = hostEl?.closest<HTMLElement>('page-core-course-index');
+        const coursePage = this.trackedCoursePage ?? this.hostRef?.nativeElement?.closest<HTMLElement>('page-core-course-index');
         coursePage?.classList.remove('ifrn-course-subheaders-hidden');
+        this.resetSubheadersTransform();
     }
 
     /**
@@ -711,6 +928,8 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         if (!this.visible || this.busy) {
             return;
         }
+        this.a11yOpen = false;
+        this.profileOpen = false;
 
         if (!this.moduleContext && typeof window !== 'undefined' && typeof CustomEvent === 'function' && this.courseId > 0) {
             const event = new CustomEvent(IFRN_OPEN_COURSE_MENU_EVENT, {
@@ -723,7 +942,12 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
             }
         }
 
+        if (this.fallbackMenuOpen) {
+            this.fallbackMenuOpen = false;
+            this.cdr?.detectChanges?.();
+        }
         this.fallbackMenuOpen = true;
+        this.cdr?.markForCheck?.();
         void this.refreshVisibleBlocks();
         if (this.moduleContext && this.module?.modname === 'forum') {
             void this.refreshForumSearchAvailability();
@@ -854,6 +1078,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         try {
             await setIfrnUserLanguage(language);
             this.currentLanguage = language;
+            this.syncContentsTabLabel();
             this.profileView = 'preferences';
         } catch (error) {
             if (!this.destroyed) {
@@ -992,7 +1217,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     }
 
     openHelpLink(id: PainelHelpLinkId): void {
-        if (this.busy) {
+        if (this.busy || this.internalPageScreenOpen || this.internalPageInBrowser) {
             return;
         }
         const page = getPainelHelpLink(id);
@@ -1000,23 +1225,69 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
             return;
         }
         this.helpOpen = false;
+        this.openInternalBrowserPage(page, 'Não foi possível abrir o link de ajuda.');
+    }
+
+    closeInternalPageScreen(): void {
+        this.suapProfileBrowser.close?.();
+        this.internalPageScreenOpen = false;
+        this.internalPageInBrowser = false;
+        this.internalPageTitle = '';
+        this.busy = false;
+    }
+
+    onInternalPageScreenDismiss(): void {
+        if (this.internalPageInBrowser) {
+            return;
+        }
+        this.closeInternalPageScreen();
+    }
+
+    /**
+     * Abre páginas internas autorizadas (Ajuda e Perfil SUAP) com tela de carregamento
+     * institucional cancelável até o destino real concluir o carregamento no InAppBrowser.
+     *
+     * @param page Configuração local da página autorizada.
+     * @param fallbackError Mensagem padrão em caso de erro de carregamento.
+     */
+    private openInternalBrowserPage(page: InternalBrowserPage, fallbackError: string): void {
+        this.internalPageTitle = page.title;
+        this.internalPageScreenOpen = true;
+        this.internalPageInBrowser = false;
         this.busy = true;
-        this.suapProfileBrowser.openPage(page, {
+        this.cdr?.markForCheck?.();
+
+        const handlers = {
             onReady: () => {
-                this.busy = false;
+                if (this.destroyed) {
+                    return;
+                }
+                // Mantém o modal de carregamento sob a janela nativa do InAppBrowser até onExit.
+                this.internalPageInBrowser = true;
+                this.cdr?.markForCheck?.();
             },
             onError: (message: string) => {
                 this.busy = false;
+                this.internalPageInBrowser = false;
+                this.internalPageScreenOpen = false;
+                this.cdr?.markForCheck?.();
                 if (!this.destroyed) {
-                    void CoreAlerts.showError(
-                        formatIfrnErrorMessage(message, 'Não foi possível abrir o link de ajuda.'),
-                    );
+                    void CoreAlerts.showError(formatIfrnErrorMessage(message, fallbackError));
                 }
             },
             onExit: () => {
                 this.busy = false;
+                this.internalPageInBrowser = false;
+                this.internalPageScreenOpen = false;
+                this.cdr?.markForCheck?.();
             },
-        });
+        };
+
+        if (page === SUAP_PROFILE_PAGE && typeof this.suapProfileBrowser.open === 'function') {
+            this.suapProfileBrowser.open(handlers);
+        } else {
+            this.suapProfileBrowser.openPage(page, handlers);
+        }
     }
 
     closeFallbackMenu(): void {
@@ -1360,27 +1631,11 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
     }
 
     openSuapProfile(): void {
-        if (this.busy) {
+        if (this.busy || this.internalPageScreenOpen || this.internalPageInBrowser) {
             return;
         }
         this.profileOpen = false;
-        this.busy = true;
-        this.suapProfileBrowser.open({
-            onReady: () => {
-                this.busy = false;
-            },
-            onError: (message: string) => {
-                this.busy = false;
-                if (!this.destroyed) {
-                    void CoreAlerts.showError(
-                        formatIfrnErrorMessage(message, 'Não foi possível abrir o perfil no SUAP.'),
-                    );
-                }
-            },
-            onExit: () => {
-                this.busy = false;
-            },
-        });
+        this.openInternalBrowserPage(SUAP_PROFILE_PAGE, 'Não foi possível abrir o perfil no SUAP.');
     }
 
     async logout(): Promise<void> {

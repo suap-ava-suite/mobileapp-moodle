@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnDestroy, SimpleChanges, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, Input, OnChanges, OnDestroy, SimpleChanges, inject } from '@angular/core';
 import { createAnimation, type Animation } from '@ionic/core';
 
 import { CoreSharedModule } from '@/core/shared.module';
@@ -86,12 +86,21 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
     private verifiedHasBlocks?: boolean;
     private blocksCheckSeq = 0;
     private readonly calendar = inject(IfrnCalendarNavigationService);
+    private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
+    private readonly cdr = inject(ChangeDetectorRef, { optional: true });
     private readonly onHeaderMenuRequest = (event: Event): void => {
         const detail = (event as CustomEvent<{ courseId?: number }>).detail;
-        if (detail?.courseId !== this.courseId || !this.visible || this.destroyed) {
+        if (detail?.courseId !== this.courseId || !this.visible || this.destroyed || this.busy
+            || !this.isHostPageActive() || !CoreSites.getCurrentSite()) {
             return;
         }
         event.preventDefault();
+        if (this.menuOpen) {
+            // Se o usuário conseguiu tocar no botão ⋮ com menuOpen=true, o estado ficou dessincronizado:
+            // força ciclo limpo false -> true para o ion-modal reabrir imediatamente.
+            this.menuOpen = false;
+            this.cdr?.detectChanges?.();
+        }
         void this.openMenu();
     };
 
@@ -186,7 +195,36 @@ export class IfrnCourseMenuComponent implements OnChanges, OnDestroy {
         this.environment = new URL(site.getURL()).hostname;
         this.pendingAction = undefined;
         this.menuOpen = true;
+        this.cdr?.markForCheck?.();
         void this.refreshVisibleBlocks();
+    }
+
+    /**
+     * Confirma que a aba/página hospedeira deste menu está realmente ativa e visível.
+     * Evita que um `ifrn-course-menu` em cache (`.ion-page-hidden`, ex.: aba Conteúdo oculta
+     * enquanto o estudante está em Notas/Participantes/Competências) intercepte o clique em ⋮.
+     *
+     * @returns Verdadeiro quando o elemento hospedeiro está conectado e sem página ancestral oculta.
+     */
+    private isHostPageActive(): boolean {
+        const el = this.hostRef?.nativeElement;
+        if (!el) {
+            return true;
+        }
+        if (el.isConnected === false) {
+            return false;
+        }
+        if (typeof el.closest === 'function') {
+            let page = el.closest<HTMLElement>('.ion-page');
+            while (page) {
+                if (page.classList.contains('ion-page-hidden') || page.getAttribute('aria-hidden') === 'true') {
+                    return false;
+                }
+                page = page.parentElement?.closest<HTMLElement>('.ion-page') ?? null;
+            }
+        }
+
+        return true;
     }
 
     private async refreshVisibleBlocks(): Promise<void> {

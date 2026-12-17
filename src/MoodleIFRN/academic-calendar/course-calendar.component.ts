@@ -76,6 +76,13 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
     readonly isOnline = CoreNetwork.onlineSignal;
 
     readonly monthLabel = computed(() => calendarMonthLabel(this.selection()));
+    readonly monthTitle = computed(() => {
+        const label = this.monthLabel();
+        const name = label.split(/\s+de\s+/i)[0] || label;
+
+        return name ? name.charAt(0).toUpperCase() + name.slice(1) : label;
+    });
+
     readonly dayLabel = computed(() => calendarDayLabel(this.selection()));
     readonly selectedCourseKey = computed(() => {
         const { courseId, siteId } = this.selection();
@@ -253,6 +260,31 @@ export class IfrnCourseCalendarComponent implements OnInit, OnDestroy {
 
     dateLabel(day: number): string {
         return calendarDayLabel({ ...this.selection(), day });
+    }
+
+    weekdayInitial(short: string): string {
+        const trimmed = (short || '').trim();
+
+        return trimmed ? trimmed.charAt(0).toUpperCase() : '';
+    }
+
+    adjacentDayNumber(index: number, cells: (CalendarDay | null)[]): number {
+        const firstDayIndex = cells.findIndex(cell => cell !== null);
+        if (firstDayIndex < 0) {
+            return index + 1;
+        }
+        if (index < firstDayIndex) {
+            const { year, month } = this.selection();
+            const prevMonthLastDay = new Date(Date.UTC(year, month - 1, 0)).getUTCDate();
+
+            return prevMonthLastDay - (firstDayIndex - 1 - index);
+        }
+        let lastDayIndex = cells.length - 1;
+        while (lastDayIndex >= 0 && cells[lastDayIndex] === null) {
+            lastDayIndex--;
+        }
+
+        return index - lastDayIndex;
     }
 
     async loadMonth(refresh = false): Promise<void> {

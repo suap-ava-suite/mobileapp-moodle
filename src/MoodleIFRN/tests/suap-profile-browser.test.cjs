@@ -269,3 +269,98 @@ test('o link do perfil envia um comando same-origin ao Angular sem target extern
     assert.match(template, /Tentar novamente/);
     assert.match(template, /Voltar ao Painel/);
 });
+
+test('links curtos (bit.ly -> SUAP) mantêm a tela de carregamento até o loadstop do destino real', async () => {
+    const { service, browser, nativeCalls } = loadService();
+    const states = [];
+    const suapTarget = 'https://suap.ifrn.edu.br/centralservicos/selecionar_servico_abertura/ensino/';
+    const suapLogin = 'https://suap.ifrn.edu.br/accounts/login/?next=/centralservicos/selecionar_servico_abertura/ensino/';
+    const helpPage = {
+        title: 'Secretaria Acadêmica',
+        url: 'https://bit.ly/3odPfis',
+        allowedHosts: ['suap.ifrn.edu.br'],
+        allowedUrls: ['https://bit.ly/3odPfis'],
+    };
+
+    service.openPage(helpPage, {
+        onReady: () => states.push('ready'),
+        onError: message => states.push(`error:${message}`),
+        onExit: () => states.push('exit'),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(nativeCalls.length, 1);
+    assert.equal(nativeCalls[0].url, helpPage.url);
+
+    // 1. Android WebView intercepta o 301 bit.ly -> suap.ifrn.edu.br via beforeload
+    //    e dispara um loadstop intermediário para bit.ly enquanto o SUAP ainda responde.
+    browser.emit('beforeload', { url: suapTarget });
+    assert.deepEqual(browser.loaded, [suapTarget]);
+    browser.emit('loadstop', { url: helpPage.url });
+    assert.equal(browser.shown, 0, 'loadstop intermediário do bit.ly não pode encerrar o loading prematuramente');
+    assert.deepEqual(states, []);
+
+    // 2. Se o próprio SUAP redirecionar via beforeload (/centralservicos -> /accounts/login),
+    //    um loadstop residual da URL anterior também não encerra o loading antes da hora.
+    browser.emit('beforeload', { url: suapLogin });
+    assert.deepEqual(browser.loaded, [suapTarget, suapLogin]);
+    browser.emit('loadstop', { url: suapTarget });
+    assert.equal(browser.shown, 0, 'loadstop residual anterior ao redirect do SUAP não deve revelar janela vazia');
+    assert.deepEqual(states, []);
+
+    // 3. Somente quando o destino final no SUAP conclui o loadstop, o InAppBrowser aparece e encerra o loading.
+    browser.emit('loadstart', { url: suapLogin });
+    browser.emit('loadstop', { url: suapLogin });
+    assert.equal(browser.shown, 1);
+    assert.deepEqual(states, ['ready']);
+
+    browser.emit('exit', { url: suapLogin });
+    assert.deepEqual(states, ['ready', 'exit']);
+});
+
+test('directUrl autorizado evita salto externo em bit.ly e fallback inseguro é ignorado', async () => {
+    const { service, browser, nativeCalls } = loadService();
+    const directSuap = 'https://suap.ifrn.edu.br/centralservicos/selecionar_servico_abertura/producao-de-material-didatico/?tab=1-ambiente-virtual-de-aprendizagem-moodle';
+    const helpPage = {
+        title: 'AVA (Moodle)',
+        url: 'https://bit.ly/41734xv',
+        directUrl: directSuap,
+        allowedHosts: ['suap.ifrn.edu.br'],
+        allowedUrls: ['https://bit.ly/41734xv'],
+    };
+    const states = [];
+    service.openPage(helpPage, {
+        onReady: () => states.push('ready'),
+        onError: message => states.push(`error:${message}`),
+        onExit: () => states.push('exit'),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(nativeCalls.length, 1);
+    assert.equal(nativeCalls[0].url, directSuap, 'deve abrir o destino direto no SUAP sem passar por bit.ly');
+    browser.emit('loadstop', { url: directSuap });
+    assert.equal(browser.shown, 1);
+    assert.deepEqual(states, ['ready']);
+    browser.emit('exit');
+
+    // Se directUrl apontar para host não autorizado, cai para page.url com segurança.
+    const unsafeDirectPage = {
+        title: 'AVA (Moodle)',
+        url: 'https://bit.ly/41734xv',
+        directUrl: 'https://attacker.example/phish',
+        allowedHosts: ['suap.ifrn.edu.br'],
+        allowedUrls: ['https://bit.ly/41734xv'],
+    };
+    service.openPage(unsafeDirectPage, {
+        onReady: () => states.push('ready2'),
+        onError: message => states.push(`error2:${message}`),
+        onExit: () => states.push('exit2'),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(nativeCalls[1].url, unsafeDirectPage.url);
+    // loadstop somente em bit.ly sem redirecionamento nunca revela janela vazia.
+    browser.emit('loadstop', { url: unsafeDirectPage.url });
+    assert.equal(browser.shown, 1);
+    service.close();
+    browser.emit('exit');
+});

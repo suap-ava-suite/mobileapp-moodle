@@ -62,6 +62,7 @@ test('cabeçalho padrão do curso (course-header) replica a estrutura visual DSG
     assert.ok(!profileSection.includes('ifrn-course-profile-drawer__link--underlined'), 'Perfil no SUAP sem sublinhado no curso');
     assert.ok(!painelHtml.includes('profile-drawer__link--underlined'), 'Perfil no SUAP sem sublinhado no painel');
     assert.match(profileSection, /name="fas-bell"[\s\S]*?Preferências de notificação[\s\S]*?name="fas-comments"[\s\S]*?Preferência de mensagens[\s\S]*?name="fas-award"[\s\S]*?Gerenciar emblemas[\s\S]*?name="fas-language"[\s\S]*?Preferências de idioma[\s\S]*?name="chevron-forward-outline"/);
+    assert.match(profileSection, /@if \(showLanguagePreferences\)\s*\{\s*<button[\s\S]*?Preferências de idioma/, 'Preferências de idioma deve ficar oculto por feature flag enquanto não finalizado');
     assert.ok(!profileSection.includes('Preferências do calendário'), 'Preferências do calendário removido');
     assert.ok(profileSection.includes('ifrn-course-profile-drawer__radio'), 'radio circular azul DSGOV nas Preferências de idioma');
     assert.ok(profileSection.includes('Sair da conta'), 'Sair da conta compartilhado no rodapé das 3 telas do perfil');
@@ -309,9 +310,10 @@ test('IfrnCourseHeaderComponent valida visibilidade IFRN, isola foto por matríc
     assert.equal(header.profileOpen, true);
     assert.equal(header.profileView, 'main');
 
-    // 4b) Submenu Preferências do usuário: 4 opções (notificações, mensagens, emblemas, idioma).
+    // 4b) Submenu Preferências do usuário: idioma temporariamente oculto via showLanguagePreferences=false, mas preservado.
     header.openUserPreferences();
     assert.equal(header.profileView, 'preferences');
+    assert.equal(header.showLanguagePreferences, false);
     header.openLanguagePreferences();
     assert.equal(header.profileView, 'language');
     await header.selectLanguage('en');
@@ -364,4 +366,296 @@ test('patch-course-menu.cjs aplica cabeçalho IFRN em cópia limpa de index.{htm
     assert.equal(patchedTs1, patchedTs2, 'componente do cabeçalho deve ser idempotente');
     assert.ok(patchedTs1.includes("import { IfrnCourseHeaderComponent } from '@/MoodleIFRN/moodle-course/course-header';"));
     assert.ok(patchedTs1.includes('IfrnCourseHeaderComponent,'));
+});
+
+test('aba inicial do curso é renomeada de Curso para Conteúdo e alternância de abas aplica transição direcional fluida', async () => {
+    const sass = require('sass');
+    const courseCss = sass.compile(path.join(courseDir, 'moodle-course.scss')).css;
+
+    // CSS de transição fluida das abas sem splash de tela cheia
+    assert.match(courseCss, /@keyframes ifrn-tab-enter-from-right/);
+    assert.match(courseCss, /@keyframes ifrn-tab-enter-from-left/);
+    assert.match(courseCss, /@keyframes ifrn-tab-content-reveal/);
+    assert.match(courseCss, /body\.stop_animations page-core-course-index[\s\S]*?animation:\s*none !important/);
+    assert.match(courseCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?page-core-course-index/);
+
+    const makeClassList = (initial = []) => {
+        const set = new Set(initial);
+        return {
+            add: (...cls) => cls.forEach((c) => set.add(c)),
+            remove: (...cls) => cls.forEach((c) => set.delete(c)),
+            contains: (c) => set.has(c),
+            toggle: (c, force) => {
+                if (force === undefined ? !set.has(c) : force) set.add(c);
+                else set.delete(c);
+            },
+        };
+    };
+
+    const contentsHeading = { textContent: 'Curso' };
+    const participantsHeading = { textContent: 'Participantes' };
+    const gradesHeading = { textContent: 'Notas' };
+
+    const tabButtons = [
+        { getAttribute: (name) => (name === 'tab' ? '/main/home/course/2836/contents' : null), querySelector: () => contentsHeading },
+        { getAttribute: (name) => (name === 'tab' ? '/main/home/course/2836/participants' : null), querySelector: () => participantsHeading },
+        { getAttribute: (name) => (name === 'tab' ? '/main/home/course/2836/grades' : null), querySelector: () => gradesHeading },
+    ];
+    const makeSlide = (selected = false) => {
+        const classList = makeClassList(selected ? ['selected'] : []);
+        return {
+            classList,
+            getAttribute: (attr) => (attr === 'aria-selected' ? (classList.contains('selected') ? 'true' : 'false') : null),
+        };
+    };
+    const slides = [makeSlide(true), makeSlide(false), makeSlide(false)];
+    const makeTabPage = () => ({
+        classList: makeClassList(['ion-page']),
+        querySelector: () => null,
+        addEventListener: () => undefined,
+    });
+    const contentsPage = makeTabPage();
+    const participantsPage = makeTabPage();
+    let activePage = contentsPage;
+
+    const coursePage = {
+        classList: makeClassList(['ion-page']),
+        querySelectorAll: (selector) => {
+            if (selector.includes('ion-tab-button')) return tabButtons;
+            if (selector.includes('swiper-slide')) return slides;
+            return [];
+        },
+        querySelector: (selector) => {
+            if (selector.includes(':not(.ion-page-hidden)')) return activePage;
+            return null;
+        },
+    };
+    const hostElement = {
+        closest: (selector) => (selector === 'page-core-course-index' || selector === '.ion-page' ? coursePage : null),
+    };
+
+    let currentLang = 'pt-br';
+    const ElementRefToken = Symbol('ElementRef');
+    const site = {
+        getId: () => 'site-1',
+        getURL: () => 'https://presencial.ava.ifrn.edu.br',
+        isLoggedOut: () => false,
+        isFeatureDisabled: () => false,
+        getInfo: () => ({ username: '20241014040001', fullname: 'Matheus', userid: 42 }),
+    };
+
+    const mocks = {
+        '@angular/core': {
+            Component: () => (c) => c,
+            Input: () => () => undefined,
+            Output: () => () => undefined,
+            EventEmitter: class { emit() {} },
+            ElementRef: ElementRefToken,
+            ChangeDetectorRef: Symbol('ChangeDetectorRef'),
+            ApplicationRef: Symbol('ApplicationRef'),
+            EnvironmentInjector: Symbol('EnvironmentInjector'),
+            createComponent: () => ({ instance: {}, changeDetectorRef: { markForCheck() {} }, destroy() {} }),
+            inject: (token) => {
+                if (token === ElementRefToken) return { nativeElement: hostElement };
+                return { available: true, open: async () => undefined };
+            },
+        },
+        '@angular/router': { Router: Symbol('Router'), NavigationEnd: class {} },
+        'rxjs': { Subscription: class {} },
+        '@ionic/core': { createAnimation: () => ({}) },
+        '@/core/shared.module': { CoreSharedModule: class {} },
+        '@/core/constants': { ContextLevel: { COURSE: 'course' } },
+        '@directives/collapsible-header': { CoreCollapsibleHeaderDirective: class {} },
+        '@static/directives-registry': { CoreDirectivesRegistry: { resolve: () => null } },
+        '@services/sites': { CoreSites: { getCurrentSite: () => site, getCurrentSiteId: () => 'site-1' } },
+        '@services/navigator': { CoreNavigator: { getCurrentPath: () => '/main/home/course/2836/contents' } },
+        '@services/overlays/alerts': { CoreAlerts: { showError: async () => undefined } },
+        '@services/overlays/modals': { CoreModals: { openSideModal: async () => undefined } },
+        '@features/block/services/block-helper': { CoreBlockHelper: { getCourseBlocks: async () => [] } },
+        '@features/block/services/block-delegate': { CoreBlockDelegate: { isBlockSupported: () => true } },
+        '@addons/messages/services/messages': { AddonMessages: { isPluginEnabled: async () => true } },
+        '@addons/messages/constants': { ADDON_MESSAGES_PAGE_NAME: 'messages', ADDON_MESSAGES_SETTINGS_PAGE_NAME: 'messages', ADDONS_MESSAGES_MENU_FEATURE_NAME: 'messages' },
+        '@addons/notifications/constants': { ADDONS_NOTIFICATIONS_MAIN_PAGE_NAME: 'notifications', ADDONS_NOTIFICATIONS_MENU_FEATURE_NAME: 'notifications', ADDONS_NOTIFICATIONS_SETTINGS_PAGE_NAME: 'notifications' },
+        '@addons/calendar/constants': { ADDON_CALENDAR_PAGE_NAME: 'calendar', ADDONS_CALENDAR_MENU_FEATURE_NAME: 'calendar' },
+        '@addons/badges/constants': { ADDONS_BADGES_USER_MENU_FEATURE_NAME: 'badges' },
+        '../academic-calendar/calendar-navigation.service': { IfrnCalendarNavigationService: 'IfrnCalendarNavigationService' },
+        '../services_mobile/moodle-site.service': { MoodleSiteService: 'MoodleSiteService' },
+        '../services_mobile/suap-profile-browser.service': { SUAP_PROFILE_PAGE: { title: 'Perfil' }, SuapProfileBrowserService: 'SuapProfileBrowserService' },
+        '../services_mobile/painel-help-links': { PAINEL_HELP_LINKS: {}, getPainelHelpLink: () => ({ title: 'Ajuda' }) },
+        '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => null },
+        '../services_mobile/ifrn-error-message': { formatIfrnErrorMessage: (_e, fb) => fb },
+        '../services_mobile/ifrn-language': {
+            IFRN_SUPPORTED_LANGUAGES: [{ code: 'pt-br', label: 'Português' }, { code: 'en', label: 'English' }],
+            getIfrnCurrentLanguage: () => currentLang,
+            setIfrnUserLanguage: async (lang) => { currentLang = lang; },
+        },
+        './course-accessibility': { IfrnCourseAccessibilityService: class {} },
+        './course-breadcrumb-bar': { IfrnCourseBreadcrumbBarComponent: class {} },
+        './course-grades-report': { IfrnCourseGradesReportComponent: class {} },
+    };
+
+    const context = {
+        exports: {},
+        require: (id) => mocks[id] || {},
+        URL,
+        window: { addEventListener: () => undefined, removeEventListener: () => undefined, matchMedia: () => ({ matches: false }) },
+        setTimeout,
+        clearTimeout,
+        console,
+    };
+    vm.runInNewContext(ts.transpileModule(
+        fs.readFileSync(path.join(courseDir, 'course-header.ts'), 'utf8'),
+        { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+    ).outputText, context);
+
+    const header = new context.exports.IfrnCourseHeaderComponent({ init() {}, isEnabled: () => false });
+    header.courseId = 2836;
+
+    // 1) Aba "Curso" vira "Conteúdo" em pt-br e "Content" em inglês, sem alterar Participantes/Notas.
+    header.syncContentsTabLabel();
+    assert.equal(contentsHeading.textContent, 'Conteúdo');
+    assert.equal(participantsHeading.textContent, 'Participantes');
+    assert.equal(gradesHeading.textContent, 'Notas');
+
+    await header.selectLanguage('en');
+    assert.equal(contentsHeading.textContent, 'Content');
+    await header.selectLanguage('pt-br');
+    assert.equal(contentsHeading.textContent, 'Conteúdo');
+
+    // 2) Primeira aba não anima no carregamento inicial; trocar para Participantes (direita) aplica slide da direita.
+    header.syncActiveTabScrollTracking();
+    assert.equal(contentsPage.classList.contains('ifrn-tab-enter-from-right'), false);
+    assert.equal(contentsPage.classList.contains('ifrn-tab-enter-from-left'), false);
+
+    slides[0].classList.remove('selected');
+    slides[1].classList.add('selected');
+    activePage = participantsPage;
+    header.syncActiveTabScrollTracking();
+    assert.equal(participantsPage.classList.contains('ifrn-tab-enter-from-right'), true);
+
+    // 3) Voltar de Participantes para Conteúdo (esquerda) aplica slide da esquerda.
+    slides[1].classList.remove('selected');
+    slides[0].classList.add('selected');
+    activePage = contentsPage;
+    header.syncActiveTabScrollTracking();
+    assert.equal(contentsPage.classList.contains('ifrn-tab-enter-from-left'), true);
+
+    header.ngOnDestroy();
+});
+
+test('abrir link de Ajuda dentro do curso exibe tela de carregamento cancelável até o InAppBrowser ficar pronto', () => {
+    const html = fs.readFileSync(path.join(courseDir, 'course-header.html'), 'utf8');
+    assert.match(html, /\[isOpen\]="internalPageScreenOpen"/);
+    assert.match(html, /<ifrn-course-loading[\s\S]*?'Abrindo ' \+ internalPageTitle \+ '…'/);
+
+    let capturedHandlers;
+    let closeCalls = 0;
+    const site = {
+        getId: () => 'site-1',
+        getURL: () => 'https://presencial.ava.ifrn.edu.br',
+        isLoggedOut: () => false,
+        isFeatureDisabled: () => false,
+        getInfo: () => ({ username: '20241014040001', fullname: 'Matheus', userid: 42 }),
+    };
+    const mocks = {
+        '@angular/core': {
+            Component: () => (c) => c,
+            Input: () => () => undefined,
+            Output: () => () => undefined,
+            EventEmitter: class { emit() {} },
+            ElementRef: Symbol('ElementRef'),
+            ChangeDetectorRef: Symbol('ChangeDetectorRef'),
+            ApplicationRef: Symbol('ApplicationRef'),
+            EnvironmentInjector: Symbol('EnvironmentInjector'),
+            createComponent: () => ({ instance: {}, changeDetectorRef: { markForCheck() {} }, destroy() {} }),
+            inject: (token) => {
+                if (token === 'SuapProfileBrowserService') {
+                    return {
+                        openPage: (_page, handlers) => { capturedHandlers = handlers; },
+                        close: () => { closeCalls += 1; },
+                    };
+                }
+                return { available: true, open: async () => undefined };
+            },
+        },
+        '@angular/router': { Router: Symbol('Router'), NavigationEnd: class {} },
+        'rxjs': { Subscription: class {} },
+        '@ionic/core': { createAnimation: () => ({}) },
+        '@/core/shared.module': { CoreSharedModule: class {} },
+        '@/core/constants': { ContextLevel: { COURSE: 'course' } },
+        '@directives/collapsible-header': { CoreCollapsibleHeaderDirective: class {} },
+        '@static/directives-registry': { CoreDirectivesRegistry: { resolve: () => null } },
+        '@services/sites': { CoreSites: { getCurrentSite: () => site, getCurrentSiteId: () => 'site-1' } },
+        '@services/navigator': { CoreNavigator: { getCurrentPath: () => '/main/home/course/2836/contents' } },
+        '@services/overlays/alerts': { CoreAlerts: { showError: async () => undefined } },
+        '@services/overlays/modals': { CoreModals: { openSideModal: async () => undefined } },
+        '@features/block/services/block-helper': { CoreBlockHelper: { getCourseBlocks: async () => [] } },
+        '@features/block/services/block-delegate': { CoreBlockDelegate: { isBlockSupported: () => true } },
+        '@addons/messages/services/messages': { AddonMessages: { isPluginEnabled: async () => true } },
+        '@addons/messages/constants': { ADDON_MESSAGES_PAGE_NAME: 'messages', ADDON_MESSAGES_SETTINGS_PAGE_NAME: 'messages', ADDONS_MESSAGES_MENU_FEATURE_NAME: 'messages' },
+        '@addons/notifications/constants': { ADDONS_NOTIFICATIONS_MAIN_PAGE_NAME: 'notifications', ADDONS_NOTIFICATIONS_MENU_FEATURE_NAME: 'notifications', ADDONS_NOTIFICATIONS_SETTINGS_PAGE_NAME: 'notifications' },
+        '@addons/calendar/constants': { ADDON_CALENDAR_PAGE_NAME: 'calendar', ADDONS_CALENDAR_MENU_FEATURE_NAME: 'calendar' },
+        '@addons/badges/constants': { ADDONS_BADGES_USER_MENU_FEATURE_NAME: 'badges' },
+        '../academic-calendar/calendar-navigation.service': { IfrnCalendarNavigationService: 'IfrnCalendarNavigationService' },
+        '../services_mobile/moodle-site.service': { MoodleSiteService: 'MoodleSiteService' },
+        '../services_mobile/suap-profile-browser.service': {
+            SUAP_PROFILE_PAGE: { title: 'Perfil SUAP', url: 'https://suap.ifrn.edu.br/comum/minha_conta/', allowedHosts: ['suap.ifrn.edu.br'] },
+            SuapProfileBrowserService: 'SuapProfileBrowserService',
+        },
+        '../services_mobile/painel-help-links': {
+            PAINEL_HELP_LINKS: { 'ava-moodle': { title: 'AVA (Moodle)', url: 'https://bit.ly/41734xv', allowedHosts: ['suap.ifrn.edu.br'], allowedUrls: ['https://bit.ly/41734xv'] } },
+            getPainelHelpLink: (id) => (id === 'ava-moodle'
+                ? { title: 'AVA (Moodle)', url: 'https://bit.ly/41734xv', allowedHosts: ['suap.ifrn.edu.br'], allowedUrls: ['https://bit.ly/41734xv'] }
+                : undefined),
+        },
+        '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => null },
+        '../services_mobile/ifrn-error-message': { formatIfrnErrorMessage: (_e, fb) => fb },
+        '../services_mobile/ifrn-language': {
+            IFRN_SUPPORTED_LANGUAGES: [{ code: 'pt-br', label: 'Português' }],
+            getIfrnCurrentLanguage: () => 'pt-br',
+            setIfrnUserLanguage: async () => undefined,
+        },
+        './course-accessibility': { IfrnCourseAccessibilityService: class {} },
+        './course-breadcrumb-bar': { IfrnCourseBreadcrumbBarComponent: class {} },
+        './course-grades-report': { IfrnCourseGradesReportComponent: class {} },
+        './ifrn-course-loading.component': { IfrnCourseLoadingComponent: class {} },
+    };
+    const context = {
+        exports: {},
+        require: (id) => mocks[id] || {},
+        URL,
+        window: { addEventListener: () => undefined, removeEventListener: () => undefined, matchMedia: () => ({ matches: false }) },
+        console,
+    };
+    vm.runInNewContext(ts.transpileModule(
+        fs.readFileSync(path.join(courseDir, 'course-header.ts'), 'utf8'),
+        { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+    ).outputText, context);
+
+    const header = new context.exports.IfrnCourseHeaderComponent({ init() {}, isEnabled: () => false });
+    header.courseId = 2836;
+    header.helpOpen = true;
+    header.openHelpLink('ava-moodle');
+
+    assert.equal(header.helpOpen, false);
+    assert.equal(header.internalPageScreenOpen, true);
+    assert.equal(header.internalPageTitle, 'AVA (Moodle)');
+    assert.equal(header.busy, true);
+
+    capturedHandlers.onReady();
+    // Permanece aberto sob o InAppBrowser nativo até onExit para evitar flash/travamento na tela do curso.
+    assert.equal(header.internalPageScreenOpen, true);
+
+    capturedHandlers.onExit();
+    assert.equal(header.internalPageScreenOpen, false);
+    assert.equal(header.busy, false);
+
+    header.openHelpLink('ava-moodle');
+    assert.equal(header.internalPageScreenOpen, true);
+    header.closeInternalPageScreen();
+    assert.equal(closeCalls, 1);
+    assert.equal(header.internalPageScreenOpen, false);
+    assert.equal(header.busy, false);
+
+    header.ngOnDestroy();
 });

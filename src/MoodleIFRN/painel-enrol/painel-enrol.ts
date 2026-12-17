@@ -6,6 +6,7 @@ import { CorePlatform } from '@services/platform';
 import { CoreNavigator } from '@services/navigator';
 import { firstValueFrom } from 'rxjs';
 import { formatIfrnErrorMessage } from '@/MoodleIFRN/services_mobile/ifrn-error-message';
+import { IfrnCourseLoadingComponent } from '../moodle-course/ifrn-course-loading.component';
 
 interface PendingEnrol {
     courseId: number;
@@ -16,7 +17,7 @@ interface PendingEnrol {
     selector: 'page-painel-enrol',
     templateUrl: './painel-enrol.html',
     styleUrls: ['./painel-enrol.scss'],
-    imports: [CoreSharedModule],
+    imports: [CoreSharedModule, IfrnCourseLoadingComponent],
 })
 export class PainelEnrolPage implements OnInit, OnDestroy {
 

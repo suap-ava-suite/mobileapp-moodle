@@ -21,6 +21,9 @@ import { ChangeDetectionStrategy, Component, Input, signal, type AfterViewInit, 
     templateUrl: './ifrn-course-loading.component.html',
     styleUrl: './ifrn-course-loading.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.ifrn-course-loading--inline]': 'inline',
+    },
 })
 export class IfrnCourseLoadingComponent implements AfterViewInit, OnDestroy {
 
@@ -29,7 +32,8 @@ export class IfrnCourseLoadingComponent implements AfterViewInit, OnDestroy {
     @Input() hint = '';
     @Input() cancelLabel = 'Voltar ao Painel';
     @Input() showCancel = true;
-    @Input() logoUrl = '';
+    @Input() logoUrl = 'mobilemoodle/static/theme/ifrn/img/splash-logo.png';
+    @Input() inline = false;
     @Input() onCancel?: () => void;
     @Input() timingStartedAt = 0;
 

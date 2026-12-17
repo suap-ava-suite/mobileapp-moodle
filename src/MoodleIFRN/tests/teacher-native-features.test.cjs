@@ -722,6 +722,15 @@ test('Segurança e arquitetura: templates Angular compilam sem erros, rotas nati
 
     // SCSS institucional não esconde telas de correção/entregas/discussões/participantes nem download individual de arquivos.
     const scss = fs.readFileSync(path.join(courseDir, 'moodle-course.scss'), 'utf8');
+    // O relatório geral substitui somente os dois filhos da aba de notas docente.
+    const header = fs.readFileSync(path.join(courseDir, 'course-header.ts'), 'utf8');
+    assert.ok(header.includes("tagName === 'page-core-user-participants'"));
+    assert.ok(header.includes(String.raw`&& /(?:^|\/)grades-participants(?:\/|$|\?)/.test(currentUrl)`));
+    assert.ok(header.includes("classList.toggle('ifrn-grades-overview-active', mode === 'overview')"));
+    const participantRules = scss.replace(
+        /^html\.ifrn-course-context page-core-course-index page-core-user-participants\.ifrn-grades-overview-active > ion-content > core-(?:loading|split-view)(?=,| \{)/gm,
+        '',
+    );
     for (const protectedSelector of [
         'page-addon-mod-assign-submission-list',
         'page-addon-mod-assign-submission-review',
@@ -729,7 +738,7 @@ test('Segurança e arquitetura: templates Angular compilam sem erros, rotas nati
         'page-core-user-participants',
     ]) {
         assert.doesNotMatch(
-            scss,
+            participantRules,
             new RegExp(`${protectedSelector}[\\s\\S]{0,120}display\\s*:\\s*none`, 'i'),
             `moodle-course.scss não deve ocultar ${protectedSelector}`,
         );

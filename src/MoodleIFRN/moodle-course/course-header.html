@@ -311,13 +311,15 @@
                                 <ion-icon name="fas-award" aria-hidden="true" />
                                 <span class="ifrn-course-profile-drawer__pref-text">Gerenciar emblemas</span>
                             </button>
-                            <button type="button" class="ifrn-course-profile-drawer__pref-item"
-                                [disabled]="busy" (click)="openLanguagePreferences()">
-                                <ion-icon name="fas-language" aria-hidden="true" />
-                                <span class="ifrn-course-profile-drawer__pref-text">Preferências de idioma</span>
-                                <ion-icon class="ifrn-course-profile-drawer__pref-trailing"
-                                    name="chevron-forward-outline" aria-hidden="true" />
-                            </button>
+                            @if (showLanguagePreferences) {
+                                <button type="button" class="ifrn-course-profile-drawer__pref-item"
+                                    [disabled]="busy" (click)="openLanguagePreferences()">
+                                    <ion-icon name="fas-language" aria-hidden="true" />
+                                    <span class="ifrn-course-profile-drawer__pref-text">Preferências de idioma</span>
+                                    <ion-icon class="ifrn-course-profile-drawer__pref-trailing"
+                                        name="chevron-forward-outline" aria-hidden="true" />
+                                </button>
+                            }
                         </nav>
                     </div>
                 } @else {
@@ -356,6 +358,32 @@
                         (click)="logout()">Sair da conta</button>
                 </div>
             </div>
+        </ng-template>
+    </ion-modal>
+
+    <!-- Tela de carregamento cancelável ao abrir páginas internas de Ajuda/Perfil no InAppBrowser -->
+    <ion-modal [isOpen]="internalPageScreenOpen" [animated]="false" [backdropDismiss]="false"
+        cssClass="ifrn-suap-profile-modal ifrn-course-internal-page-modal"
+        (didDismiss)="onInternalPageScreenDismiss()">
+        <ng-template>
+            <ion-header class="ifrn-course-internal-page__header">
+                <ion-toolbar>
+                    <ion-buttons slot="start">
+                        <ion-button aria-label="Voltar" (click)="closeInternalPageScreen()">
+                            <ion-icon name="arrow-back-outline" slot="icon-only" aria-hidden="true" />
+                        </ion-button>
+                    </ion-buttons>
+                    <ion-title>{{ internalPageTitle }}</ion-title>
+                </ion-toolbar>
+            </ion-header>
+            <ion-content class="ifrn-course-internal-page__content" [fullscreen]="true">
+                <div class="ifrn-course-internal-page__state">
+                    <ifrn-course-loading
+                        [inline]="true"
+                        [message]="'Abrindo ' + internalPageTitle + '…'"
+                        [showCancel]="false" />
+                </div>
+            </ion-content>
         </ng-template>
     </ion-modal>
 }

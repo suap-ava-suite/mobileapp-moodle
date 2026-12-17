@@ -9,7 +9,7 @@ const { execFileSync } = require('node:child_process');
 const vm = require('node:vm');
 const ts = require('typescript');
 const { JSDOM } = require('jsdom');
-const { escapeHtml, jsonForHtml, walk, resolveReference, documentReferences, classify } = require('../scripts/inventory-moodleifrn.cjs');
+const { escapeHtml, jsonForHtml, walk, resolveReference, documentReferences, classify, collect } = require('../scripts/inventory-moodleifrn.cjs');
 const { fixtures, retiredFiles } = require('../scripts/inventory-catalog.cjs');
 
 test('inventory includes hidden files but never traverses a junction outside the audited tree', t => {
@@ -139,39 +139,16 @@ test('source paths and metadata cannot break out of HTML or embedded JSON script
     assert.equal(document.querySelectorAll('img,script').length, 0);
 });
 
-test('file:// inventory filters all records, paginates, resets the page and remains usable with unavailable localStorage', () => {
-    const html = fs.readFileSync('src/MoodleIFRN/docs/inventario-arquivos.html', 'utf8');
-    const dom = new JSDOM(html, { url: 'file:///repo/src/MoodleIFRN/docs/inventario-arquivos.html', runScripts: 'outside-only' });
-    const { window } = dom;
-    const { document } = window;
-    window.eval(fs.readFileSync('src/MoodleIFRN/docs/assets/manual.js', 'utf8'));
-    window.eval(fs.readFileSync('src/MoodleIFRN/docs/assets/inventario.js', 'utf8'));
-    assert.equal(document.querySelectorAll('#inventory-rows tr').length, 50);
-    document.getElementById('inventory-next').click();
-    assert.match(document.getElementById('inventory-page').textContent, /2/);
-    const role = document.getElementById('inventory-role');
-    role.value = 'G';
-    role.dispatchEvent(new window.Event('change'));
-    assert.equal(document.querySelectorAll('#inventory-rows tr').length, 0);
-    assert.equal(document.getElementById('inventory-prev').disabled, true);
-    assert.equal(document.getElementById('inventory-next').disabled, true);
-    role.value = 'B';
-    role.dispatchEvent(new window.Event('change'));
-    assert(document.querySelectorAll('#inventory-rows tr').length > 0);
-    assert.equal(document.getElementById('inventory-prev').disabled, true);
-    const query = document.getElementById('inventory-query');
-    query.value = 'no-such-inventory-file-7265';
-    query.dispatchEvent(new window.Event('input'));
-    assert.equal(document.querySelectorAll('#inventory-rows tr').length, 0);
-    assert.match(document.getElementById('inventory-status').textContent, /^0 de/);
-    document.getElementById('theme-toggle').click();
-    assert.equal(document.documentElement.dataset.theme, 'dark');
-    dom.window.close();
+test('Markdown fixture inventory lists all 37 active fixtures and stays lightweight', () => {
+    const md = fs.readFileSync('src/MoodleIFRN/docs/INVENTARIO-FIXTURES.md', 'utf8');
+    assert.match(md, /37 fixtures ativas/);
+    for (const key of Object.keys(fixtures)) {
+        assert.ok(md.includes('`' + key + '`'), `Fixture ausente em INVENTARIO-FIXTURES.md: ${key}`);
+    }
 });
 
 test('approved removals remain historical only in the original workspace and never return as active fixtures', () => {
-    const data = JSON.parse(new JSDOM(fs.readFileSync('src/MoodleIFRN/docs/inventario-arquivos.html', 'utf8'))
-        .window.document.getElementById('inventory-data').textContent);
+    const data = collect(path.resolve(__dirname, '../../..'), null);
     assert.equal(Object.keys(retiredFiles).length, 5);
     for (const relative of Object.keys(retiredFiles)) {
         const file = 'src/MoodleIFRN/' + relative;
@@ -188,17 +165,13 @@ test('approved removals remain historical only in the original workspace and nev
     assert.equal(data.files.filter(file => file.role === 'G').length, 0);
 });
 
-test('shared documentation navigation respects root and html subdirectory without duplicated links', () => {
-    for (const file of ['index.html', 'html/SEGURANCA.html']) {
-        const dom = new JSDOM(fs.readFileSync('src/MoodleIFRN/docs/' + file, 'utf8'), {
-            url: 'file:///repo/src/MoodleIFRN/docs/' + file, runScripts: 'outside-only',
-        });
-        dom.window.eval(fs.readFileSync('src/MoodleIFRN/docs/assets/manual.js', 'utf8'));
-        const prefix = file.startsWith('html/') ? '../' : '';
-        const links = [...dom.window.document.querySelectorAll('#sidebar a')];
-        for (const page of ['estrutura-arquitetura.html', 'inventario-arquivos.html', 'inventario-fixtures.html', 'plano-limpeza.html']) {
-            assert.equal(links.filter(link => link.getAttribute('href') === prefix + page).length, 1);
-        }
-        dom.window.close();
+test('documentation folder is 100% Markdown with valid relative links from README.md', () => {
+    const docsDir = 'src/MoodleIFRN/docs';
+    const entries = fs.readdirSync(docsDir, { withFileTypes: true });
+    assert.equal(entries.some(e => e.name.endsWith('.html')), false, 'Nenhum arquivo HTML legado em docs/');
+    const readme = fs.readFileSync(path.join(docsDir, 'README.md'), 'utf8');
+    for (const coreDoc of ['ARQUITETURA.md', 'PROGRESSO.md', 'CONTINUIDADE.md', 'PROBLEMAS-CONHECIDOS.md', 'TESTES-E-VALIDACAO.md', 'INVENTARIO-FIXTURES.md']) {
+        assert.ok(readme.includes(`(${coreDoc})`), `README.md deve linkar ${coreDoc}`);
+        assert.equal(fs.existsSync(path.join(docsDir, coreDoc)), true, `${coreDoc} deve existir`);
     }
 });

@@ -205,9 +205,12 @@ export class IfrnCalendarNavigationService implements OnDestroy {
             if (!this.validOrigin(journey)) {
                 return;
             }
+            const isPanel = journey.scope.mode === 'panel';
+            const drawerSideClass = isPanel ? 'ifrn-ava-side-modal--right' : 'ifrn-ava-side-modal--left';
             const result = await CoreModals.openModal<CalendarModalResult>({
                 id: journey.id,
                 component: IfrnCourseCalendarComponent,
+                cssClass: `ifrn-ava-side-modal ${drawerSideClass} ifrn-ava-side-modal--calendar-drawer`,
                 componentProps: {
                     modalId: journey.id,
                     scope: journey.scope,

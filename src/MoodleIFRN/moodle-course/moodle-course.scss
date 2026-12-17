@@ -349,6 +349,112 @@ body.color_mode_high_contrast page-core-course-index:has(ifrn-course-header[data
     }
 }
 
+/* Durante o carregamento inicial das atividades/conteúdos (antes de o core-course-module-info
+ * ser montado pelo core-loading), oculta imediatamente a toolbar antiga do Moodle (seta + ícone i),
+ * reserva o espaço exato do cabeçalho IFRN (105px + safe-area) e mantém o spinner abaixo do cabeçalho
+ * em azul DSGOV para eliminar o flash do visual antigo. Exclui explicitamente mod_quiz. */
+html.ifrn-ava-site {
+    page-addon-mod-assign-index,
+    page-addon-mod-bbb-index,
+    page-addon-mod-book-index,
+    page-addon-mod-chat-index,
+    page-addon-mod-choice-index,
+    page-addon-mod-data-index,
+    page-addon-mod-feedback-index,
+    page-addon-mod-folder-index,
+    page-addon-mod-forum-index,
+    page-addon-mod-glossary-index,
+    page-addon-mod-h5pactivity-index,
+    page-addon-mod-imscp-index,
+    page-addon-mod-lesson-index,
+    page-addon-mod-lti-index,
+    page-addon-mod-page-index,
+    page-addon-mod-resource-index,
+    page-addon-mod-scorm-index,
+    page-addon-mod-survey-index,
+    page-addon-mod-url-index,
+    page-addon-mod-wiki-index,
+    page-addon-mod-workshop-index {
+        > ion-header {
+            display: none !important;
+        }
+
+        > ion-content {
+            --offset-top: 0px !important;
+            --padding-top: calc(105px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+        }
+
+        > ion-content > ion-refresher {
+            top: calc(105px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+        }
+
+        core-loading:not(.core-loading-loaded) .core-loading-container {
+            top: calc(105px + max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+            height: calc(100% - 105px - max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)));
+            --loading-spinner: var(--ifrn-primary, #1351b4);
+            --loading-text-color: var(--ifrn-muted, #475569);
+        }
+    }
+}
+
+html.ifrn-ava-site body.core-iframe-fullscreen {
+    .ifrn-module-loading-header {
+        display: none !important;
+    }
+
+    page-addon-mod-resource-index > ion-content,
+    page-addon-mod-h5pactivity-index > ion-content,
+    page-addon-mod-page-index > ion-content,
+    page-addon-mod-scorm-index > ion-content,
+    page-addon-mod-lti-index > ion-content {
+        --padding-top: 0px !important;
+    }
+
+    /* Com AndroidEdgeToEdge=true e o cabeçalho oculto em tela cheia (ex.: H5P Livro Interativo),
+     * reserva a área segura superior (barra de status/recorte) + respiro confortável e laterais/base
+     * diretamente no core-iframe para que os botões de navegação (menu, <, >, sair da tela cheia)
+     * nunca fiquem colados nem sobrepostos pela barra do sistema. */
+    core-iframe {
+        box-sizing: border-box;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        padding-top: calc(max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)) + 20px);
+        padding-bottom: max(var(--ion-safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px));
+        padding-left: max(var(--ion-safe-area-left, 0px), env(safe-area-inset-left, 0px));
+        padding-right: max(var(--ion-safe-area-right, 0px), env(safe-area-inset-right, 0px));
+        background: var(--ion-background-color, #ffffff);
+
+        .core-iframe-container {
+            flex: 1 1 auto;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+        }
+
+        iframe.core-iframe {
+            flex: 1 1 auto;
+            width: 100% !important;
+            height: 100% !important;
+        }
+    }
+}
+
+/* Fallback para iframes cross-origin em tela cheia nativa (`requestFullscreen` no Android WebView)
+ * quando não é possível injetar o padding interno via `applyH5pFullscreenSafeArea`. */
+html.ifrn-ava-site iframe.core-iframe:fullscreen:not(.ifrn-fs-inner-padded),
+html.ifrn-ava-site iframe.core-iframe:-webkit-full-screen:not(.ifrn-fs-inner-padded) {
+    box-sizing: border-box !important;
+    padding-top: calc(max(var(--ion-safe-area-top, 0px), env(safe-area-inset-top, 0px)) + 20px) !important;
+    padding-bottom: max(var(--ion-safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: max(var(--ion-safe-area-left, 0px), env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(var(--ion-safe-area-right, 0px), env(safe-area-inset-right, 0px)) !important;
+    background: var(--ion-background-color, #ffffff) !important;
+}
+
 /* Cabeçalho padrão DSGOV dentro dos conteúdos/atividades da disciplina
  * (documentos, páginas, pastas, H5P, tarefas, fóruns, livros, URLs etc.),
  * excluindo explicitamente a página do curso (já possui cabeçalho próprio)
@@ -592,27 +698,41 @@ page-core-course-index .core-course-progress core-progress-bar .core-progress-te
  * para evitar recálculo global de estilo a cada toque no curso.
  * ========================================================= */
 html.ifrn-course-context page-core-course-index > .core-course-header {
+    flex: 0 0 auto;
     background: var(--dsgov-bg-white, #ffffff);
     border-bottom: 1px solid #cccccc;
-    padding: 10px 0;
+    padding: 12px 16px;
     box-shadow: none;
 
     ion-item.core-format-progress-list {
         --background: transparent;
-        --padding-start: 16px;
-        --padding-end: 16px;
+        --padding-start: 0;
+        --padding-end: 0;
+        --padding-top: 0;
+        --padding-bottom: 0;
+        --inner-padding-start: 0;
         --inner-padding-end: 0;
+        --inner-padding-top: 0;
+        --inner-padding-bottom: 0;
         --min-height: 72px;
-        align-items: center;
+        align-items: flex-start;
+        height: auto;
+
+        &::part(native) {
+            align-items: flex-start;
+            min-height: 72px;
+        }
     }
 
     core-course-image {
         --core-image-size: 72px;
         --core-image-radius: 6px;
+        flex: 0 0 auto;
+        align-self: flex-start;
         width: 72px;
         min-width: 72px;
         height: 72px;
-        margin: 0 12px 0 0;
+        margin: 0 14px 0 0;
         border: 0;
         border-radius: 6px;
         box-shadow: none;
@@ -626,7 +746,9 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
 
     ion-label {
         margin: 0;
+        padding: 0;
         display: flex;
+        flex: 1 1 auto;
         flex-direction: column;
         justify-content: space-between;
         min-height: 72px;
@@ -639,9 +761,9 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
         margin: 0;
         color: var(--dsgov-text-darkest, #000000);
         font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
-        font-size: 1.25rem;
+        font-size: 1.1875rem;
         font-weight: 700;
-        line-height: 1.2;
+        line-height: 1.22;
         letter-spacing: -0.01em;
     }
 
@@ -655,60 +777,65 @@ html.ifrn-course-context page-core-course-index > .core-course-header {
     }
 
     .core-course-progress core-progress-bar {
-        --height: 4px;
-        --line-height: 16px;
+        --height: 6px;
+        --line-height: 18px;
         --bar-margin: 0;
         --progressbar-background: #e6e6e6;
         --progressbar-color: #ffcd07;
-        --text-color: #333333;
-        --text-size: 0.8125rem;
+        --text-color: #1d1d1d;
+        --text-size: 0.9375rem;
         --text-width: auto;
         display: flex;
         align-items: center;
         gap: 12px;
         width: 100%;
 
-        progress {
-            height: 4px;
-            border-radius: 999px;
+        progress,
+        progress[value] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 0;
             overflow: hidden;
 
             &::-webkit-progress-bar {
                 background-color: #e6e6e6;
-                border-radius: 999px;
+                border-radius: 0;
             }
 
-            /* Disciplina não concluída (< 100%): gradiente amarelo documentado */
+            /* Disciplina não concluída (< 100%): gradiente amarelo igual ao Painel */
             &::-webkit-progress-value {
                 background: linear-gradient(to right, #fef0c8, #ffcd07);
-                border-radius: 999px;
+                border-radius: 0;
             }
 
             &::-moz-progress-bar {
                 background: linear-gradient(to right, #fef0c8, #ffcd07);
-                border-radius: 999px;
+                border-radius: 0;
             }
 
-            /* Disciplina concluída (100%): gradiente verde documentado */
+            /* Disciplina concluída (100%): gradiente verde conforme Figma */
             &[aria-valuenow="100"]::-webkit-progress-value,
             &[value="100"]::-webkit-progress-value {
                 background: linear-gradient(to right, #dfeacd, #168821);
+                border-radius: 0;
             }
 
             &[aria-valuenow="100"]::-moz-progress-bar,
             &[value="100"]::-moz-progress-bar {
                 background: linear-gradient(to right, #dfeacd, #168821);
+                border-radius: 0;
             }
         }
 
         .core-progress-text {
             font-family: var(--dsgov-font-family, var(--ion-font-family, 'Rawline', sans-serif));
-            font-size: 0.8125rem;
+            font-size: 0.9375rem;
             font-weight: 400;
             line-height: 1.2;
-            color: #333333;
+            color: #1d1d1d;
             width: auto;
-            min-width: 34px;
+            min-width: 36px;
             text-align: right;
             font-variant-numeric: tabular-nums;
         }
@@ -837,6 +964,12 @@ page-core-course-index .core-tabs-bar swiper-slide {
     width: auto;
     padding-inline: 10px;
     border-bottom-width: 3px;
+    border-radius: 6px 6px 0 0;
+    transition: border-bottom-color 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+
+    &:active {
+        background-color: rgba(19, 81, 180, 0.08);
+    }
 }
 
 page-core-course-index .core-tabs-bar swiper-slide.selected,
@@ -852,6 +985,11 @@ page-core-course-index .core-tabs-bar ion-tab-button {
     --padding-start: 0;
     --padding-end: 0;
     color: inherit;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+
+    &:active {
+        transform: scale(0.96);
+    }
 }
 
 page-core-course-index .core-tabs-bar ion-tab-button ion-label h2,
@@ -862,16 +1000,120 @@ page-core-course-index .core-tabs-bar ion-label h2 {
     text-transform: none;
     letter-spacing: 0;
     color: var(--ifrn-ava, #1351b4);
+    opacity: 0.82;
+    transition: opacity 180ms ease, color 180ms ease;
 }
 
 page-core-course-index .core-tabs-bar swiper-slide.selected ion-label h2,
 page-core-course-index .core-tabs-bar swiper-slide[aria-selected='true'] ion-label h2 {
-    font-weight: 500;
+    font-weight: 600;
     color: var(--ifrn-ava, #1351b4);
+    opacity: 1;
 }
 
 page-core-course-index .core-tabs-bar ion-button.arrow-button {
     --color: var(--ifrn-ava-dark);
+}
+
+/* Transição fluida entre abas internas do curso (Conteúdo, Participantes, Notas, Competências, Conclusão)
+ * e entrada suave de conteúdo sem exibir tela cheia de carregamento. */
+@keyframes ifrn-tab-enter-from-right {
+    from {
+        opacity: 0;
+        transform: translate3d(20px, 0, 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes ifrn-tab-enter-from-left {
+    from {
+        opacity: 0;
+        transform: translate3d(-20px, 0, 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes ifrn-tab-enter-fade {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 8px, 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes ifrn-tab-content-reveal {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+html.ifrn-course-context page-core-course-index core-tabs-outlet ion-router-outlet > .ion-page {
+    &.ifrn-tab-enter-from-right {
+        animation: ifrn-tab-enter-from-right 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        will-change: transform, opacity;
+    }
+
+    &.ifrn-tab-enter-from-left {
+        animation: ifrn-tab-enter-from-left 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        will-change: transform, opacity;
+    }
+
+    &.ifrn-tab-enter-fade {
+        animation: ifrn-tab-enter-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        will-change: transform, opacity;
+    }
+}
+
+html.ifrn-course-context page-core-course-index core-tabs-outlet core-loading {
+    .core-loading-container:not(:has(.placeholder)) ion-spinner {
+        --color: var(--ifrn-ava, #1351b4);
+        width: 30px;
+        height: 30px;
+    }
+
+    .core-loading-content {
+        animation: ifrn-tab-content-reveal 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+}
+
+body.stop_animations page-core-course-index {
+    .core-tabs-bar swiper-slide,
+    .core-tabs-bar ion-tab-button,
+    .core-tabs-bar ion-label h2,
+    core-tabs-outlet ion-router-outlet > .ion-page,
+    core-tabs-outlet core-loading .core-loading-content {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    page-core-course-index {
+        .core-tabs-bar swiper-slide,
+        .core-tabs-bar ion-tab-button,
+        .core-tabs-bar ion-label h2,
+        core-tabs-outlet ion-router-outlet > .ion-page,
+        core-tabs-outlet core-loading .core-loading-content {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
 }
 
 /* Ao rolar o conteúdo do curso para baixo (CoreCollapsibleHeaderDirective),
@@ -920,16 +1162,35 @@ html.ifrn-course-context page-core-course-index.collapsible-header-page-is-colla
 
 /* Quando o cabeçalho DSGOV desativa o snap automático do CoreCollapsibleHeaderDirective
  * (`ifrn-course-scroll-stable`), apenas cabeçalho + breadcrumb permanecem fixos no topo.
- * O banner da disciplina e a barra de abas recolhem suavemente ao rolar para baixo
- * (`ifrn-course-subheaders-hidden`) e retornam ao rolar para cima, sem nenhum `scrollToPoint`. */
+ * O banner da disciplina e a barra de abas ficam ancorados no topo do conteúdo e acompanham
+ * a rolagem 1:1 via GPU (`translate3d`), sem reaparecer no meio da página ao rolar para cima
+ * e sem nenhuma transição de altura/padding/max-height (zero reflow durante a rolagem). */
 html.ifrn-course-context page-core-course-index.ifrn-course-scroll-stable {
+    > ion-header {
+        position: relative;
+        z-index: 30;
+    }
+
     > .core-course-header {
+        flex: 0 0 auto;
         padding: 12px 16px;
         border-bottom: 1px solid var(--ifrn-border, #cccccc);
-        max-height: 240px;
         opacity: 1;
         overflow: hidden;
-        transition: max-height 200ms ease, padding 200ms ease, opacity 160ms ease, border-color 180ms ease;
+        transition: none;
+    }
+
+    > core-tabs-outlet {
+        padding: 0;
+        transition: none;
+    }
+
+    ion-tab-bar.core-tabs-bar,
+    .core-tabs-bar {
+        padding: 10px 8px 0;
+        height: calc(var(--height, 38px) + 10px);
+        box-sizing: border-box;
+        transition: none;
     }
 
     .collapsible-header-floating-title {
@@ -938,6 +1199,9 @@ html.ifrn-course-context page-core-course-index.ifrn-course-scroll-stable {
 
     .collapsible-header-expanded {
         height: auto !important;
+        min-height: 72px !important;
+        margin: 0 !important;
+        padding: 0 !important;
         opacity: 1 !important;
         transform: none !important;
         overflow: visible !important;
@@ -956,30 +1220,59 @@ html.ifrn-course-context page-core-course-index.ifrn-course-scroll-stable {
     }
 }
 
-html.ifrn-course-context page-core-course-index.ifrn-course-scroll-stable.ifrn-course-subheaders-hidden {
+html.ifrn-course-context page-core-course-index.ifrn-course-scroll-stable.ifrn-course-subheaders-scroll-linked {
     > .core-course-header {
-        max-height: 0;
-        padding-top: 0;
-        padding-bottom: 0;
-        border-bottom-width: 0;
-        opacity: 0;
+        position: absolute;
+        top: var(--ifrn-course-appbar-height, 0px);
+        left: 0;
+        right: 0;
+        z-index: 20;
         pointer-events: none;
+        will-change: transform;
     }
 
-    core-tabs-outlet {
-        --height: 0px;
-        padding-top: 0;
+    > core-tabs-outlet {
+        flex: 1 1 auto;
+        min-height: 0;
+        position: relative;
+        z-index: 10;
+        overflow: hidden;
     }
 
     ion-tab-bar.core-tabs-bar,
     .core-tabs-bar {
-        height: 0;
-        min-height: 0;
-        margin: 0;
-        padding: 0;
-        border-bottom-width: 0;
-        overflow: hidden;
-        opacity: 0;
+        position: absolute;
+        top: var(--ifrn-course-banner-height, 0px);
+        left: 0;
+        right: 0;
+        z-index: 19;
+        will-change: transform;
+    }
+
+    core-tabs-outlet ion-router-outlet > .ion-page > ion-content:not(:has(> core-split-view)) {
+        --padding-top: var(--ifrn-course-subheaders-height, 0px);
+    }
+
+    core-tabs-outlet ion-router-outlet > .ion-page core-split-view > ion-content.menu {
+        --padding-top: var(--ifrn-course-subheaders-height, 0px);
+    }
+
+    core-tabs-outlet ion-router-outlet > .ion-page > ion-content:not(:has(> core-split-view)) > ion-refresher,
+    core-tabs-outlet ion-router-outlet > .ion-page core-split-view > ion-content.menu > ion-refresher {
+        top: var(--ifrn-course-subheaders-height, 0px);
+    }
+
+    core-tabs-outlet ion-router-outlet > .ion-page core-loading:not(.core-loading-loaded) .core-loading-container {
+        top: var(--ifrn-course-subheaders-height, 0px);
+        height: calc(100% - var(--ifrn-course-subheaders-height, 0px));
+    }
+}
+
+html.ifrn-course-context page-core-course-index.ifrn-course-scroll-stable.ifrn-course-subheaders-scroll-linked.ifrn-course-subheaders-hidden {
+    > .core-course-header,
+    ion-tab-bar.core-tabs-bar,
+    .core-tabs-bar {
+        visibility: hidden;
         pointer-events: none;
     }
 }
@@ -1330,8 +1623,9 @@ page-core-course-index ion-router-outlet > * ion-content {
 /* =========================================================
  * Aba Notas dentro do curso (Relatório do usuário e Relatório geral)
  * ========================================================= */
-html.ifrn-course-context page-core-course-index .ion-page.ifrn-grades-overview-active > ion-content > core-loading,
-html.ifrn-course-context page-core-course-index .ion-page.ifrn-grades-overview-active > ion-content > core-split-view {
+html.ifrn-course-context page-core-course-index page-core-grades-course.ifrn-grades-overview-active > ion-content > core-loading,
+html.ifrn-course-context page-core-course-index page-core-user-participants.ifrn-grades-overview-active > ion-content > core-loading,
+html.ifrn-course-context page-core-course-index page-core-user-participants.ifrn-grades-overview-active > ion-content > core-split-view {
     display: none !important;
 }
 
@@ -1596,6 +1890,30 @@ ion-modal.ifrn-ava-side-modal--left::part(content) {
 ion-modal.ifrn-ava-side-modal--left.ifrn-ava-side-modal--a11y-drawer {
     --width: min(calc(100vw - 102px), 380px);
     --max-width: calc(100vw - 102px);
+}
+
+/* Gaveta lateral de Calendário (Painel e Curso — camada Figma calendario2):
+ * abre no canto lateral (não ocupa a tela inteira), com largura confortável para 7 colunas. */
+ion-modal.ifrn-ava-side-modal--left.ifrn-ava-side-modal--calendar-drawer,
+ion-modal.ifrn-ava-side-modal--right.ifrn-ava-side-modal--calendar-drawer {
+    --width: min(calc(100vw - 48px), 360px);
+    --max-width: calc(100vw - 48px);
+    --height: 100%;
+    --border-radius: 0;
+    --backdrop-opacity: 0.35;
+    --background: var(--ifrn-surface, #ffffff);
+}
+
+ion-modal.ifrn-ava-side-modal--left.ifrn-ava-side-modal--calendar-drawer {
+    --box-shadow: 6px 0 24px rgb(0 0 0 / 18%);
+}
+
+ion-modal.ifrn-ava-side-modal--right.ifrn-ava-side-modal--calendar-drawer {
+    --box-shadow: -6px 0 24px rgb(0 0 0 / 18%);
+}
+
+:root.dark ion-modal.ifrn-ava-side-modal--calendar-drawer::part(content) {
+    background: var(--ifrn-surface, #1f1f1f);
 }
 
 /* Painel lateral direito (Perfil do cabeçalho do curso — padrão perfil2) */

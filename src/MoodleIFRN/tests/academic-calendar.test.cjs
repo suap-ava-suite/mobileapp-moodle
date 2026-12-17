@@ -287,6 +287,7 @@ function componentFixture({ dependencies = dataFixture(), dismiss = async () => 
         '@/core/shared.module': {}, '@services/network': { CoreNetwork: { onlineSignal: online } },
         '@singletons': { ModalController: { dismiss } },
         './calendar-data.service': dependencies, './calendar-model': model, './calendar-read': reads,
+        '../moodle-course/ifrn-course-loading.component': { IfrnCourseLoadingComponent: class {} },
     });
     const component = new IfrnCourseCalendarComponent();
     const journey = new AbortController();
@@ -770,6 +771,7 @@ test('template renderizado por Angular seleciona dias e sanitiza a descrição r
             } },
             '@/core/shared.module': {}, '@services/network': { CoreNetwork: { onlineSignal: angular.signal(true) } },
             '@singletons': {}, './calendar-data.service': dependencies, './calendar-model': model, './calendar-read': reads,
+            '../moodle-course/ifrn-course-loading.component': { IfrnCourseLoadingComponent: class {} },
         });
         TestBed.configureTestingModule({ imports: [IfrnCourseCalendarComponent], providers: [
             { provide: dependencies.IfrnCalendarDataService, useValue: dependencies.data }, angular.provideZonelessChangeDetection(),
@@ -808,4 +810,68 @@ test('template renderizado por Angular seleciona dias e sanitiza a descrição r
         }
         dom.window.close();
     }
+});
+
+test('layout calendario2 abre como gaveta lateral (curso na esquerda, painel na direita) com cabeçalho, grade e cards DSGOV', async t => {
+    const { service, opened, visit } = navigationFixture();
+    t.after(() => service.ngOnDestroy());
+    visit('/main/courses/course/7');
+
+    const courseOpen = service.open(7, 'Curso A');
+    await tick();
+    assert.equal(opened.length, 1);
+    assert.match(opened[0].options.cssClass, /ifrn-ava-side-modal--left/);
+    assert.match(opened[0].options.cssClass, /ifrn-ava-side-modal--calendar-drawer/);
+    await opened[0].component.close();
+    await courseOpen;
+
+    const panelNav = navigationFixture();
+    t.after(() => panelNav.service.ngOnDestroy());
+    const site = panelNav.CoreSites.getCurrentSite();
+    site.getInfo = () => ({ username: scope.owner });
+    site.getToken = () => 'token-ficticio';
+    panelNav.CoreSites.getSites = async () => [{ id: scope.siteId, siteUrl: scope.siteUrl, loggedOut: false, info: { username: scope.owner } }];
+    panelNav.CoreSites.getSite = async () => site;
+    panelNav.visit('/login/painel');
+    const panelOpen = panelNav.service.openPanel({
+        accountIdentity: scope.owner,
+        groups: {
+            diarios: [{ moodle_site_url: scope.siteUrl, environmentLabel: 'Acadêmico', is_enrolled: true }],
+            coordenacoes: [],
+            autoinscricoes: [],
+        },
+    });
+    await tick();
+    assert.equal(panelNav.opened.length, 1);
+    assert.match(panelNav.opened[0].options.cssClass, /ifrn-ava-side-modal--right/);
+    assert.match(panelNav.opened[0].options.cssClass, /ifrn-ava-side-modal--calendar-drawer/);
+    await panelNav.opened[0].component.close();
+    await panelOpen;
+
+    const { component } = componentFixture();
+    t.after(() => component.ngOnDestroy());
+    component.selection.set({ year: 2027, month: 1, day: 9, courseId: 7, siteId: 'site-a', view: 'month' });
+    assert.equal(component.monthTitle(), 'Janeiro');
+    assert.equal(component.weekdayInitial('dom'), 'D');
+    const sampleCells = [null, null, { day: 1 }, { day: 2 }, null, null];
+    assert.equal(component.adjacentDayNumber(0, sampleCells), 30);
+    assert.equal(component.adjacentDayNumber(1, sampleCells), 31);
+    assert.equal(component.adjacentDayNumber(4, sampleCells), 1);
+    assert.equal(component.adjacentDayNumber(5, sampleCells), 2);
+
+    const html = fs.readFileSync(path.join(root, 'course-calendar.component.html'), 'utf8');
+    assert.match(html, /calendar-drawer-header__back[\s\S]*?Voltar/);
+    assert.match(html, /calendar-drawer-header__close/);
+    assert.match(html, /Todas as disciplinas/);
+    assert.match(html, /Novo Evento/);
+    assert.match(html, /Eventos para \{\{ dayLabel\(\) \}\}:/);
+    assert.match(html, /Prazo final:/);
+
+    const calCss = require('sass').compile(path.join(root, 'course-calendar.component.scss')).css;
+    assert.match(calCss, /#d4e5ff/i);
+    assert.match(calCss, /border-radius:\s*999px/);
+
+    const courseCss = require('sass').compile(path.join(root, '../moodle-course/moodle-course.scss')).css;
+    assert.match(courseCss, /ifrn-ava-side-modal--calendar-drawer/);
+    assert.match(courseCss, /calc\(100vw - 48px\)/);
 });

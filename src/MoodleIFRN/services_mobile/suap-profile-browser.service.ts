@@ -9,6 +9,8 @@ export const SUAP_PROFILE_URL = 'https://suap.ifrn.edu.br/comum/minha_conta/';
 export interface InternalBrowserPage {
     title: string;
     url: string;
+    /** Destino direto autorizado em allowedHosts para evitar salto extra em encurtadores (ex.: bit.ly). */
+    directUrl?: string;
     allowedHosts: readonly string[];
     /** URLs exatas, usadas somente para redirecionadores conhecidos como links curtos. */
     allowedUrls?: readonly string[];
@@ -41,7 +43,47 @@ interface BrowserAttempt {
     shown: boolean;
     terminal: boolean;
     govRedirect?: string;
+    pendingNavigationUrl?: string;
     releaseBrowserLease?: () => void;
+}
+
+/**
+ * Identifica URLs liberadas apenas como redirecionadores curtos (`allowedUrls`),
+ * cujo host não pertence aos destinos finais (`allowedHosts`), como `bit.ly`.
+ *
+ * @param candidate URL recebida do InAppBrowser.
+ * @param page Configuração local da página aberta.
+ * @returns Verdadeiro quando a URL é apenas um redirecionador intermediário.
+ */
+export function isRedirectOnlyAllowedUrl(candidate: string, page: InternalBrowserPage): boolean {
+    if (!isAllowedInternalBrowserNavigation(candidate, page)) {
+        return false;
+    }
+
+    try {
+        const host = new URL(candidate).hostname.toLowerCase();
+
+        return !page.allowedHosts.some(allowedHost => host === allowedHost.toLowerCase());
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Normaliza URL removendo apenas o fragmento (`#...`) para comparar navegações pendentes.
+ *
+ * @param candidate URL a normalizar.
+ * @returns URL normalizada sem hash.
+ */
+function normalizeNavigationTarget(candidate: string): string {
+    try {
+        const parsed = new URL(candidate);
+        parsed.hash = '';
+
+        return parsed.href;
+    } catch {
+        return candidate;
+    }
 }
 
 /**
@@ -162,7 +204,11 @@ export class SuapProfileBrowserService {
                 return;
             }
             attempt.releaseBrowserLease = release;
-            attempt.browser = CoreOpener.openInApp(page.url, {
+            const initialUrl = page.directUrl && isAllowedInternalBrowserNavigation(page.directUrl, page)
+                && !isRedirectOnlyAllowedUrl(page.directUrl, page)
+                ? page.directUrl
+                : page.url;
+            attempt.browser = CoreOpener.openInApp(initialUrl, {
                 beforeload: 'get',
                 clearcache: 'no',
                 clearsessioncache: 'no',
@@ -234,7 +280,10 @@ export class SuapProfileBrowserService {
 
         if (isAllowedInternalBrowserNavigation(url, attempt.page)) {
             if (paused) {
+                attempt.pendingNavigationUrl = url;
                 attempt.browser?._loadAfterBeforeload(url);
+            } else if (!isRedirectOnlyAllowedUrl(url, attempt.page)) {
+                attempt.pendingNavigationUrl = undefined;
             }
 
             return;
@@ -257,6 +306,28 @@ export class SuapProfileBrowserService {
         }
 
         if (attempt.shown) {
+            return;
+        }
+
+        // Links curtos (ex.: bit.ly -> suap.ifrn.edu.br) nunca devem encerrar o carregamento:
+        // aguarda sempre o loadstop real de um host final em allowedHosts.
+        if (isRedirectOnlyAllowedUrl(url, attempt.page)) {
+            return;
+        }
+
+        // Se beforeload acabou de despachar outro endereço autorizado (ex.: /centralservicos -> /accounts/login),
+        // ignora o loadstop residual da URL anterior e aguarda o destino recém-solicitado.
+        if (attempt.pendingNavigationUrl
+            && normalizeNavigationTarget(url) !== normalizeNavigationTarget(attempt.pendingNavigationUrl)) {
+            return;
+        }
+
+        attempt.pendingNavigationUrl = undefined;
+        this.revealBrowser(attempt);
+    }
+
+    private revealBrowser(attempt: BrowserAttempt): void {
+        if (!this.isCurrent(attempt) || attempt.terminal || attempt.shown) {
             return;
         }
 
@@ -339,6 +410,7 @@ export class SuapProfileBrowserService {
     }
 
     private dispose(attempt: BrowserAttempt): void {
+        attempt.pendingNavigationUrl = undefined;
         attempt.subscriptions.forEach(subscription => subscription.unsubscribe());
         attempt.subscriptions = [];
         attempt.releaseBrowserLease?.();

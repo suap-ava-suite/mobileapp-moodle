@@ -42,6 +42,7 @@ import { readOAuthProfile, type OAuthProfileSnapshot } from '../mobilemoodle/cor
 import { loadMoodleTeacherNames } from './painel-course-teachers';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
 import { IfrnCalendarNavigationService } from '../academic-calendar/calendar-navigation.service';
+import { IfrnCourseLoadingComponent } from '../moodle-course/ifrn-course-loading.component';
 
 export interface MoodleIfrnBridgeApi {
     openCourse: (courseId: number | string, courseName?: string, siteUrl?: string) => Promise<void>;
@@ -61,7 +62,7 @@ interface MoodleTeacherRequest {
     selector: 'page-painel',
     templateUrl: './painel.html',
     styleUrls: ['./painel.scss'],
-    imports: [CoreSharedModule, PainelNativeComponent],
+    imports: [CoreSharedModule, PainelNativeComponent, IfrnCourseLoadingComponent],
     providers: [IfrnCalendarNavigationService],
 })
 export class PainelPage implements OnInit, OnDestroy {
@@ -424,9 +425,9 @@ export class PainelPage implements OnInit, OnDestroy {
                 if (this.destroyed) {
                     return;
                 }
-                this.internalPageLoading = false;
+                // Mantém o modal de carregamento por baixo da janela nativa do InAppBrowser até onExit:
+                // impede voltar ao Painel congelado enquanto o Android finaliza postVisualStateCallback.
                 this.internalPageInBrowser = true;
-                this.internalPageScreenOpen = false;
             },
             onError: message => {
                 if (this.destroyed) {
