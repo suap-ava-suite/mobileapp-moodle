@@ -45,3 +45,9 @@ Atualizado em **16/12/2026**.
 - **i18n e catálogo `pt-br` (`278082e81`, `6c599b306`):** catálogo com 2.792 chaves 100% traduzidas e sincronização por conta.
 - **Patch `navigator.ts` `param-N` e tema azul persistente (`60b5ca1cc`):** cache `WeakMap` em `CoreNavigatorService.getStoredParam` e classe `html.ifrn-ava-site`.
 - **Isolamento de sessão P0.4 + PRAGMA V5.6 (01/12/2026):** consolidado em apenas 2 arquivos externos (`SecureStorage.java` e `src/core/services/sites.ts`), validado fisicamente no Android com 2 contas.
+
+## 18/12/2026 — AVA Aberto em feature/ava-aberto
+
+[Prova de conceito parcial e ocorrência de Autoinscrição](AVA-ABERTO-FASE-02.md). Adaptador e teste isolados, 110 testes locais aprovados. Login web SUAP informado pelo usuário. Sessão móvel pendente. Sem build, instalação ou commit. Aguardar autorização para a integração.
+
+Continuação da Fase 02 em 18/12 — vínculo invalidado após logout ou divergência de perfil no laboratório. 215 casos aprovados após repetição da suíte SQLite fora do sandbox. [Evidências e limites](AVA-ABERTO-FASE-02.md). Sem instalação ou publicação.

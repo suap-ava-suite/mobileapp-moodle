@@ -36,6 +36,7 @@ import {
 } from '@/MoodleIFRN/navigation/logout-transition';
 import { markNativeSuapEntryAuthenticated } from '@/MoodleIFRN/navigation/suap-entry-state';
 import {
+    openEntry,
     isNativeMoodleLanding,
     resolveMessagesTabRelativeFallback,
 } from '@/MoodleIFRN/navigation/navigation-policy';
@@ -960,6 +961,16 @@ export class MoodleSiteService {
         return false;
     }
 
+    private returnToOpenEntry(): boolean {
+        if (!openEntry?.active || !openEntry.courseId || !isCourseIndexPath(normalizeAppPath(this.router.url), openEntry.courseId)) {
+            return false;
+        }
+
+        void CoreNavigator.navigate('/login/marketplace-ifrn', { reset: true, animated: false });
+
+        return true;
+    }
+
     private readonly onIfrnCourseBackButton = (event: BackButtonEvent): void => {
         // Overlays e abas internas mantêm prioridade. Durante tentativa ativa da prova,
         // impede sair pelo botão Voltar físico; no índice do curso IFRN, evita restaurar
@@ -968,7 +979,7 @@ export class MoodleSiteService {
             if (this.isActiveQuizAttemptVisible()) {
                 return;
             }
-            if (this.cancelCourseOpeningForPanelExit()) {
+            if (this.returnToOpenEntry() || this.cancelCourseOpeningForPanelExit()) {
                 return;
             }
             if (!this.returnToPainelOnCourseExit()) {
@@ -986,7 +997,7 @@ export class MoodleSiteService {
             return;
         }
 
-        if (this.cancelCourseOpeningForPanelExit()) {
+        if (this.returnToOpenEntry() || this.cancelCourseOpeningForPanelExit()) {
             event.preventDefault();
             event.stopImmediatePropagation();
 

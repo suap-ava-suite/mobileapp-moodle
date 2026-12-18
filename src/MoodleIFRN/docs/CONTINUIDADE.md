@@ -27,3 +27,9 @@ Atualizado em **16/12/2026**.
 1. **Validação no simulador iOS / iPhone físico:** testar *Preferências de notificação* (trocar entre Mobile/E-mail/Web e alternar *Permitir notificações*), *Preferências de mensagens*, Gov.br no fluxo SUAP, calendário em gaveta lateral e aba `Conteúdo`.
 2. **Validação em Android físico:** gerar APK da `release/2.0.1` atualizada e conferir visualmente as entregas de 14–15/12/2026.
 3. **Retomar internacionalização (quando priorizado):** reativar `showLanguagePreferences = true` em `course-header.ts` e concluir a revisão de idioma nas telas IFRN (além das nativas Moodle).
+
+## 18/12/2026 — AVA Aberto em feature/ava-aberto
+
+[Prova de conceito parcial e ocorrência de Autoinscrição](AVA-ABERTO-FASE-02.md). Adaptador e teste isolados, 110 testes locais aprovados. Login web SUAP informado pelo usuário. Sessão móvel pendente. Sem build, instalação ou commit. Aguardar autorização para a integração.
+
+Continuação da Fase 02 em 18/12 — vínculo invalidado após logout ou divergência de perfil no laboratório. 215 casos aprovados após repetição da suíte SQLite fora do sandbox. [Evidências e limites](AVA-ABERTO-FASE-02.md). Sem instalação ou publicação.

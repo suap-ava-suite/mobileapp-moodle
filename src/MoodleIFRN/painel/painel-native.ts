@@ -60,6 +60,7 @@ export class PainelNativeComponent {
 
     readonly data = input<NativePainelModel | null>(null);
     readonly moodleTeacherNames = input<ReadonlyMap<string, string> | null>(null);
+    readonly openOnly = input(false);
     readonly busy = input(false);
     readonly openCourse = output<NativePainelCourse>();
     readonly manageEnrolment = output<NativePainelCourse>();
@@ -374,7 +375,7 @@ export class PainelNativeComponent {
     isFavourite(course: NativePainelCourse): boolean {
         this.favouriteRevision();
 
-        return this.favourites().isFavourite(course);
+        return this.openOnly() ? !!course.isfavourite : this.favourites().isFavourite(course);
     }
 
     toggleFavourite(course: NativePainelCourse): void {

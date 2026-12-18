@@ -1,8 +1,23 @@
+// (C) Copyright 2015 Moodle Pty Ltd.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 import { inject, provideAppInitializer } from '@angular/core';
 import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { MoodleSiteService } from '@/MoodleIFRN/services_mobile/moodle-site.service';
 import { readNativeSuapEntry } from './suap-entry-state';
 import {
+    openEntry,
     isCourseStorageManagerRoute,
     isNativeMoodleLanding,
     resolveMessagesSearchRedirect,
@@ -28,6 +43,10 @@ export const ifrnMainMenuGuard: CanActivateFn & CanActivateChildFn = (_route, st
 
     if (!isNativeMoodleLanding(state.url)) {
         return true;
+    }
+
+    if (openEntry?.active) {
+        return inject(Router).createUrlTree(['/login/marketplace-ifrn'], { queryParams: { aberto: true } });
     }
 
     const recovery = service.getCourseRecoveryTarget();
@@ -79,7 +98,7 @@ export const ifrnMainMenuGuard: CanActivateFn & CanActivateChildFn = (_route, st
 /** Cobre também pilhas antigas cujo Voltar aponta diretamente para a entrada. */
 export const ifrnMarketplaceGuard: CanActivateFn = (route) => {
     // Login/troca de conta explícitos e retorno OAuth continuam no fluxo original.
-    if (readNativeSuapEntry() || ['forceLogin', 'nativeSuapReturn', 'directSuap']
+    if (openEntry?.active || readNativeSuapEntry() || ['forceLogin', 'nativeSuapReturn', 'directSuap']
         .some(key => route.queryParamMap.get(key) === 'true')) {
         return true;
     }
@@ -99,6 +118,10 @@ export function provideIfrnNavigationShell(): ReturnType<typeof provideAppInitia
 /** Sessão expirada em um curso IFRN usa a ponte existente, sem a tela Reconnect. */
 export const ifrnReconnectGuard: CanActivateFn = () => {
     const service = inject(MoodleSiteService);
+    if (openEntry?.active) {
+        return inject(Router).createUrlTree(['/login/marketplace-ifrn'], { queryParams: { aberto: true } });
+    }
+
     const recovery = service.getCourseRecoveryTarget();
     if (!recovery) {
         return service.isCurrentSiteIfrn()

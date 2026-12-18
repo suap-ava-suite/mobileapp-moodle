@@ -7,7 +7,7 @@
         <div class="ifrn-panel-header__inner">
             <div class="ifrn-panel-header__brand">
                 <img class="ifrn-panel-header__logo" src="mobilemoodle/static/theme/ifrn/img/ifrn-logo.png" alt="IFRN" />
-                <span class="ava-header-title ifrn-panel-header__title">Painel AVA</span>
+                <span class="ava-header-title ifrn-panel-header__title">Painel AVA{{ openOnly() ? ' Aberto' : '' }}</span>
             </div>
             <div class="ifrn-panel-header__toolbar-row">
                 <nav class="ifrn-panel-header__actions" aria-label="Ações do Painel AVA">
@@ -15,11 +15,16 @@
                         (click)="section.set('accessibility')">
                         <span class="ifrn-panel-header__icon ifrn-panel-header__icon--accessibility" aria-hidden="true"></span>
                     </button>
+                    @if (!openOnly()) {
                     <button type="button" class="ava-header-action ifrn-panel-header__action" aria-label="Ajuda"
                         (click)="section.set('help')">
                         <span class="ifrn-panel-header__icon ifrn-panel-header__icon--help" aria-hidden="true"></span>
                     </button>
+                    }
                 </nav>
+                @if (openOnly()) {
+                    <ion-button fill="clear" [disabled]="busy()" (click)="logout.emit()">Sair</ion-button>
+                } @else {
                 <button type="button" class="ava-header-profile ifrn-panel-header__user" aria-haspopup="dialog"
                     [attr.aria-expanded]="section() === 'profile'"
                     [attr.aria-label]="'Abrir perfil de ' + (data()?.name || 'Estudante')"
@@ -33,6 +38,7 @@
                     </div>
                     <ion-icon class="ifrn-panel-header__expand" name="chevron-back-outline" aria-hidden="true" />
                 </button>
+                }
             </div>
         </div>
     </ion-toolbar>
@@ -46,6 +52,13 @@
                     fill="outline" (click)="marketplace.emit()">Voltar ao início</ion-button>
             </div>
         } @else {
+            @if (openOnly()) {
+                <div class="ion-padding-horizontal">
+                    <h2>Meus cursos</h2>
+                    <p>{{ data()?.name }}</p>
+                    <ion-button fill="outline" size="small" [disabled]="busy()" (click)="refresh.emit()">Atualizar</ion-button>
+                </div>
+            } @else {
             <div #tabList class="ava-topbar" role="tablist" aria-label="Abas do painel">
                 @for (tab of tabs; track tab.id; let index = $index) {
                     <button type="button" class="ava-tab" [class.is-active]="group() === tab.id" role="tab"
@@ -65,6 +78,7 @@
                     </button>
                 }
             </div>
+            }
             <div class="painel-filters" aria-label="Filtros de cursos">
                 <button #filterTrigger type="button" class="painel-filter-button" aria-controls="native-course-filters"
                     [attr.aria-expanded]="section() === 'filter'" (click)="toggleFilters(filterTrigger)">
@@ -144,7 +158,7 @@
                     </footer>
                 </div>
             </section>
-            <section class="page-intro"><h2>{{ pageTitle() }}</h2></section>
+            @if (!openOnly()) { <section class="page-intro"><h2>{{ pageTitle() }}</h2></section> }
             @if (busy()) { <p class="native-state" role="status" aria-live="polite">Preparando a disciplina…</p> }
             <div class="card-container" [attr.aria-busy]="busy()">
                 @for (course of courses(); track course.key) {
@@ -152,7 +166,7 @@
                         [class.painel-card--autoinscricao]="isSelfEnrolment"
                         [class.painel-card--inscricao-disponivel]="isSelfEnrolment && !course.is_enrolled">
                         <ion-card-content class="painel-card-content">
-                            @if (!isSelfEnrolment) {
+                            @if (!isSelfEnrolment && !openOnly()) {
                                 <div class="painel-card-topline">
                                     <button type="button" class="painel-card-details-info-favourite painel-card-favourite"
                                         [attr.aria-label]="isFavourite(course) ? 'Remover dos favoritos' : 'Adicionar aos favoritos'"

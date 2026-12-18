@@ -12,6 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { AbertoEntry } from '../ava-aberto/aberto-entry';
+import { AbertoComponent } from '../ava-aberto/aberto.component';
+import { openEntry } from '../navigation/navigation-policy';
 import { AuthService } from '@/MoodleIFRN/services_mobile/auth.service';
 import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, NgZone, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -36,7 +39,7 @@ import { IfrnCourseLoadingComponent } from '../moodle-course/ifrn-course-loading
     selector: 'page-marketplace-ifrn',
     templateUrl: './marketplace-ifrn.html',
     styleUrls: ['../moodle-open-course/moodle-open-course.scss', './marketplace-ifrn.scss'],
-    imports: [CoreSharedModule, IfrnCourseLoadingComponent],
+    imports: [AbertoComponent, CoreSharedModule, IfrnCourseLoadingComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketplaceIfrnPage implements OnInit, OnDestroy {
@@ -114,7 +117,23 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
     }
 
     readonly currentYear = new Date().getFullYear();
-    readonly welcomeImageSrc = 'mobilemoodle/static/theme/ifrn/img/marketplace-campus-ead.png';
+    readonly aberto = signal(false);
+    private readonly entry = inject(AbertoEntry);
+    welcomeImageSrc = 'mobilemoodle/static/theme/ifrn/img/ava-entry.png';
+
+    useCampusImage(): void {
+        this.welcomeImageSrc = 'mobilemoodle/static/theme/ifrn/img/marketplace-campus-ead.png';
+    }
+
+    enterOpen(): void {
+        if (this.showTransition || this.govBrUnavailable || readNativeSuapEntry()) {
+            return;
+        }
+
+        this.aberto.set(true);
+        void this.entry.catalog();
+    }
+
     readonly transitionLogoSrc = 'mobilemoodle/static/theme/ifrn/img/splash-logo.png';
 
     private readonly canContinueState = signal(false);
@@ -219,6 +238,10 @@ export class MarketplaceIfrnPage implements OnInit, OnDestroy {
             return;
         }
         this.visible = true;
+        this.aberto.set(!!openEntry?.active);
+        if (this.aberto() && this.entry.panel()) {
+            void this.entry.load();
+        }
         if (typeof clearLogoutTransitionOnNextFrame === 'function') {
             clearLogoutTransitionOnNextFrame();
         }
