@@ -71,3 +71,15 @@ APK debug SUAP D:/MoodleIFRN-ProfessorLab/builds/docente-suap-20261221/IFRN-doce
 ## Atualizacao do Moto G20 em 21/12/2026
 
 Codigo em a43a42f81. Com autorizacao do responsavel, a instalacao com certificado diferente foi removida e substituida pelo pacote SUAP 52100. SHA-256 no aparelho igual ao arquivo FB2A24EE59BF5448E7FEBDBE0E052F85DDB4EFC89457B587BF965C60B37D19EF. Cordova ativo e rota /login/marketplace-ifrn confirmada na WebView. Login e desempenho de Notas com o coordenador ainda dependem de teste presencial.
+
+## Regressão de credenciais, logout e patches após 8739caa9e
+
+No worktree de integração, as falhas de maior risco eram de preparação dos testes. course-trusted-sites agora executa deleteSiteCredentials do controlador real com armazenamento simulado e verifica a chave por site, a chave de credencial e os tokens em memória. painel-logout-transition verifica o fechamento da cobertura de abertura do curso. Os testes de logout, P0.4 e tabs-outlet incluem navigator.ts e os dois arquivos de configurações de notificações nas cópias temporárias. Nenhum código de produção foi alterado.
+
+Resultado local de 20/20 nas quatro suítes e 736/738 no conjunto Node, antes 726/738. Restam academic-progress (recorte SCSS incompleto) e android-experiment (node_modules vinculado fora do worktree). O teste isolado não comprova a remoção real no armazenamento seguro do celular. Relatório local em D:/MoodleIFRN-ProfessorLab/builds/regressao-credenciais-patches-8739caa9e.tap.
+
+## Consolidação da suíte após 8739caa9e
+
+Duas execuções consecutivas com 738/738 e nenhuma omissão. O teste de progresso verifica no CSS compilado a prioridade da barra nativa introduzida em 9bfabad5a, a ocultação do resumo duplicado e o retorno do resumo quando falta a barra. Também confere os caminhos dos arquivos do componente.
+
+Para reproduzir o teste Cordova, usar worktree Git separado com node_modules local, cordova-android na versão do projeto e cordova-plugin-moodleapp apontando para a pasta desse mesmo worktree. Preparar www antes da detecção. Uma junção para dependências de outro checkout é recusada por segurança. A correção desse ambiente é local. O executor e o teste de PWD não foram alterados. Os relatórios de execução ficam fora do Git. A validação do acesso de professor no SUAP continua pendente.

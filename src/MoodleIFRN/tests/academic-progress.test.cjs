@@ -368,6 +368,9 @@ test('template Angular mantém a barra do curso sem bloco extra e preserva o res
         const { IfrnAcademicProgressComponent } = load('progress.component', {
             '@angular/core': { ...angular, Component: metadata => {
                 const { templateUrl, styleUrls, ...inline } = metadata;
+                assert.equal(templateUrl, './progress.component.html');
+                assert.equal(styleUrls.length, 1);
+                assert.equal(styleUrls[0], './progress.component.scss');
                 return angular.Component({ ...inline, imports: [],
                     template: fs.readFileSync(root + 'progress.component.html', 'utf8'),
                     styles: [require('sass').compile(path.resolve(root + 'progress.component.scss')).css] });
@@ -445,22 +448,38 @@ test('normalização do Painel rejeita valores inválidos sem limitar silenciosa
     const result = exports.buildNativePainelModel({ diarios: [{ id: 7, progress: 0, hasprogress: true }] }, null);
     assert.equal(result.groups.diarios[0].progress, 0);
 });
-test('indicador nativo só é oculto na aba ativa com o resumo IFRN, evitando duas barras', () => {
-    const { JSDOM } = require('jsdom'); const source = fs.readFileSync('src/MoodleIFRN/moodle-course/moodle-course.scss', 'utf8');
-    const start = source.indexOf('html.ifrn-course-context page-core-course-index:has(');
-    const rule = source.slice(start, source.indexOf('}', start) + 1);
-    assert.ok(start > 0); const css = require('sass').compileString(rule).css;
+test('progresso da disciplina prioriza a barra nativa e exibe o resumo IFRN apenas como alternativa', () => {
+    const { JSDOM } = require('jsdom');
+    const compiled = require('sass').compile('src/MoodleIFRN/moodle-course/moodle-course.scss').css;
+    const rules = compiled.match(/^html\.ifrn-course-context page-core-course-index:has\(> \.core-course-header \.core-course-progress\)[^{]+\{[^}]*\}/gm);
+    assert.ok(rules?.length >= 2, 'regras compiladas da barra e do resumo');
+    const css = rules.join('\n');
     const dom = new JSDOM(`<html class="ifrn-course-context"><head><style>${css}</style></head><body>
         <page-core-course-index><div class="core-course-header"><div class="core-course-progress"></div></div>
-        <page-core-course-contents><ifrn-academic-progress data-progress-context="course"></ifrn-academic-progress></page-core-course-contents>
-        </page-core-course-index></body></html>`);
-    const win = dom.window; const bar = win.document.querySelector('.core-course-progress');
-    assert.equal(win.getComputedStyle(bar).display, 'none');
-    win.document.querySelector('page-core-course-contents').classList.add('ion-page-hidden');
-    assert.notEqual(win.getComputedStyle(bar).display, 'none');
-    win.document.querySelector('ifrn-academic-progress').remove();
-    assert.notEqual(win.getComputedStyle(bar).display, 'none'); dom.window.close();
+        <page-core-course-contents><ifrn-course-menu><ifrn-academic-progress data-progress-context="course">
+        </ifrn-academic-progress></ifrn-course-menu></page-core-course-contents></page-core-course-index></body></html>`);
+    const win = dom.window;
+    const bar = win.document.querySelector('.core-course-progress');
+    const contents = win.document.querySelector('page-core-course-contents');
+    const summary = contents.querySelector('ifrn-academic-progress');
+    const visible = el => win.getComputedStyle(el).display !== 'none';
+    try {
+        assert.equal(visible(bar), true);
+        assert.equal(visible(summary), false);
+        contents.classList.add('ion-page-hidden');
+        assert.equal(visible(bar), true);
+        contents.classList.remove('ion-page-hidden');
+        bar.remove();
+        assert.equal(visible(summary), true);
+        win.document.querySelector('.core-course-header').append(bar);
+        assert.equal(visible(summary), false);
+        summary.remove();
+        assert.equal(visible(bar), true);
+    } finally {
+        win.close();
+    }
 });
+
 test('course-menu não lê format.sections no template e evita NG0100 quando o irmão popula seções', async () => {
     const courseMenuHtml = fs.readFileSync('src/MoodleIFRN/moodle-course/course-menu.html', 'utf8');
     assert.doesNotMatch(courseMenuHtml, /\[sections\]\s*=/);

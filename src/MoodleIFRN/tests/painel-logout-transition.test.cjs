@@ -127,6 +127,7 @@ function makePainelHarness(options = {}) {
         },
     };
     const moodleSite = {
+        hideNativeCourseHandoff: () => calls.push('hide-course-handoff'),
         prepareCourseLanguage: async () => {},
         logoutActiveAccount: async () => {
             calls.push('moodle-logout');
@@ -340,6 +341,7 @@ test('Teste C — logout durante atualização de perfil ou abertura de curso ca
 
     await p.page.handleLogout();
     assert.equal(courseOrigin.signal.aborted, true, 'aborta abertura de curso em voo');
+    assert.ok(p.calls.includes('hide-course-handoff'));
     assert.ok(p.calls.includes('stop-profile-refresh'));
     assert.ok(p.calls.includes('close-profile-browser'));
     assert.equal(p.page.nativeDashboard, null);
@@ -359,6 +361,7 @@ test('Teste D — botão Voltar para o Painel ou entrada no guard após logout r
     p.page.ionViewDidEnter();
 
     assert.equal(p.page.nativeDashboard, null);
+    assert.ok(p.calls.includes('hide-course-handoff'));
     assert.equal(p.navigations.length, 1);
     assert.equal(p.navigations[0][0], '/login/marketplace-ifrn');
     assert.equal(p.navigations[0][1]?.reset, true);
@@ -496,6 +499,9 @@ test('Teste G — patch-moodle-ifrn.js aplica cobertura de logout em src/index.h
         'src/core/features/course/pages/contents/contents.html',
         'src/core/components/loading/core-loading.html',
         'src/core/components/tabs-outlet/tabs-outlet.ts',
+        'src/addons/notifications/pages/settings/settings.html',
+        'src/addons/notifications/pages/settings/settings.ts',
+        'src/core/services/navigator.ts',
         'src/core/services/urlschemes.ts',
         'cordova-plugin-moodleapp/src/android/SecureStorage.java',
         'src/core/services/sites.ts',
