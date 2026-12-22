@@ -31,3 +31,43 @@ Atualizado em **16/12/2026**.
 ## Continuidade da branch feat/ifrn-teacher-native-features — 16/12/2026
 
 A integração de a2704887d sobre 14f2781a7 preserva a rolagem da release e os acessos docentes do cabeçalho. Consulte [o registro de integração](PROGRESSO.md) e [as funções docentes](funcionalidades-docentes-mobile.md). TypeScript e 24 testes focados passaram. Próxima validação em aparelho com conta autorizada após gerar a APK desta integração — alternar entre Participantes e Notas, voltar do Relatório geral, rolar o curso, consultar o resumo da atividade e pesquisar no fórum. A homologação da fase 02 corresponde ao código anterior.
+
+## Fase 03 — 17/12/2026
+
+Em feat/ifrn-teacher-native-features, base e22ec967a, a [Fase 03](homologacao-docente-fase-03.md) corrigiu o isolamento do relatório geral e a rota participant-grades no cabeçalho, breadcrumb e calendário. Os 38 testes focados passaram. A suíte passou de 704/720 para 718/734 com os mesmos 16 nomes de falhas. Cinco ciclos de correção no Pixel_4_2 confirmaram nota e feedback no LMS usando a APK de laboratório anterior. O build Debug institucional passou e aguarda autorização para instalação e validação com SUAP. Próximo passo — validar troca de conta e de AVA durante consulta, rota de turma e sincronização offline. Mudanças locais sem commit ou publicação.
+
+## 17/12/2026 — continuação docente em e22ec967a
+
+Assign offline confirmado com sincronização manual na APK anterior de laboratório. Nota 87 e feedback relidos pela conta fictícia de estudante e nota conferida no livro pelo professor. Novo teste de montagem e desmontagem do seletor em teacher-native-features.test.cjs. Recorte de três arquivos com 30/30 e ESLint do teste aprovado. Sem mudança de produção, novo build ou commit nesta continuação. Próxima verificação com professor SUAP autorizado e seletor na APK candidata. Ver [evidências e limites](homologacao-docente-fase-03.md).
+
+## 17/12/2026 — Fase 03, recuperação e sincronização automática
+
+Na APK de laboratório atualizada, a avaliação offline sobreviveu ao force-stop. Assign sincronizou automaticamente 87 → 88 com feedback. Um novo evento no Moodle. Livro de notas e conta de aluno confirmaram 88. O seletor de turma ficou acessível após ajuste de moodle-course.scss. Cobertura adicional em teacher-native-features.test.cjs e teacher-assign-sync.test.cjs. Recorte 32/32, ESLint desses testes, Sass, Angular, Gradle, assinatura e git diff --check aprovados. Base e22ec967a, sem commit. [Evidências e limites](homologacao-docente-fase-03.md). Próximos testes exigem troca de conta com fila pendente em laboratório e validação institucional SUAP separada.
+
+## 20/12/2026 — Fase 04, menu da foto e conflito offline
+
+[Relatório e matriz](homologacao-docente-fase-04.md). Branch docente e22ec967a, sem commit. course-header.ts/html/scss e teste do perfil. Modo de edição controla atalhos para o Moodle Web somente com update confirmado. Não ativar edição por URL ou simular sessão. Pixel_4_2 confirmou prof-completo e ocultação para aluno-lab. Assign preservou a revisão 90 do servidor e descartou a pendência 89 com aviso após troca de conta. 37/37 focados, APK debug em D:/MoodleIFRN-ProfessorLab/builds/fase04/ifrn-lab-fase04.apk. Próximos passos incluem troca sem conflito, anexos, moderação e homologação SUAP autorizada.
+
+## 20/12/2026 — diretriz vigente para professor e administrador
+
+A referência de funcionalidades é a [main de suap-ava-suite/mobileapp-moodle](https://github.com/suap-ava-suite/mobileapp-moodle/tree/0f1057346b766224355f61bd4425d25b2646db33), SHA conferido com git ls-remote. A main declara 5.3.0, a branch feat/ifrn-teacher-native-features usa 5.2.1. A comparação foi feita por leitura, sem atualizar a base nem integrar branches.
+
+A interface IFRN deve manter o Painel e a navegação dos estudantes. Expor apenas operações que tenham implementação no cliente de referência e autorização do Moodle no contexto ativo. A main não contém seletor de perfil administrador/professor nem interruptor de edição de curso na foto. A opção de administração update não comprova a presença desse editor móvel. O interruptor e os atalhos Web experimentais da Fase 04 foram retirados. Não restaurar a experiência antiga a partir das capturas ou da APK anterior. O teste do cabeçalho voltou ao contrato anterior. Mantidas as correções da aba de notas e isolamento de sessão da Fase 03.
+
+Ver [comparação com a main](homologacao-docente-fase-04.md).
+
+**Conferência no Pixel_4_2 em 20/12/2026.** APK de laboratório `D:/MoodleIFRN-ProfessorLab/builds/fase04-nativo/ifrn-lab-fase04.apk`, 44.109.891 bytes, SHA-256 `956ee91076e5d19e6c2ed8f538f888aaa91be0b0f4971ffc19dc8c7d1e55c23d`, assinatura v2 verificada, pacote `br.edu.ifrn.moodle.professorlab` 5.2.1 (52100). Atualização com dados preservados. Na WebView com prof-completo, LAB-A abriu, perfil sem chave de edição, aba Grades com Notas da turma e Minhas notas gerais. Retorno ao Painel com vínculo Ministrada. Capturas `ifrn-f04-nativo-{painel,perfil,notas}.png` junto à APK. Escopo desta verificação limitado à navegação e visibilidade no laboratório. Permanecem pendentes a homologação SUAP e os testes de conflito e troca de conta com avaliação offline pendente.
+
+## 21/12/2026 — Notas e recursos nativos
+
+Em feat/ifrn-teacher-native-features, base e22ec967a, o relato docente indica lentidão e quebra em Notas. O observador de course-header.ts recalculava a rolagem em cada atualização de linha. Em teacher-native-features.test.cjs, 20 inserções assíncronas passaram de 20 a zero sincronizações do cabeçalho. A mudança de visibilidade da aba ainda dispara uma. A lista de participantes, o relatório individual e o Assign continuam nativos. O teste não comprova a causa da quebra no aparelho. Recorte de cabeçalho, recursos docentes, notas e Assign com 38/38. TypeScript aprovado.
+
+O Gradle anterior concluiu com sucesso em gradle-retomada.log. A APK SUAP 00D237B2DA5EE1CF498933A5DC63485408C72D5FB4C732ADA1B8324DA4D62296 contém o seletor e mod_assign_submit_grading_form, mas antecede este ajuste. ADB sem dispositivos nesta rodada. Pendente reproduzir a sequência turma → pessoa → voltar, com lista extensa, e conferir arquivos no aparelho. Preservar a conta instalada pelo usuário. Sem commit ou publicação.
+
+## 21/12/2026 - Conferencia DSGOV para o coordenador
+
+APK debug SUAP D:/MoodleIFRN-ProfessorLab/builds/docente-suap-20261221/IFRN-docente-SUAP-notas.apk, 50.636.626 bytes, SHA-256 FB2A24EE59BF5448E7FEBDBE0E052F85DDB4EFC89457B587BF965C60B37D19EF. Gradle e assinatura v2 aprovados. Pacote com.moodle.moodlemobile 52100 com filtro de mutacoes, seletor de notas e cores #1351b4 e #0c326f. Pixel_4_2 abriu Marketplace e Continuar no AVA. Sem login institucional. Na APK anterior de laboratorio, prof-completo abriu turma e boletim, voltou ao Painel. Cor ativa #0c326f. Tabela 392 px em viewport de 392 px. Capturas dsgov-entrada, dsgov-notas e dsgov-individual junto ao pacote. Alguns textos em ingles no laboratorio. Recorte Node 54/58 antes e 58/58 depois de normalizar apenas a leitura CRLF nos testes course-menu-dsgov-colors e quiz-dsgov-colors. Moto G20 desconectado. Pendente instalar o build e validar as turmas reais e o desempenho do coordenador. Sem commit.
+
+## Atualizacao do Moto G20 em 21/12/2026
+
+Codigo em a43a42f81. Com autorizacao do responsavel, a instalacao com certificado diferente foi removida e substituida pelo pacote SUAP 52100. SHA-256 no aparelho igual ao arquivo FB2A24EE59BF5448E7FEBDBE0E052F85DDB4EFC89457B587BF965C60B37D19EF. Cordova ativo e rota /login/marketplace-ifrn confirmada na WebView. Login e desempenho de Notas com o coordenador ainda dependem de teste presencial.

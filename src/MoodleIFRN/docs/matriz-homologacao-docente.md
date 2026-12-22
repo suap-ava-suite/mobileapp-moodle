@@ -20,3 +20,39 @@
 | F16 | Consultar calendário | `prof-completo`, `prof-editor`, `aluno-lab` | Completo (B restaurado; `visible !== 0` preservado) | Aprovado (`academic-calendar` 23/23 + `teacher-native-features` #5 e #6) | Aprovado (criar evento #6, `canedit: true` docente vs `false` estudante, edição persistida `Evento Homologacao Fase 02 (Editado)`) | `Editar evento` empacotado na APK (`53866…js`) | Análise estática | Leitura cache; criação/edição online | APROVADA EM LABORATÓRIO + TESTE AUTOMATIZADO | `moodle-lab-homologation.json` + `academic-calendar.test.cjs` | Validação visual em aparelho físico + decisão sobre `visible !== 0` |
 | F17 | Receber notificações de entregas | `prof-editor` | Dependente de servidor/push (C) + DEF-01 corrigido | Aprovado (`teacher-native-features` #10 — desregistro no logout) | Aprovado para registro/desregistro WS (`add_device_ok: true`, `remove_device_removed: true`); sem Airnotifier/FCM | `unregisterDeviceOnMoodle` empacotado na APK (`main.f9a1a43f…js`) | Análise estática | In-app em cache; push requer rede | DEPENDENTE DO SERVIDOR / DEF-01 CORRIGIDO E APROVADO EM LABORATÓRIO WS | `moodle-lab-homologation.json` + `teacher-native-features.test.cjs` | Homologação física push (Airnotifier + FCM/APNs) em foreground, background e pós-logout |
 | F18 | Baixar materiais para acesso offline | `prof-completo` | Parcial (D + bloqueio `/storage` preservado) | Aprovado (`course-navigation-races.test.cjs` 7/7) | N/A (bloqueio `/storage` é contrato cliente; materiais `resource`/`folder` presentes em `LAB-A`) | Abertura offline da APK validada no `Pixel_4_2` | Análise estática | Sim (arquivos individuais) | PARCIALMENTE SUPORTADA / APROVADA POR TESTE AUTOMATIZADO | `course-navigation-races.test.cjs` + `pixel4-logcat.txt` | Validação física de abertura offline de PDF/imagem baixado |
+
+## Fase 03 — correspondência e evidências de 17/12/2026
+
+Os códigos da primeira coluna preservam a classificação histórica. Android indica a APK de laboratório anterior, com dados fictícios. A APK institucional desta fase ainda exige homologação.
+
+| Original | Fase 03 | Caminho e controle nativo | Evidência desta fase |
+|---|---|---|---|
+| F01 | F01 | Painel → Diários, práticas e curso. Contrato do Painel e acesso no Moodle | LAB-A aberto no Android. LAB-C acessível pelo serviço sem matrícula de prof-completo. LAB-B recusado. Práticas e vínculos institucionais dependem de SUAP. |
+| F02, F18 | F02 | Conteúdo → módulo, disponibilidade e arquivos do site | Conteúdo e tarefa no Android. Download offline amplo depende da política IFRN. |
+| F03, F04 | F03 | Participantes → perfil. Opção participants do curso e grupos permitidos | Listagem de aluno pela aba de notas no Android. Perfil e grupos dependem de homologação. |
+| F05 | F04 | Assign → Submitted. canviewsubmissions e gradingsummary | Uma entrega exibida no Android. Estudante sem resumo de correção na API. |
+| F06 | F05 | Entrega → arquivo, serviço de arquivos nativo | Existente no Moodle nativo. Nesta fase a submissão foi textual. |
+| F07 | F06 | Assign → entrega → Grade. Permissão de avaliar no módulo | Correção no Android. Apenas um estudante na tarefa. |
+| F08 | F07 | Formulário de nota → mod_assign_submit_grading_form | Cinco ciclos Android e releitura no Moodle. Estudante recusado. |
+| F09 | F08 | AssignOffline → AssignSync por site e estudante | Testes automatizados de fila, timeout, recusa e conflito. Fila offline e envio manual validados no Pixel_4_2 de laboratório. Persistência e envio automático confirmados com nota 88 após force-stop. Troca real de conta com pendência em aberto. |
+| F10 | F09 | Grade → comentários de feedback habilitados | Texto salvo, relido na API do aluno e reaberto no Android. |
+| F11 | F10 | Notas → participant-grades → estudante. canViewAllGrades controla a escolha do handler | Notas 86, 87 e 88 e seletor verificados no Android de laboratório. Correção IFRN validada em testes. Relatório pessoal usa gradereport_overview_get_course_grades. |
+| F12, F13 | F11 | Perfil → anotações. core_notes e permissões de contexto e visibilidade | Existente no Moodle nativo. Escritas e exclusões pendentes. |
+| F14 | F12 | Mensagens → conversa. Preferências de contato e autorização do site | Rotas cobertas, envio entre contas pendente. |
+| F15 | F13 | Fórum → discussão ou pesquisa. Busca global e permissões por postagem | Consulta de disponibilidade e rota sob teste. Moderação depende do servidor. |
+| F16 | F14 | Calendário → evento → editor nativo. canedit, origem ativa e conectividade | Rotas, edição e recusa por contexto em testes automatizados. |
+| F17 | F15 | Notificações → atividade. Preferências e registro do dispositivo | Teste do logout e falha de desregistro. Entrega real depende de configuração push. |
+
+Quiz mantém revisão e relatórios conforme opções da tentativa e canviewreports. Choice consulta resultados conforme disponibilidade do módulo. Não houve homologação móvel de edição de provas, correção discursiva ou administração completa do livro de notas.
+
+## 20/12/2026 — Fase 04, menu da foto e conflito offline
+
+[Relatório e matriz](homologacao-docente-fase-04.md). Branch docente e22ec967a, sem commit. course-header.ts/html/scss e teste do perfil. Modo de edição controla atalhos para o Moodle Web somente com update confirmado. Não ativar edição por URL ou simular sessão. Pixel_4_2 confirmou prof-completo e ocultação para aluno-lab. Assign preservou a revisão 90 do servidor e descartou a pendência 89 com aviso após troca de conta. 37/37 focados, APK debug em D:/MoodleIFRN-ProfessorLab/builds/fase04/ifrn-lab-fase04.apk. Próximos passos incluem troca sem conflito, anexos, moderação e homologação SUAP autorizada.
+
+## 20/12/2026 — diretriz vigente para professor e administrador
+
+A referência de funcionalidades é a [main de suap-ava-suite/mobileapp-moodle](https://github.com/suap-ava-suite/mobileapp-moodle/tree/0f1057346b766224355f61bd4425d25b2646db33), SHA conferido com git ls-remote. A main declara 5.3.0, a branch feat/ifrn-teacher-native-features usa 5.2.1. A comparação foi feita por leitura, sem atualizar a base nem integrar branches.
+
+A interface IFRN deve manter o Painel e a navegação dos estudantes. Expor apenas operações que tenham implementação no cliente de referência e autorização do Moodle no contexto ativo. A main não contém seletor de perfil administrador/professor nem interruptor de edição de curso na foto. A opção de administração update não comprova a presença desse editor móvel. O interruptor e os atalhos Web experimentais da Fase 04 foram retirados. Não restaurar a experiência antiga a partir das capturas ou da APK anterior. O teste do cabeçalho voltou ao contrato anterior. Mantidas as correções da aba de notas e isolamento de sessão da Fase 03.
+
+Ver [comparação com a main](homologacao-docente-fase-04.md).

@@ -89,3 +89,40 @@ Os testes abaixo **não foram executados** por ausência de servidor Moodle de l
    - F17: notificações push (Airnotifier + FCM/APNs) em primeiro plano, segundo plano, após logout e após troca de conta.
    - F18: abertura sem conexão de arquivos previamente baixados e comportamento em recurso não baixado.
    - Compatibilidade iOS (`WKWebView`, safe areas, `CoreOpener`/QuickLook e navegação de retorno) — **validada apenas por análise estática neste ciclo**.
+
+## Fase 03 — 17/12/2026
+
+Execução com Node 22.17.0 e node --test --test-reporter=tap "src/MoodleIFRN/tests/*.test.cjs". A linha de base teve 704/720 e as duas execuções ampliadas 718/734, com os mesmos 16 nomes de falhas. O recorte de teacher-native-features, course-grades-report, teacher-assign-sync, course-header e module-loading-header passou 38/38.
+
+Oito testes de Notas cobrem troca de AVA, usuário no mesmo site, logout, retry concorrente, erros tardios, expiração, reentrada e resposta atrasada. Os seis testes de Assign exercitam métodos originais extraídos pela AST, com serviços controlados para online, offline, timeout, recusa, sincronização e conflito. Esta cobertura não comprova a fila SQLite no aparelho.
+
+| Falhas anteriores | Evidência |
+|---|---|
+| academic-progress (1), course-menu-dsgov-colors (2), quiz-dsgov-colors (2) | Recorte Sass incompleto e verificações de blocos e seletores. Conferir fixtures e CRLF. |
+| android-experiment (1) | Detector recusa node_modules vinculado a outro worktree. |
+| course-trusted-sites (1), painel-logout-transition (2) | deleteSiteCredentials e hideNativeCourseHandoff ausentes no contexto dos testes. Revisar harness antes de concluir sobre o logout. |
+| p04-session-quarantine-patch (3), tabs-outlet-patch (3), painel-logout-transition (1) | Reaplicação em cópias parciais. Conferir pré-requisitos do patch, incluindo navigator.ts. |
+
+TypeScript, compilação Angular e Gradle passaram. ESLint dos arquivos afetados passou de 7 erros e 52 avisos para 6 e 47. Restam dois cabeçalhos de licença, três usos depreciados e um prefer-inject em course-header e course-breadcrumb-bar. Sem erro nos testes ou relatório de notas. git diff --check passou. Resultados de Android e API no [relatório](homologacao-docente-fase-03.md).
+
+## 17/12/2026 — continuação docente em e22ec967a
+
+Assign offline confirmado com sincronização manual na APK anterior de laboratório. Nota 87 e feedback relidos pela conta fictícia de estudante e nota conferida no livro pelo professor. Novo teste de montagem e desmontagem do seletor em teacher-native-features.test.cjs. Recorte de três arquivos com 30/30 e ESLint do teste aprovado. Sem mudança de produção, novo build ou commit nesta continuação. Próxima verificação com professor SUAP autorizado e seletor na APK candidata. Ver [evidências e limites](homologacao-docente-fase-03.md).
+
+Executar na raiz `node --test src/MoodleIFRN/tests/teacher-native-features.test.cjs src/MoodleIFRN/tests/course-grades-report.test.cjs src/MoodleIFRN/tests/teacher-assign-sync.test.cjs`. O teste novo cobre sessão encerrada, rota de participantes, montagem única na rota docente, retorno à lista original e aba de notas do estudante.
+
+## 17/12/2026 — Fase 03, recuperação e sincronização automática
+
+Na APK de laboratório atualizada, a avaliação offline sobreviveu ao force-stop. Assign sincronizou automaticamente 87 → 88 com feedback. Um novo evento no Moodle. Livro de notas e conta de aluno confirmaram 88. O seletor de turma ficou acessível após ajuste de moodle-course.scss. Cobertura adicional em teacher-native-features.test.cjs e teacher-assign-sync.test.cjs. Recorte 32/32, ESLint desses testes, Sass, Angular, Gradle, assinatura e git diff --check aprovados. Base e22ec967a, sem commit. [Evidências e limites](homologacao-docente-fase-03.md). Próximos testes exigem troca de conta com fila pendente em laboratório e validação institucional SUAP separada.
+
+## 20/12/2026 — Fase 04, menu da foto e conflito offline
+
+[Relatório e matriz](homologacao-docente-fase-04.md). Branch docente e22ec967a, sem commit. course-header.ts/html/scss e teste do perfil. Modo de edição controla atalhos para o Moodle Web somente com update confirmado. Não ativar edição por URL ou simular sessão. Pixel_4_2 confirmou prof-completo e ocultação para aluno-lab. Assign preservou a revisão 90 do servidor e descartou a pendência 89 com aviso após troca de conta. 37/37 focados, APK debug em D:/MoodleIFRN-ProfessorLab/builds/fase04/ifrn-lab-fase04.apk. Próximos passos incluem troca sem conflito, anexos, moderação e homologação SUAP autorizada.
+
+## 20/12/2026 — diretriz vigente para professor e administrador
+
+A referência de funcionalidades é a [main de suap-ava-suite/mobileapp-moodle](https://github.com/suap-ava-suite/mobileapp-moodle/tree/0f1057346b766224355f61bd4425d25b2646db33), SHA conferido com git ls-remote. A main declara 5.3.0, a branch feat/ifrn-teacher-native-features usa 5.2.1. A comparação foi feita por leitura, sem atualizar a base nem integrar branches.
+
+A interface IFRN deve manter o Painel e a navegação dos estudantes. Expor apenas operações que tenham implementação no cliente de referência e autorização do Moodle no contexto ativo. A main não contém seletor de perfil administrador/professor nem interruptor de edição de curso na foto. A opção de administração update não comprova a presença desse editor móvel. O interruptor e os atalhos Web experimentais da Fase 04 foram retirados. Não restaurar a experiência antiga a partir das capturas ou da APK anterior. O teste do cabeçalho voltou ao contrato anterior. Mantidas as correções da aba de notas e isolamento de sessão da Fase 03.
+
+Ver [comparação com a main](homologacao-docente-fase-04.md).

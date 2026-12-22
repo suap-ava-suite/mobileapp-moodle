@@ -77,3 +77,13 @@
 3. **F16 (`course.visible !== 0` no seletor do calendário):** contrato protegido por `academic-calendar.test.cjs:226` mantido inalterado.
 4. **F18 (bloqueio `/storage`):** bloqueio intencional IFRN (`8e3bd06d2`) protegido por 2 testes em `course-navigation-races.test.cjs:70-89` mantido inalterado.
 5. **17 falhas pré-existentes na suíte Node (linha de base `7adcaba9a`):** todas reconfirmadas idênticas linha a linha (`705/722`, 0 novas falhas) — não pertencem às alterações docentes.
+
+## Fase 03 — isolamento e rota docente
+
+- DEF-04. A consulta de notas conservava apenas o ID do site. Uma linha antiga podia abrir outro curso no AVA atual, uma invalidação pendente podia consultar outra conta e erros antigos podiam ser exibidos depois de sair. Seis casos reproduziram falhas antes da correção. O componente agora associa cada resultado à instância do site, usuário e consulta, exige login ativo, verifica a origem da linha, deduplica o retry e encerra observadores ao destruir a tela. Respostas vencidas são descartadas. O helper nativo continua responsável pela navegação já iniciada.
+- DEF-05. No Pixel e em GRADES_PARTICIPANTS_PAGE_NAME a rota é participant-grades. Os testes antigos só usavam grades-participants. A rota real reproduziu breadcrumb incorreto e recusa do calendário. As duas grafias agora funcionam. Na rota docente o seletor distingue a turma das notas pessoais.
+- Pendência. O card na reconexão ficou temporariamente sem confirmação de vínculo no laboratório. A causa segue em aberto. Não transferir conclusões de autenticação do pacote de laboratório para SUAP.
+
+## Seletor encoberto na aba de notas
+
+Confirmado e corrigido no laboratório. core-split-view absoluto recebia os toques sobre o relatório. A regra de flex restrita ao host do seletor preserva a lista e deixa o controle acessível. Reprodução no Pixel_4_2 e teste do CSS compilado em teacher-native-features.test.cjs. Ver [Fase 03](homologacao-docente-fase-03.md).
