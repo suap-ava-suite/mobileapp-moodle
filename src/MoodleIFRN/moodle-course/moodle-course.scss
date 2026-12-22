@@ -1623,6 +1623,24 @@ page-core-course-index ion-router-outlet > * ion-content {
 /* =========================================================
  * Aba Notas dentro do curso (Relatório do usuário e Relatório geral)
  * ========================================================= */
+/* Reserve space for the report selector above the native split view. */
+html.ifrn-course-context page-core-course-index page-core-user-participants:not(.ifrn-grades-overview-active) > ion-content:has(> .ifrn-grades-report-host) {
+    &::part(scroll) {
+        display: flex;
+        flex-direction: column;
+    }
+
+    > .ifrn-grades-report-host {
+        flex: none;
+    }
+
+    > core-split-view {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+    }
+}
+
 html.ifrn-course-context page-core-course-index page-core-grades-course.ifrn-grades-overview-active > ion-content > core-loading,
 html.ifrn-course-context page-core-course-index page-core-user-participants.ifrn-grades-overview-active > ion-content > core-loading,
 html.ifrn-course-context page-core-course-index page-core-user-participants.ifrn-grades-overview-active > ion-content > core-split-view {

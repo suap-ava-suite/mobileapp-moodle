@@ -477,7 +477,15 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         const pageEl = hostEl?.closest<HTMLElement>('page-core-course-index');
         const outletEl = pageEl?.querySelector<HTMLElement>('core-tabs-outlet ion-router-outlet');
         if (!this.tabsMutationObserver && outletEl && typeof MutationObserver === 'function') {
-            this.tabsMutationObserver = new MutationObserver(() => {
+            this.tabsMutationObserver = new MutationObserver(records => {
+                // Ignore list items, avatars and loading indicators inside the native tab.
+                const tabChanged = records.some(({ target, type }) =>
+                    target === outletEl || target.parentNode === outletEl ||
+                    (type === 'childList' && (target as Element).matches('ion-content, core-split-view')));
+                if (!tabChanged) {
+                    return;
+                }
+
                 if (!this.destroyed) {
                     this.syncContentsTabLabel();
                     this.syncGradesReportSwitcher();
@@ -823,7 +831,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
 
     /**
      * Monta `IfrnCourseGradesReportComponent` (`Relatório do usuário` / `Relatório geral`)
-     * no topo da aba Notas ativa (estudante em `page-core-grades-course` ou docente em `grades-participants`).
+     * no topo da aba Notas ativa (estudante em `page-core-grades-course` ou docente em `participant-grades`).
      */
     syncGradesReportSwitcher(): void {
         if (this.destroyed || this.moduleContext || !this.visible) {
@@ -847,7 +855,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
         const currentUrl = this.router?.url || CoreNavigator.getCurrentPath() || '';
         const isStudentGradesTab = tagName === 'page-core-grades-course';
         const isTeacherGradesTab = tagName === 'page-core-user-participants'
-            && /(?:^|\/)grades-participants(?:\/|$|\?)/.test(currentUrl);
+            && /(?:^|\/)(?:participant-grades|grades-participants)(?:\/|$|\?)/.test(currentUrl);
 
         if (!isStudentGradesTab && !isTeacherGradesTab) {
             if (this.gradesReportPageEl && this.gradesReportPageEl === activeTabPage) {
@@ -859,8 +867,10 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
 
         if (this.gradesReportRef && this.gradesReportPageEl === activeTabPage
             && this.gradesReportHostEl?.isConnected) {
-            this.gradesReportRef.instance.courseId = this.courseId;
-            this.gradesReportRef.changeDetectorRef.markForCheck();
+            if (this.gradesReportRef.instance.courseId !== this.courseId) {
+                this.gradesReportRef.instance.courseId = this.courseId;
+                this.gradesReportRef.changeDetectorRef.markForCheck();
+            }
 
             return;
         }
@@ -886,6 +896,7 @@ export class IfrnCourseHeaderComponent implements AfterViewInit, OnChanges, OnDe
             hostElement: container,
         });
         ref.instance.courseId = this.courseId;
+        ref.instance.showParticipants = isTeacherGradesTab;
         ref.instance.onModeChange = (mode: IfrnGradesReportMode): void => {
             activeTabPage.classList.toggle('ifrn-grades-overview-active', mode === 'overview');
         };

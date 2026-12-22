@@ -7,8 +7,8 @@
                 [value]="selectedMode"
                 (change)="onReportSelect($event)"
                 aria-label="Selecionar relatório de notas">
-                <option value="user">Relatório do usuário</option>
-                <option value="overview">Relatório geral</option>
+                <option value="user">{{ showParticipants ? 'Notas da turma' : 'Relatório do usuário' }}</option>
+                <option value="overview">{{ showParticipants ? 'Minhas notas gerais' : 'Relatório geral' }}</option>
             </select>
             <svg
                 class="ifrn-grades-report__chevron"

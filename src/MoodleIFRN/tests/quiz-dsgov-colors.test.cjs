@@ -9,7 +9,7 @@ const { JSDOM } = require('jsdom');
 const courseDir = path.resolve(__dirname, '../moodle-course');
 
 test('fluxo de prova (mod_quiz) aplica tokens azuis DSGOV nas páginas, modais e alertas', () => {
-    const scss = fs.readFileSync(path.join(courseDir, 'moodle-course.scss'), 'utf8');
+    const scss = fs.readFileSync(path.join(courseDir, 'moodle-course.scss'), 'utf8').replace(/\r\n/g, '\n');
     const css = require('sass').compile(path.join(courseDir, 'moodle-course.scss')).css;
 
     const start = scss.indexOf('/* =========================================================\n * Questionário / Prova (mod_quiz)');
@@ -43,7 +43,7 @@ test('fluxo de prova (mod_quiz) aplica tokens azuis DSGOV nas páginas, modais e
 });
 
 test('controles da prova (botões, cartões de questão, cronômetro, rádio/checkbox e navegação) usam paleta DSGOV sem quebrar alertas críticos', () => {
-    const scss = fs.readFileSync(path.join(courseDir, 'moodle-course.scss'), 'utf8');
+    const scss = fs.readFileSync(path.join(courseDir, 'moodle-course.scss'), 'utf8').replace(/\r\n/g, '\n');
 
     const start = scss.indexOf('/* =========================================================\n * Questionário / Prova (mod_quiz)');
     const end = scss.indexOf('@media (max-width: 767px)', start);

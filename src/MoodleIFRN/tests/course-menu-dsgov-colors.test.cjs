@@ -6,7 +6,7 @@ const test = require('node:test');
 const courseDir = path.resolve(__dirname, '../moodle-course');
 
 test('acessibilidade do curso usa paleta azul DSGOV sem restos verde-petróleo', () => {
-    const scss = fs.readFileSync(path.join(courseDir, 'course-menu.scss'), 'utf8');
+    const scss = fs.readFileSync(path.join(courseDir, 'course-menu.scss'), 'utf8').replace(/\r\n/g, '\n');
     const css = require('sass').compile(path.join(courseDir, 'course-menu.scss')).css;
 
     const a11yStart = scss.indexOf('.ifrn-ava-a11y {\n    --ifrn-web-menu:');
@@ -21,7 +21,7 @@ test('acessibilidade do curso usa paleta azul DSGOV sem restos verde-petróleo',
 });
 
 test('mensagens e notificações do curso usam tokens azuis DSGOV sem restos verde-petróleo', () => {
-    const scss = fs.readFileSync(path.join(courseDir, 'moodle-course.scss'), 'utf8');
+    const scss = fs.readFileSync(path.join(courseDir, 'moodle-course.scss'), 'utf8').replace(/\r\n/g, '\n');
     const css = require('sass').compile(path.join(courseDir, 'moodle-course.scss')).css;
 
     const start = scss.indexOf('page-addon-messages-group-conversations,\npage-addon-messages-contacts,');

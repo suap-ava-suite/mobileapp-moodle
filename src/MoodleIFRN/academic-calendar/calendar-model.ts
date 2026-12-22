@@ -108,7 +108,8 @@ export function isCalendarCoursePath(url: string, courseId: number): boolean {
     return positiveId(courseId)
         && new RegExp(
             `^/main/[a-z0-9_-]+/course(?:/deep)*/${courseId}`
-            + '(?:/(contents|participants|grades|grades-participants|notes|competencies|completion|overview|badges))?/?$',
+            + '(?:/(contents|participants|grades|participant-grades|grades-participants|notes'
+            + '|competencies|completion|overview|badges))?/?$',
         ).test(url.split(/[?#]/)[0]);
 }
 

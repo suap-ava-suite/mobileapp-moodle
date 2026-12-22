@@ -56,6 +56,7 @@ function deferred() {
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 function createHeaderFixture({
+    MutationObserver,
     siteId = 'site-academico',
     siteUrl = 'https://academico.ava.ifrn.edu.br',
     userId = 101,
@@ -112,6 +113,12 @@ function createHeaderFixture({
             Component: () => (c) => c,
             Input: () => () => undefined,
             Output: () => () => undefined,
+            createComponent: () => ({
+                instance: {},
+                hostView: {},
+                changeDetectorRef: { detectChanges() {}, markForCheck() {} },
+                destroy() {},
+            }),
             EventEmitter: class {
                 emit(val) { this.last = val; }
             },
@@ -259,6 +266,7 @@ function createHeaderFixture({
         path.join(courseDir, 'course-header.ts'),
         mocks,
         {
+            MutationObserver,
             window: {
                 addEventListener: () => undefined,
                 removeEventListener: () => undefined,
@@ -283,7 +291,7 @@ function createHeaderFixture({
     };
 }
 
-test('F11: breadcrumb docente traduz a rota nativa grades-participants como Notas', () => {
+test('F11: breadcrumb docente traduz a rota nativa participant-grades como Notas', () => {
     const { IfrnCourseBreadcrumbBarComponent } = transpileAndRun(path.join(courseDir, 'course-breadcrumb-bar.ts'), {
         '@angular/core': {
             Component: () => (c) => c,
@@ -307,6 +315,7 @@ test('F11: breadcrumb docente traduz a rota nativa grades-participants como Nota
     bar.courseTitle = 'Cálculo I';
     bar.mode = 'course';
     for (const [segment, expected] of [
+        ['participant-grades', 'Notas'],
         ['grades-participants', 'Notas'],
         ['grades', 'Notas'],
         ['participants', 'Participantes'],
@@ -437,6 +446,7 @@ test('F16 e vínculos mistos: calendário abre de abas docentes, respeita canedi
         '/main/home/course/7/contents',
         '/main/home/course/7/participants',
         '/main/home/course/7/grades',
+        '/main/home/course/7/participant-grades',
         '/main/home/course/7/grades-participants',
         '/main/home/course/7/notes',
         '/main/home/course/deep/7/participants?tab=1',
@@ -673,6 +683,7 @@ test('Segurança e arquitetura: templates Angular compilam sem erros, rotas nati
 
     for (const rel of [
         'moodle-course/course-header.html',
+        'moodle-course/course-grades-report.html',
         'moodle-course/course-breadcrumb.html',
         'academic-calendar/course-calendar.component.html',
     ]) {
@@ -707,6 +718,7 @@ test('Segurança e arquitetura: templates Angular compilam sem erros, rotas nati
         '/main/home/course/7/contents',
         '/main/home/course/7/participants',
         '/main/home/course/7/grades',
+        '/main/home/course/7/participant-grades',
         '/main/home/course/7/grades-participants',
         '/main/home/course/7/notes',
         '/main/home/mod_assign/7/88',
@@ -725,8 +737,12 @@ test('Segurança e arquitetura: templates Angular compilam sem erros, rotas nati
     // O relatório geral substitui somente os dois filhos da aba de notas docente.
     const header = fs.readFileSync(path.join(courseDir, 'course-header.ts'), 'utf8');
     assert.ok(header.includes("tagName === 'page-core-user-participants'"));
-    assert.ok(header.includes(String.raw`&& /(?:^|\/)grades-participants(?:\/|$|\?)/.test(currentUrl)`));
+    assert.ok(header.includes(String.raw`&& /(?:^|\/)(?:participant-grades|grades-participants)(?:\/|$|\?)/.test(currentUrl)`));
     assert.ok(header.includes("classList.toggle('ifrn-grades-overview-active', mode === 'overview')"));
+    assert.ok(header.includes('ref.instance.showParticipants = isTeacherGradesTab;'));
+    const report = fs.readFileSync(path.join(courseDir, 'course-grades-report.html'), 'utf8');
+    assert.ok(report.includes("showParticipants ? 'Notas da turma'"));
+    assert.ok(report.includes("showParticipants ? 'Minhas notas gerais'"));
     const participantRules = scss.replace(
         /^html\.ifrn-course-context page-core-course-index page-core-user-participants\.ifrn-grades-overview-active > ion-content > core-(?:loading|split-view)(?=,| \{)/gm,
         '',
@@ -890,4 +906,109 @@ test('F01 Painel AVA: buildNativePainelModel inclui salas de praticas deduplicad
         false,
         'reutilizaveis (ArquivoBackup .mbz) nunca devem ser listados como cursos Moodle',
     );
+});
+
+test('F11: cabeçalho monta o seletor somente na aba de notas e preserva a lista nativa', () => {
+    const { JSDOM } = require('jsdom');
+    const dom = new JSDOM(`
+        <page-core-course-index>
+            <ifrn-course-header></ifrn-course-header>
+            <core-tabs-outlet><ion-router-outlet>
+                <page-core-grades-course class="ion-page ion-page-hidden"><ion-content></ion-content></page-core-grades-course>
+                <page-core-user-participants class="ion-page">
+                    <ion-content><core-split-view></core-split-view></ion-content>
+                </page-core-user-participants>
+            </ion-router-outlet></core-tabs-outlet>
+        </page-core-course-index>`);
+    const doc = dom.window.document;
+    const page = doc.querySelector('page-core-user-participants');
+    const list = page.querySelector('core-split-view');
+    const views = new Set();
+    const { header, state } = createHeaderFixture();
+    header.hostRef = { nativeElement: doc.querySelector('ifrn-course-header') };
+    header.appRef = { attachView: view => views.add(view), detachView: view => views.delete(view) };
+    header.environmentInjector = {};
+    header.courseId = 2;
+    header.router = { url: '/main/home/course/2/participants' };
+    header.syncGradesReportSwitcher();
+    assert.equal(views.size, 0);
+
+    header.router.url = '/main/home/course/2/participant-grades';
+    state.loggedOut = true;
+    header.syncGradesReportSwitcher();
+    assert.equal(views.size, 0);
+    state.loggedOut = false;
+    header.syncGradesReportSwitcher();
+    header.syncGradesReportSwitcher();
+    assert.equal(views.size, 1);
+    assert.equal(doc.querySelectorAll('.ifrn-grades-report-host').length, 1);
+    assert.equal(page.querySelector('ion-content').lastElementChild, list);
+    const report = header.gradesReportRef.instance;
+    assert.equal(report.showParticipants, true);
+    assert.equal(report.courseId, 2);
+    report.onModeChange('overview');
+    assert.ok(page.classList.contains('ifrn-grades-overview-active'));
+    report.onModeChange('user');
+    assert.equal(page.classList.contains('ifrn-grades-overview-active'), false);
+
+    header.router.url = '/main/home/course/2/participants';
+    header.syncGradesReportSwitcher();
+    assert.equal(views.size, 0);
+    assert.equal(doc.querySelector('.ifrn-grades-report-host'), null);
+    assert.equal(page.querySelector('core-split-view'), list);
+
+    page.classList.add('ion-page-hidden');
+    doc.querySelector('page-core-grades-course').classList.remove('ion-page-hidden');
+    header.router.url = '/main/home/course/2/grades';
+    header.syncGradesReportSwitcher();
+    assert.equal(header.gradesReportRef.instance.showParticipants, false);
+    header.destroyGradesReportSwitcher();
+    assert.equal(views.size, 0);
+    dom.window.close();
+});
+
+test('F11: reserva altura do seletor acima da lista nativa apenas na aba de notas', () => {
+    const css = require('sass').compile(path.join(courseDir, 'moodle-course.scss')).css;
+    const scope = 'page-core-user-participants:not(.ifrn-grades-overview-active) > ion-content:has(> .ifrn-grades-report-host)';
+    const rule = suffix => {
+        const anchor = scope + suffix + ' {';
+        const start = css.indexOf(anchor);
+        assert.notEqual(start, -1);
+
+        return css.slice(start + anchor.length, css.indexOf('}', start));
+    };
+    assert.match(rule('::part(scroll)'), /flex-direction: column;/);
+    assert.match(rule(' > .ifrn-grades-report-host'), /flex: none;/);
+    assert.match(rule(' > core-split-view'), /position: relative;/);
+    assert.match(rule(' > core-split-view'), /min-height: 0;/);
+});
+
+test('F11: atualizar linhas nativas de notas preserva a aba e evita recalcular o cabecalho', async () => {
+    const { JSDOM } = require('jsdom');
+    const { window } = new JSDOM('<page-core-course-index><ifrn-course-header></ifrn-course-header>' +
+        '<core-tabs-outlet><ion-router-outlet><page-core-user-participants class="ion-page">' +
+        '<ion-content><core-split-view><ion-list></ion-list></core-split-view></ion-content>' +
+        '</page-core-user-participants></ion-router-outlet></core-tabs-outlet></page-core-course-index>');
+    const { header } = createHeaderFixture({ MutationObserver: window.MutationObserver });
+    const doc = window.document;
+    header.hostRef = { nativeElement: doc.querySelector('ifrn-course-header') };
+    header.router = { url: '/main/home/course/2/participant-grades' };
+    const views = new Set();
+    header.appRef = { attachView: view => views.add(view), detachView: view => views.delete(view) };
+    header.syncGradesReportSwitcher();
+    assert.equal(views.size, 1);
+    let syncs = 0;
+    header.syncActiveTabScrollTracking = () => syncs++;
+    header.setupGradesReportObserver();
+    const list = doc.querySelector('ion-list');
+    for (let i = 0; i < 20; i++) {
+        list.appendChild(doc.createElement('ion-item')).classList.add('loaded');
+        await tick();
+    }
+    assert.equal(syncs, 0);
+    doc.querySelector('.ion-page').classList.add('ion-page-hidden');
+    await tick();
+    assert.equal(syncs, 1);
+    header.tabsMutationObserver.disconnect();
+    window.close();
 });

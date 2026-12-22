@@ -19,8 +19,10 @@ function transpileTs(filePath) {
 }
 
 function loadGradesReportModule(options = {}) {
+    const listeners = new Map();
     let currentSite = options.site ?? {
         getId: () => 'site-acad',
+        getUserId: () => 17,
         isLoggedOut: () => false,
     };
     const calls = {
@@ -57,6 +59,7 @@ function loadGradesReportModule(options = {}) {
                 },
                 invalidateCoursesGradesData: async (siteId) => {
                     calls.invalidateCoursesGradesData.push({ siteId });
+                    await options.invalidate?.();
                 },
             },
         },
@@ -78,12 +81,23 @@ function loadGradesReportModule(options = {}) {
             CoreCourseHelper: {
                 getAndOpenCourse: async (courseId, params, siteId) => {
                     calls.getAndOpenCourse.push({ courseId, params, siteId });
+                    await options.open?.();
+                },
+            },
+        },
+        '@static/events': {
+            CoreEvents: {
+                LOGOUT: 'logout', LOGIN: 'login', SESSION_EXPIRED: 'expired',
+                on(event, listener) {
+                    listeners.set(event, listener);
+                    return { off: () => listeners.delete(event) };
                 },
             },
         },
         '@services/sites': {
             CoreSites: {
                 getCurrentSite: () => currentSite,
+                isLoggedIn: () => !!currentSite && !currentSite.isLoggedOut(),
                 getCurrentSiteId: () => currentSite?.getId?.() || '',
             },
         },
@@ -110,6 +124,7 @@ function loadGradesReportModule(options = {}) {
     return {
         ...context.exports,
         calls,
+        listeners,
         setSite: (nextSite) => { currentSite = nextSite; },
     };
 }
@@ -414,7 +429,7 @@ test('Item 2: tela principal de login usa foto do Campus EaD com eyebrow escuro 
 
 test('Item 3: seletor de Notas alterna Relatório do usuário e Relatório geral usando serviços nativos com isolamento de site', async () => {
     const modes = [];
-    const { IfrnCourseGradesReportComponent, normalizeOverviewGradeRows, calls, setSite } = loadGradesReportModule();
+    const { IfrnCourseGradesReportComponent, normalizeOverviewGradeRows, calls } = loadGradesReportModule();
 
     // Normalização deduplica e preenche nota vazia com '-'
     const normalized = normalizeOverviewGradeRows([
@@ -463,7 +478,7 @@ test('Item 3: seletor de Notas alterna Relatório do usuário e Relatório geral
     });
     const slowCmp = new slow.IfrnCourseGradesReportComponent();
     const loadingPromise = slowCmp.loadOverviewGrades();
-    slow.setSite({ getId: () => 'site-presencial', isLoggedOut: () => false });
+    slow.setSite({ getId: () => 'site-presencial', getUserId: () => 17, isLoggedOut: () => false });
     resolveSlow([{ courseid: 999, grade: '50' }]);
     await loadingPromise;
     assert.deepEqual(JSON.parse(JSON.stringify(slowCmp.overviewRows)), []);
@@ -488,4 +503,99 @@ test('Item 4: workflow GitHub Actions Testing executa checagens IFRN reais sem b
     assert.match(workflow, /ngc -p tsconfig\.app\.json --noEmit/);
     assert.match(workflow, /course-grades-report\.test\.cjs/);
     assert.doesNotMatch(workflow, /Check langindex/, 'check langindex upstream quebrava pushes devido às 35 chaves ifrn.login.*');
+});
+
+for (const scenario of ['AVA', 'conta', 'logout']) {
+    test('Notas recusa linha antiga após mudança de ' + scenario, async () => {
+        let user = 17;
+        let loggedOut = false;
+        const site = { getId: () => 'acad', getUserId: () => user, isLoggedOut: () => loggedOut };
+        const report = loadGradesReportModule({ site });
+        const cmp = new report.IfrnCourseGradesReportComponent();
+        await cmp.loadOverviewGrades();
+        const stale = cmp.overviewRows[1];
+        if (scenario === 'AVA') {
+            report.setSite({ ...site, getId: () => 'presencial' });
+        } else if (scenario === 'conta') {
+            user++;
+        } else {
+            loggedOut = true;
+        }
+        await cmp.openOverviewCourse(stale);
+        assert.equal(report.calls.getAndOpenCourse.length, 0);
+        assert.equal(cmp.overviewRows.length, 0);
+    });
+}
+
+test('Notas descarta retry entre ambientes e bloqueia duplicação', async () => {
+    const pending = Promise.withResolvers();
+    const report = loadGradesReportModule({ invalidate: () => pending.promise });
+    const cmp = new report.IfrnCourseGradesReportComponent();
+    const retry = cmp.retryLoadOverview();
+    const second = cmp.retryLoadOverview();
+    report.setSite({ getId: () => 'outro', getUserId: () => 17, isLoggedOut: () => false });
+    pending.resolve();
+    await Promise.all([retry, second]);
+    assert.equal(report.calls.invalidateCoursesGradesData.length, 1);
+    assert.equal(report.calls.getCoursesGrades.length, 0);
+    assert.equal(cmp.loading, false);
+});
+
+test('Notas descarta erro após logout e remove observadores', async () => {
+    const pending = Promise.withResolvers();
+    const report = loadGradesReportModule({ getCoursesGrades: () => pending.promise });
+    const cmp = new report.IfrnCourseGradesReportComponent();
+    const load = cmp.loadOverviewGrades();
+    report.listeners.get('logout')?.({ siteId: 'site-acad' });
+    pending.reject(new Error('timeout'));
+    await load;
+    assert.equal(cmp.errorMessage, '');
+    assert.equal(cmp.loading, false);
+    cmp.ngOnDestroy();
+    assert.equal(report.listeners.size, 0);
+});
+
+test('Notas ignora falha da navegação anterior após troca de sessão', async () => {
+    const pending = Promise.withResolvers();
+    const report = loadGradesReportModule({ open: () => pending.promise });
+    const cmp = new report.IfrnCourseGradesReportComponent();
+    await cmp.loadOverviewGrades();
+    const open = cmp.openOverviewCourse(cmp.overviewRows[1]);
+    report.setSite(null);
+    pending.reject(new Error('rede'));
+    await open;
+    assert.equal(report.calls.showError.length, 0);
+    assert.equal(cmp.openingCourseId, 0);
+});
+
+test('Notas invalida a sessão expirada e rejeita linha antiga após novo login no mesmo AVA', async () => {
+    const report = loadGradesReportModule();
+    const cmp = new report.IfrnCourseGradesReportComponent();
+    await cmp.loadOverviewGrades();
+    const stale = cmp.overviewRows[1];
+    report.listeners.get('expired')({ siteId: 'outro' });
+    assert.equal(cmp.overviewRows.length, 2);
+    report.listeners.get('expired')({ siteId: 'site-acad' });
+    assert.equal(cmp.overviewRows.length, 0);
+    report.listeners.get('login')({});
+    await cmp.loadOverviewGrades();
+    await cmp.openOverviewCourse(stale);
+    assert.equal(report.calls.getAndOpenCourse.length, 0);
+    await cmp.openOverviewCourse(cmp.overviewRows[1]);
+    assert.equal(report.calls.getAndOpenCourse.length, 1);
+});
+
+test('Notas descarta resposta após logout durante resolução dos nomes dos cursos', async () => {
+    const pending = Promise.withResolvers();
+    const report = loadGradesReportModule({ getGradesCourseData: () => pending.promise });
+    const cmp = new report.IfrnCourseGradesReportComponent();
+    const load = cmp.loadOverviewGrades();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(report.calls.getGradesCourseData.length, 1);
+    report.listeners.get('logout')({});
+    pending.resolve([{ courseid: 10, grade: '91' }]);
+    await load;
+    assert.equal(cmp.loaded, false);
+    assert.equal(cmp.overviewRows.length, 0);
+    assert.equal(cmp.loading, false);
 });

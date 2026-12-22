@@ -18,8 +18,24 @@ import { CoreGrades } from '@features/grades/services/grades';
 import { CoreGradesGradeOverviewWithCourseData, CoreGradesHelper } from '@features/grades/services/grades-helper';
 import { CoreCourseHelper } from '@features/course/services/course-helper';
 import { CoreSites } from '@services/sites';
+import { CoreEvents } from '@static/events';
 import { CoreAlerts } from '@services/overlays/alerts';
 import { formatIfrnErrorMessage } from '../services_mobile/ifrn-error-message';
+
+/**
+ * @returns Identidade da sessão ativa para validar as respostas.
+ */
+function activeSession() {
+    const site = CoreSites.getCurrentSite();
+    const siteId = site?.getId();
+    const userId = site?.getUserId();
+
+    if (site && siteId && userId && userId > 0 && CoreSites.isLoggedIn() && !site.isLoggedOut()) {
+        return { site, siteId, userId };
+    }
+}
+
+type GradesSession = NonNullable<ReturnType<typeof activeSession>>;
 
 export type IfrnGradesReportMode = 'user' | 'overview';
 
@@ -32,6 +48,9 @@ export interface IfrnOverviewGradeRow {
 /**
  * Normaliza os dados nativos retornados por `CoreGradesHelper.getGradesCourseData`
  * para a tabela do Relatório geral (`Nome` | `Nota`).
+ *
+ * @param courses Cursos retornados pelo Moodle.
+ * @returns Linhas do relatório pessoal.
  */
 export function normalizeOverviewGradeRows(
     courses: readonly CoreGradesGradeOverviewWithCourseData[] | null | undefined,
@@ -77,6 +96,7 @@ export class IfrnCourseGradesReportComponent implements OnDestroy {
     @Input() courseId = 0;
     @Input() onModeChange?: (mode: IfrnGradesReportMode) => void;
 
+    showParticipants = false;
     selectedMode: IfrnGradesReportMode = 'user';
     loading = false;
     loaded = false;
@@ -85,24 +105,69 @@ export class IfrnCourseGradesReportComponent implements OnDestroy {
     overviewRows: IfrnOverviewGradeRow[] = [];
 
     private destroyed = false;
-    private loadSeq = 0;
-    private loadedSiteId = '';
+    private session?: GradesSession;
+    private readonly observers = [
+        CoreEvents.on(CoreEvents.LOGOUT, () => this.clearSession()),
+        CoreEvents.on(CoreEvents.LOGIN, () => this.clearSession()),
+        CoreEvents.on(CoreEvents.SESSION_EXPIRED, ({ siteId }) => {
+            if (siteId === this.session?.siteId) {
+                this.clearSession();
+            }
+        }),
+    ];
+
     private readonly cdr = inject(ChangeDetectorRef, { optional: true });
 
     ngOnDestroy(): void {
         this.destroyed = true;
-        this.loadSeq++;
+        this.observers.forEach(observer => observer.off());
+        this.clearSession();
         this.onModeChange?.('user');
     }
 
-    /** Altera o filtro entre Relatório do usuário e Relatório geral. */
+    private clearSession(): void {
+        this.session = undefined;
+        this.overviewRows = [];
+        this.loaded = false;
+        this.loading = false;
+        this.errorMessage = '';
+        this.openingCourseId = 0;
+        if (!this.destroyed) {
+            this.cdr?.markForCheck();
+        }
+    }
+
+    private isCurrent(session: GradesSession | undefined): boolean {
+        if (this.destroyed || !session || session !== this.session) {
+            return false;
+        }
+
+        const current = activeSession();
+        if (current?.site !== session.site || current.siteId !== session.siteId || current.userId !== session.userId) {
+            this.clearSession();
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Altera o filtro entre Relatório do usuário e Relatório geral.
+     *
+     * @param event Seleção do usuário.
+     */
     onReportSelect(event: Event): void {
         const value = (event.target as HTMLSelectElement | null)?.value;
         const mode: IfrnGradesReportMode = value === 'overview' ? 'overview' : 'user';
         this.setMode(mode);
     }
 
-    /** Aplica o modo selecionado e carrega o relatório geral sob demanda. */
+    /**
+     * Aplica o modo selecionado e carrega o relatório geral sob demanda.
+     *
+     * @param mode Relatório solicitado.
+     */
     setMode(mode: IfrnGradesReportMode): void {
         if (this.destroyed) {
             return;
@@ -113,8 +178,7 @@ export class IfrnCourseGradesReportComponent implements OnDestroy {
         this.onModeChange?.(mode);
 
         if (mode === 'overview') {
-            const currentSiteId = CoreSites.getCurrentSiteId() || '';
-            if (!this.loaded || this.loadedSiteId !== currentSiteId || this.errorMessage) {
+            if (!this.isCurrent(this.session) || (!this.loaded && !this.loading)) {
                 void this.loadOverviewGrades();
             }
         }
@@ -126,67 +190,76 @@ export class IfrnCourseGradesReportComponent implements OnDestroy {
 
     /** Recarrega o Relatório geral invalidando o cache nativo do Moodle. */
     async retryLoadOverview(): Promise<void> {
-        if (this.destroyed || this.loading) {
-            return;
+        if (!this.destroyed && !this.loading && (!this.session || this.isCurrent(this.session))) {
+            await this.loadOverviewGrades(true);
         }
-        const siteId = CoreSites.getCurrentSiteId() || undefined;
-        try {
-            await CoreGrades.invalidateCoursesGradesData(siteId);
-        } catch {
-            // Segue com nova consulta mesmo se a invalidação falhar offline.
-        }
-        await this.loadOverviewGrades();
     }
 
-    /** Carrega todas as notas gerais do usuário no site ativo via serviços nativos do Moodle. */
-    async loadOverviewGrades(): Promise<void> {
-        const site = CoreSites.getCurrentSite();
-        const siteId = site?.getId() || '';
-        if (!site || site.isLoggedOut() || !siteId) {
-            this.overviewRows = [];
-            this.loaded = false;
-            this.loading = false;
+    /**
+     * Vincula a consulta e a eventual invalidação à mesma sessão Moodle.
+     *
+     * @param refresh Invalida o cache antes de consultar.
+     */
+    async loadOverviewGrades(refresh = false): Promise<void> {
+        if (this.destroyed || (this.isCurrent(this.session) && this.loading)) {
+            return;
+        }
+
+        this.clearSession();
+        const session = activeSession();
+        if (!session) {
             this.errorMessage = 'Sessão indisponível para carregar o relatório geral.';
-            this.cdr?.markForCheck();
 
             return;
         }
 
-        const seq = ++this.loadSeq;
+        this.session = session;
         this.loading = true;
-        this.errorMessage = '';
-        this.cdr?.markForCheck();
-
+        const { siteId } = session;
         try {
+            if (refresh) {
+                try {
+                    await CoreGrades.invalidateCoursesGradesData(siteId);
+                } catch {
+                    // O serviço nativo ainda pode responder com dados offline.
+                }
+                if (!this.isCurrent(session)) {
+                    return;
+                }
+            }
             const grades = await CoreGrades.getCoursesGrades(siteId);
-            if (this.destroyed || seq !== this.loadSeq || CoreSites.getCurrentSiteId() !== siteId) {
+            if (!this.isCurrent(session)) {
                 return;
             }
             const courses = await CoreGradesHelper.getGradesCourseData(grades);
-            if (this.destroyed || seq !== this.loadSeq || CoreSites.getCurrentSiteId() !== siteId) {
+            if (!this.isCurrent(session)) {
                 return;
             }
             this.overviewRows = normalizeOverviewGradeRows(courses);
             this.loaded = true;
-            this.loadedSiteId = siteId;
         } catch (error) {
-            if (this.destroyed || seq !== this.loadSeq || CoreSites.getCurrentSiteId() !== siteId) {
+            if (!this.isCurrent(session)) {
                 return;
             }
             this.overviewRows = [];
             this.loaded = false;
             this.errorMessage = formatIfrnErrorMessage(error, 'Não foi possível carregar o relatório geral de notas.');
         } finally {
-            if (!this.destroyed && seq === this.loadSeq) {
+            if (this.isCurrent(session)) {
                 this.loading = false;
                 this.cdr?.markForCheck();
             }
         }
     }
 
-    /** Abre a disciplina selecionada no Relatório geral diretamente na aba Notas. */
+    /**
+     * Abre a disciplina selecionada no Relatório geral diretamente na aba Notas.
+     *
+     * @param row Linha da consulta ativa.
+     */
     async openOverviewCourse(row: IfrnOverviewGradeRow): Promise<void> {
-        if (this.destroyed || this.openingCourseId > 0) {
+        const session = this.session;
+        if (!session || !this.isCurrent(session) || !this.overviewRows.includes(row) || this.openingCourseId > 0) {
             return;
         }
         if (row.courseId === this.courseId) {
@@ -195,16 +268,19 @@ export class IfrnCourseGradesReportComponent implements OnDestroy {
             return;
         }
 
-        const siteId = CoreSites.getCurrentSiteId() || undefined;
+        const { siteId } = session;
         this.openingCourseId = row.courseId;
         this.cdr?.markForCheck();
 
         try {
             await CoreCourseHelper.getAndOpenCourse(row.courseId, { selectedTab: 'grades' }, siteId);
         } catch (error) {
+            if (!this.isCurrent(session)) {
+                return;
+            }
             await CoreAlerts.showError(error, { default: 'Não foi possível abrir as notas desta disciplina.' });
         } finally {
-            if (!this.destroyed) {
+            if (this.isCurrent(session)) {
                 this.openingCourseId = 0;
                 this.cdr?.markForCheck();
             }

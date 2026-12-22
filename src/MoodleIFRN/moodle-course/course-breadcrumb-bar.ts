@@ -32,6 +32,7 @@ interface CourseBreadcrumbMeta {
 const TAB_LABELS: Record<string, string> = {
     'participants': 'Participantes',
     'grades': 'Notas',
+    'participant-grades': 'Notas',
     'grades-participants': 'Notas',
     'competencies': 'Competências',
     'completion': 'Conclusão',
