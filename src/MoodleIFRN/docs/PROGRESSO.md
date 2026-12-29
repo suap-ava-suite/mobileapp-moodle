@@ -108,3 +108,9 @@ Resultado local de 20/20 nas quatro suítes e 736/738 no conjunto Node, antes 72
 Duas execuções consecutivas com 738/738 e nenhuma omissão. O teste de progresso verifica no CSS compilado a prioridade da barra nativa introduzida em 9bfabad5a, a ocultação do resumo duplicado e o retorno do resumo quando falta a barra. Também confere os caminhos dos arquivos do componente.
 
 Para reproduzir o teste Cordova, usar worktree Git separado com node_modules local, cordova-android na versão do projeto e cordova-plugin-moodleapp apontando para a pasta desse mesmo worktree. Preparar www antes da detecção. Uma junção para dependências de outro checkout é recusada por segurança. A correção desse ambiente é local. O executor e o teste de PWD não foram alterados. Os relatórios de execução ficam fora do Git. A validação do acesso de professor no SUAP continua pendente.
+
+## 29/12/2026 — Segurança npm, lote 01
+
+Worktree fix/security-npm-lote-01 sobre b67f69e22, sem commit. Nos dois package.json e respectivos package-lock.json, concurrently passou de 9.2.1 a 9.2.5 e shell-quote de 1.8.3 a 1.12.0. A tentativa com 9.2.4 ainda trazia GHSA-pqg4-j6r4-53mv. O lock do plugin fixou cross-spawn 7.1.1 dentro da faixa de cross-env, mantendo 7.1.2 na raiz. Auditoria integral da raiz de 100 para 98 (6 para 4 críticas), plugin de 4 para 1 (3 para zero críticas). Sem dev, totais mantidos em 75 e zero. Nenhum novo aviso na comparação final. npm ci e quatro patches aprovados. Bundle inicial de 5,47 MB acima do orçamento de 5 MB.
+
+Regressão IFRN 767/767, tsc e ngc sem emissão, git diff --check e build Android de produção web com APK debug aprovados. Sem instalação ou teste no aparelho. Build iOS pendente em macOS. A próxima ação é revisar o diff isolado.
