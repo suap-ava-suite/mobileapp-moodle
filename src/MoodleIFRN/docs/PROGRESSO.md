@@ -114,3 +114,9 @@ Para reproduzir o teste Cordova, usar worktree Git separado com node_modules loc
 Worktree fix/security-npm-lote-01 sobre b67f69e22, sem commit. Nos dois package.json e respectivos package-lock.json, concurrently passou de 9.2.1 a 9.2.5 e shell-quote de 1.8.3 a 1.12.0. A tentativa com 9.2.4 ainda trazia GHSA-pqg4-j6r4-53mv. O lock do plugin fixou cross-spawn 7.1.1 dentro da faixa de cross-env, mantendo 7.1.2 na raiz. Auditoria integral da raiz de 100 para 98 (6 para 4 críticas), plugin de 4 para 1 (3 para zero críticas). Sem dev, totais mantidos em 75 e zero. Nenhum novo aviso na comparação final. npm ci e quatro patches aprovados. Bundle inicial de 5,47 MB acima do orçamento de 5 MB.
 
 Regressão IFRN 767/767, tsc e ngc sem emissão, git diff --check e build Android de produção web com APK debug aprovados. Sem instalação ou teste no aparelho. Build iOS pendente em macOS. A próxima ação é revisar o diff isolado.
+
+## 29/12/2026 — Segurança npm, lote 02
+
+Branch fix/security-npm-lote-02 sobre fa0b0f558 (lote 01 local), sem commit do lote 02. package.json e package-lock.json alinham dez pacotes de 20.3.18 a 20.3.36. O compiler-cli exige @babel/core 7.29.7. Os patches de compiler e router foram recriados sobre os arquivos publicados, preservando o modo Inline dos sete módulos JIT e snapshot opcional em ActivatedRoute. Os dois contratos foram exercitados nos dois lotes. npm ci aplicou os quatro patches sem mudar os locks. Auditoria da raiz de 98 para 89 (75 para 66 sem dev), 15 avisos distintos removidos, sem novos. Plugin com um alerta baixo e zero sem dev.
+
+IFRN 767/767 e recorte de 30 suítes 349/349. TypeScript, ngc e build Android debug aprovados. Em cópias isoladas, test:ci falhou nos mesmos seis testes dos dois lotes (tema e cinco de idioma), com 231 aprovados e três pendentes. Gulp indicou ausência do pacote es. Sem instalação ou autenticação no aparelho. O build iOS depende de macOS.

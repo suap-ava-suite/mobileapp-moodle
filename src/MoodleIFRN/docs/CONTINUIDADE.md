@@ -89,3 +89,9 @@ Para reproduzir o teste Cordova, usar worktree Git separado com node_modules loc
 Worktree fix/security-npm-lote-01 sobre b67f69e22, sem commit. Revisar os dois manifests e lockfiles antes de qualquer integração. A correção limita-se a concurrently, shell-quote e cross-spawn. Durante a preparação Android, npm ls deixou de localizar as dependências dev do plugin. npm ci --include=dev em cordova-plugin-moodleapp recompôs a árvore e npm run prod passou novamente. Conferidos npm ls, npm explain e versões instaladas nos dois projetos. Restam 98 alertas na raiz e um baixo no plugin. Aguardar autorização para qualquer outro lote.
 
 Regressão IFRN 767/767, tsc e ngc sem emissão, git diff --check e build Android de produção web com APK debug aprovados. Sem instalação ou teste no aparelho. Build iOS pendente em macOS. A próxima ação é revisar o diff isolado.
+
+## 29/12/2026 — Segurança npm, lote 02
+
+Branch fix/security-npm-lote-02 sobre fa0b0f558 (lote 01 local), sem commit do lote 02. Preservar os patches @angular+compiler+20.3.36.patch e @angular+router+20.3.36.patch em substituição às versões 20.3.18. O build inicial aumentou de 5.471.736 para 5.477.873 bytes. Após preparar Android, foi preciso repor as dependências dev do plugin com npm ci --include=dev. Os lockfiles permaneceram estáveis. Revisar o diff e as falhas Jest antes da integração. Não houve autorização de commit do lote 02.
+
+IFRN 767/767 e recorte de 30 suítes 349/349. TypeScript, ngc e build Android debug aprovados. Em cópias isoladas, test:ci falhou nos mesmos seis testes dos dois lotes (tema e cinco de idioma), com 231 aprovados e três pendentes. Gulp indicou ausência do pacote es. Sem instalação ou autenticação no aparelho. O build iOS depende de macOS.
