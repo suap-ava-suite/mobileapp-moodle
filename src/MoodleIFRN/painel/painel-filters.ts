@@ -23,6 +23,7 @@ export const PAINEL_FACETS = [
 
 export const PAINEL_SITUATIONS = [
     { id: 'inprogress', label: 'Diários em andamento' },
+    { id: 'future', label: 'Diários a iniciar' },
     { id: 'allincludinghidden', label: 'Todos os diários' },
     { id: 'past', label: 'Encerrados pelo professor' },
     { id: 'favourites', label: 'Favoritos' },

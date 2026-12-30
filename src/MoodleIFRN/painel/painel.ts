@@ -281,7 +281,7 @@ export class PainelPage implements OnInit, OnDestroy {
 
     onNativeMarketplace(): void { void this.handleGoToMarketplace(); }
     onNativeLogout(): void { void this.handleLogout(); }
-    readonly queryHistory = async (situation: 'past' | 'allincludinghidden'): Promise<NativePainelCourse[] | null> => {
+    readonly queryHistory = async (situation: 'past' | 'future' | 'allincludinghidden'): Promise<NativePainelCourse[] | null> => {
         const owner = this.nativeDashboard?.accountIdentity;
         const valid = (): boolean => this.painelVisible && !this.destroyed && !this.logoutInProgress && !this.openingCourse
             && this.nativeDashboard?.accountIdentity === owner && readOAuthProfile()?.identity === owner;

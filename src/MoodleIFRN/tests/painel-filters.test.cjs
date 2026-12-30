@@ -476,7 +476,7 @@ test('as setas do teclado movem o foco e exibem o grupo selecionado nas abas do 
     assert.deepEqual(groups, ['coordenacoes', 'diarios', 'coordenacoes', 'autoinscricoes', 'diarios', 'autoinscricoes']);
 });
 
-test('Diários oferece quatro situações e mantém Aplicar filtros durante a consulta', async t => {
+test('Diários oferece cinco situações e mantém Aplicar filtros durante a consulta', async t => {
     const { fixture, element, open, expand, click } = await mountPanel(t);
     let finish;
     let requests = 0;
@@ -487,7 +487,7 @@ test('Diários oferece quatro situações e mantém Aplicar filtros durante a co
     open();
     expand('situation');
     assert.deepEqual(Array.from(element.querySelectorAll('#native-filter-options-situation input'), item => item.value),
-        ['inprogress', 'allincludinghidden', 'past', 'favourites']);
+        ['inprogress', 'future', 'allincludinghidden', 'past', 'favourites']);
     click('#native-filter-options-situation input[value="past"]');
     const selector = '.modal-content-body-filter-button';
     const button = element.querySelector(selector);
@@ -504,4 +504,27 @@ test('Diários oferece quatro situações e mantém Aplicar filtros durante a co
     fixture.detectChanges();
     assert.equal(button.disabled, false);
     assert.equal(button.textContent.trim(), 'Aplicar filtros');
+});
+
+test('Diários a iniciar consulta future e conserva a seleção ao reabrir os filtros', async t => {
+    const { fixture, element, open, choose, expand, click, cards } = await mountPanel(t);
+    const requests = [];
+    fixture.componentInstance.queryHistory.set(async situation => {
+        requests.push(situation);
+        return [{ ...courses[0], name: 'Disciplina futura' }];
+    });
+    open();
+    choose('situation', 'future');
+    click('.modal-content-body-filter-button');
+    await new Promise(resolve => setImmediate(resolve));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    assert.deepEqual(requests, ['future']);
+    assert.deepEqual(cards(), ['Disciplina futura']);
+    open();
+    assert.match(element.querySelector('#native-filter-trigger-situation').textContent, /Diários a iniciar/);
+    expand('situation');
+    assert.equal(element.querySelector('#native-filter-options-situation input:checked').value, 'future');
+    click('.modal-content-body-filter-clear');
+    assert.deepEqual(cards(), names(courses));
 });

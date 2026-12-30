@@ -149,3 +149,10 @@ Teste em painel-angular-native.test.cjs cobre recriação, pesquisa, limpeza e i
 Em aparelho, Todos os diários → Metodologia → atalho do Painel manteve 10 cartões e a opção marcada.
 APK SHA-256 85b46442f76b1e991ca5da97fa6e584c19d78a5877396f32670213b919841b7e.
 Sem commit. Próxima verificação sugerida em iOS e no retorno pelo botão físico do Android.
+
+## 30/12/2026 — Diários a iniciar
+
+A aba Diários voltou a oferecer Diários a iniciar (future) por meio da consulta existente ao AVA.
+Diários em andamento continua sendo o padrão. Alteração em painel-filters.ts, painel-native.ts e painel.ts,
+com cobertura em painel-filters.test.cjs. Passaram 84 testes focados e ngc sem emissão com Angular 20.3.36.
+Sem nova APK ou instalação. Pendente conferir no aparelho com uma conta que tenha disciplina futura.

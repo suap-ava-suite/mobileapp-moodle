@@ -69,7 +69,7 @@ export class PainelNativeComponent {
     readonly data = input<NativePainelModel | null>(null);
     readonly moodleTeacherNames = input<ReadonlyMap<string, string> | null>(null);
     readonly busy = input(false);
-    readonly queryHistory = input<(situation: 'past' | 'allincludinghidden') => Promise<NativePainelCourse[] | null>>();
+    readonly queryHistory = input<(situation: 'past' | 'future' | 'allincludinghidden') => Promise<NativePainelCourse[] | null>>();
     readonly loadingHistory = signal(false);
     readonly historyError = signal(false);
     private historyRequest = 0;
@@ -326,7 +326,7 @@ export class PainelNativeComponent {
         const draft = this.draftFilters();
         const { situation } = draft;
         const owner = this.data()?.accountIdentity;
-        if (this.group() === 'diarios' && (situation === 'past' || situation === 'allincludinghidden')) {
+        if (this.group() === 'diarios' && (situation === 'past' || situation === 'future' || situation === 'allincludinghidden')) {
             const request = ++this.historyRequest;
             this.loadingHistory.set(true);
             this.historyError.set(false);
