@@ -28,6 +28,14 @@ import { DEFAULT_PAINEL_FILTERS, PAINEL_FACETS, PAINEL_SITUATIONS, countPainelFi
     listPainelFilterOptions, reconcilePainelFilters, type PainelFilterCategory, type PainelFilterOption,
     type PainelFilters } from './painel-filters';
 
+export interface PainelCourseReturn {
+    owner: string;
+    expiresAt: number;
+    group: NativePainelGroup;
+    filters: PainelFilters;
+    history: NativePainelCourse[] | null;
+}
+
 interface PainelFilterState {
     applied: PainelFilters;
     draft: PainelFilters;
@@ -61,6 +69,16 @@ export class PainelNativeComponent {
     readonly data = input<NativePainelModel | null>(null);
     readonly moodleTeacherNames = input<ReadonlyMap<string, string> | null>(null);
     readonly busy = input(false);
+    readonly queryHistory = input<(situation: 'past' | 'allincludinghidden') => Promise<NativePainelCourse[] | null>>();
+    readonly loadingHistory = signal(false);
+    readonly historyError = signal(false);
+    private historyRequest = 0;
+    // A revalidação do perfil recria o modelo sem mudar a conta.
+    private readonly historyOwner = computed(() => this.data()?.accountIdentity);
+    private readonly history = linkedSignal({
+        source: this.historyOwner,
+        computation: (): NativePainelCourse[] | null => null,
+    });
     readonly openCourse = output<NativePainelCourse>();
     readonly manageEnrolment = output<NativePainelCourse>();
     readonly groupChange = output<NativePainelGroup>();
@@ -133,7 +151,8 @@ export class PainelNativeComponent {
     @ViewChild('filterPanel') private filterPanel?: ElementRef<HTMLElement>;
     private filterTrigger?: HTMLButtonElement;
     private readonly groupCourses = computed(() => {
-        const courses = this.data()?.groups[this.group()] ?? [];
+        const history = this.group() === 'diarios' ? this.history() : null;
+        const courses = history ?? this.data()?.groups[this.group()] ?? [];
         const teachers = this.moodleTeacherNames();
 
         return teachers?.size ? withMoodleTeacherNames(courses, teachers) : courses;
@@ -159,11 +178,6 @@ export class PainelNativeComponent {
     private readonly draftEnvironment = computed(() => this.draftFilters().selected.environment);
     private readonly optionsByFacet = computed(() => listPainelFilterOptions(this.groupCourses(), this.draftEnvironment()));
     readonly activeFilterCount = computed(() => countPainelFilters(this.appliedFilters()));
-    readonly filterLabel = computed(() => {
-        const count = this.activeFilterCount();
-
-        return count ? `${count} ${count === 1 ? 'filtro ativo' : 'filtros ativos'}` : PAINEL_SITUATIONS[0].label;
-    });
 
     readonly filterCategories = computed<PainelFilterCategoryView[]>(() => {
         const { situation, selected } = this.draftFilters();
@@ -173,7 +187,8 @@ export class PainelNativeComponent {
             key: 'situation',
             title: PAINEL_SITUATIONS.find(option => option.id === situation)?.label ?? PAINEL_SITUATIONS[0].label,
             icon: 'book-outline',
-            options: PAINEL_SITUATIONS,
+            options: this.group() === 'diarios' ? PAINEL_SITUATIONS
+                : PAINEL_SITUATIONS.filter(option => ['inprogress', 'favourites'].includes(option.id)),
             selected: situation,
         }, ...PAINEL_FACETS.map(facet => ({
             key: facet.key,
@@ -227,6 +242,8 @@ export class PainelNativeComponent {
     }
 
     closePanel(returnFocus?: HTMLButtonElement): void {
+        this.historyRequest++;
+        this.historyError.set(false);
         const panel = this.filterPanel?.nativeElement;
         if (this.section() === 'filter' && panel?.contains(panel.ownerDocument.activeElement)) {
             returnFocus ??= this.filterTrigger;
@@ -281,15 +298,66 @@ export class PainelNativeComponent {
         }
     }
 
-    applyFilters(): void {
+    captureCourseReturn(owner: string, expiresAt: number): PainelCourseReturn | undefined {
+        if (!owner || this.data()?.accountIdentity !== owner) {
+            return undefined;
+        }
+
+        return { owner, expiresAt, group: this.group(), filters: this.appliedFilters(), history: this.history() };
+    }
+
+    restoreCourseReturn(saved: PainelCourseReturn): void {
+        if (this.data()?.accountIdentity !== saved.owner) {
+            return;
+        }
+        this.setGroup(saved.group);
+        this.history.set(saved.history);
+        const applied = reconcilePainelFilters(saved.filters, this.groupCourses());
+        this.filterState.set({ applied, draft: applied });
+    }
+
+    async applyFilters(): Promise<void> {
         if (this.section() !== 'filter') {
             return;
         }
-        this.filterState.update(({ draft }) => ({ applied: draft, draft }));
+        if (this.loadingHistory()) {
+            return;
+        }
+        const draft = this.draftFilters();
+        const { situation } = draft;
+        const owner = this.data()?.accountIdentity;
+        if (this.group() === 'diarios' && (situation === 'past' || situation === 'allincludinghidden')) {
+            const request = ++this.historyRequest;
+            this.loadingHistory.set(true);
+            this.historyError.set(false);
+            try {
+                const courses = await this.queryHistory()?.(situation);
+                if (request !== this.historyRequest || owner !== this.data()?.accountIdentity || draft !== this.draftFilters()) {
+                    return;
+                }
+                if (!courses) {
+                    this.historyError.set(true);
+
+                    return;
+                }
+                this.history.set(courses);
+            } catch {
+                this.historyError.set(request === this.historyRequest);
+
+                return;
+            } finally {
+                this.loadingHistory.set(false);
+            }
+        } else {
+            this.history.set(null);
+        }
+        const applied = reconcilePainelFilters(draft, this.groupCourses());
+        this.filterState.set({ applied, draft: applied });
         this.closePanel();
     }
 
     clearFilters(returnFocus?: HTMLButtonElement): void {
+        this.history.set(null);
         this.filterState.set({ applied: DEFAULT_PAINEL_FILTERS, draft: DEFAULT_PAINEL_FILTERS });
         this.closePanel(returnFocus);
     }
@@ -337,6 +405,9 @@ export class PainelNativeComponent {
     setGroup(value: unknown): void {
         const tab = this.tabs.find(option => option.id === value);
         if (tab && tab.id !== this.group()) {
+            if (this.history()) {
+                this.clearFilters();
+            }
             this.group.set(tab.id);
             this.groupChange.emit(tab.id);
         }

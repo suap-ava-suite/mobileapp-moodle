@@ -86,6 +86,7 @@ export class PainelPage implements OnInit, OnDestroy {
     private nativeGroup: NativePainelGroup = 'diarios';
     private teacherRequest?: MoodleTeacherRequest;
 
+    @ViewChild(PainelNativeComponent) private nativePanel?: PainelNativeComponent;
     @ViewChild('painelFrame') painelFrame?: ElementRef<HTMLIFrameElement>;
 
     nativeDashboard: NativePainelModel | null = null;
@@ -245,6 +246,10 @@ export class PainelPage implements OnInit, OnDestroy {
                 this.openingCourse = false;
             }
         } else {
+            const session = readOAuthProfile();
+            this.painelAva.courseReturn = session
+                ? this.nativePanel?.captureCourseReturn(session.identity, session.expiresAt)
+                : undefined;
             await this.handleOpenCourse(id, course.name, course.moodle_site_url);
         }
     }
@@ -276,6 +281,18 @@ export class PainelPage implements OnInit, OnDestroy {
 
     onNativeMarketplace(): void { void this.handleGoToMarketplace(); }
     onNativeLogout(): void { void this.handleLogout(); }
+    readonly queryHistory = async (situation: 'past' | 'allincludinghidden'): Promise<NativePainelCourse[] | null> => {
+        const owner = this.nativeDashboard?.accountIdentity;
+        const valid = (): boolean => this.painelVisible && !this.destroyed && !this.logoutInProgress && !this.openingCourse
+            && this.nativeDashboard?.accountIdentity === owner && readOAuthProfile()?.identity === owner;
+        if (!owner || !valid()) {
+            return null;
+        }
+        const raw = await this.painelAva.queryDiaryHistory(situation);
+
+        return valid() ? buildNativePainelModel(raw, null, owner)?.groups.diarios ?? null : null;
+    };
+
     onNativeRefresh(): void {
         if (!this.teacherRequest?.pending) {
             this.clearMoodleTeacherNames();
@@ -311,6 +328,8 @@ export class PainelPage implements OnInit, OnDestroy {
     }
 
     ionViewDidEnter(): void {
+        const saved = this.painelAva.courseReturn;
+        this.painelAva.courseReturn = undefined;
         if (!this.logoutInProgress && typeof this.authService?.isAuthenticated === 'function'
             && !this.authService.isAuthenticated()) {
             this.moodleSite.hideNativeCourseHandoff();
@@ -324,6 +343,9 @@ export class PainelPage implements OnInit, OnDestroy {
         this.painelVisible = true;
         this.registerBridge();
         this.loadNativeDashboard();
+        if (saved && this.nativeDashboard?.accountIdentity === saved.owner && readOAuthProfile()?.expiresAt === saved.expiresAt) {
+            this.nativePanel?.restoreCourseReturn(saved);
+        }
         // A inicialização já prepara o idioma; o Ionic pode reutilizar a tela para outra conta.
         if (this.hasEnteredPanel) {
             void CorePlatform.ready()
@@ -578,6 +600,7 @@ export class PainelPage implements OnInit, OnDestroy {
         }
 
         this.logoutInProgress = true;
+        this.painelAva.courseReturn = undefined;
         this.painelVisible = false;
         this.clearMoodleTeacherNames();
         this.courseOpeningOrigin?.abort();

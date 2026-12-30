@@ -23,6 +23,7 @@ import { GovBrRedirectHandoff } from './govbr-redirect-handoff';
 import { PAINEL_COURSES_SCRIPT } from './painel-courses';
 import { hasOAuthProfileMode, readOAuthDashboard, readOAuthProfile } from '../mobilemoodle/core_mobile/oauth-profile';
 import { COURSE_SESSION_EPOCH_KEY } from '../mobilemoodle/core_mobile/course-session-flags';
+import type { PainelCourseReturn } from '../painel/painel-native';
 import { hasVerifiedSuapDisplayName, preferVerifiedSuapDisplayName, refreshSavedProfileNames }
     from '../mobilemoodle/core_mobile/profile-refresh';
 
@@ -478,6 +479,9 @@ function profileUsernameHint(profile: Record<string, unknown> | null, fallback: 
     providedIn: 'root',
 })
 export class PainelAvaService {
+
+    // O retorno nativo recria a rota do Painel. Nunca persistir a pesquisa ou os cartões no armazenamento.
+    courseReturn?: PainelCourseReturn;
 
     private profileRefresh?: Promise<boolean>;
     private cancelProfileRefresh?: () => void;
@@ -1653,6 +1657,95 @@ export class PainelAvaService {
         });
     }
 
+    /** Consulta sob demanda, sem substituir os diários em andamento salvos. */
+    async queryDiaryHistory(situation: 'past' | 'future' | 'allincludinghidden'): Promise<unknown> {
+        const session = this.getEnrolmentIdentity();
+        if (!session || this.courseSsoBrowserLeaseCount || !['past', 'future', 'allincludinghidden'].includes(situation)) {
+            return null;
+        }
+
+        const release = await this.acquireInAppBrowserLease();
+        try {
+            const { baseUrl, usuarioInfoPath, diariosPath, diariosQuery } = PAINEL_AVA_CONFIG;
+            const params = new URLSearchParams(diariosQuery);
+            params.set('situacao', situation);
+            const endpoint = diariosPath + '?' + params.toString();
+            const browser = CoreOpener.openInApp(baseUrl + usuarioInfoPath, {
+                ...PAINEL_IAB_CHROME, clearcache: 'no', clearsessioncache: 'no',
+            });
+            const subscriptions: Array<{ unsubscribe: () => void }> = [];
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            try {
+                return await new Promise<unknown>(resolve => {
+                    const fail = (): void => resolve(null);
+                    timer = setTimeout(fail, REQUEST_TIMEOUT_MS);
+                    let started = false;
+                    const trusted = (url: string): boolean => {
+                        try {
+                            const target = new URL(url);
+
+                            return target.origin === baseUrl && target.pathname === usuarioInfoPath
+                                && !target.username && !target.password && !target.hash;
+                        } catch {
+                            return false;
+                        }
+                    };
+                    subscriptions.push(browser.on('exit').subscribe(fail), browser.on('loaderror').subscribe(fail));
+                    subscriptions.push(browser.on('loadstart').subscribe(event => {
+                        if (started || !trusted(event.url)) {
+                            fail();
+                        }
+                    }));
+                    subscriptions.push(browser.on('loadstop').subscribe(event => {
+                        if (started || !trusted(event.url) || CoreOpener.getInAppBrowserInstance() !== browser) {
+                            return fail();
+                        }
+                        started = true;
+                        const code = `(async function () {
+                            const send = data => window.webkit.messageHandlers.cordova_iab.postMessage(JSON.stringify(data));
+                            const read = async path => {
+                                const response = await fetch(path, {
+                                    credentials:'same-origin', cache:'no-store', redirect:'error', headers:{Accept:'application/json'}
+                                });
+                                if (!response.ok) throw new Error();
+                                return response.json();
+                            };
+                            try {
+                                const identities = profile => ['identificacao', 'username', 'matricula']
+                                    .map(key => profile[key]).filter(value => value != null && value !== '');
+                                const before = identities(await read(${JSON.stringify(usuarioInfoPath)}));
+                                const dashboard = await read(${JSON.stringify(endpoint)});
+                                const after = identities(await read(${JSON.stringify(usuarioInfoPath)}));
+                                send({type:'ifrn-history', before, after, dashboard});
+                            } catch { send({type:'ifrn-history'}); }
+                        })(); true;`;
+                        browser.executeScript({ code }).catch(fail);
+                    }));
+                    subscriptions.push(browser.on('message').subscribe(event => {
+                        const data = event.data;
+                        const current = this.getEnrolmentIdentity();
+                        if (!started || data?.type !== 'ifrn-history' || CoreOpener.getInAppBrowserInstance() !== browser
+                                || current?.owner !== session.owner || current.expiresAt !== session.expiresAt
+                                || !Array.isArray(data.dashboard?.diarios)
+                                || ![data.before, data.after].every(ids => Array.isArray(ids) && ids.length > 0
+                                    && ids.every(id => String(id).trim().toLowerCase() === session.owner))) {
+                            return fail();
+                        }
+                        resolve(data.dashboard);
+                    }));
+                });
+            } finally {
+                clearTimeout(timer);
+                subscriptions.forEach(subscription => subscription.unsubscribe());
+                if (CoreOpener.getInAppBrowserInstance() === browser) {
+                    browser.close();
+                }
+            }
+        } finally {
+            release();
+        }
+    }
+
     /** Retorna os diários já obtidos pela sessão web do Painel. */
     getDiarios(): Observable<{ raw: unknown; topKeys: string[]; diarios: PainelAvaDiarioRaw[] }> {
         const raw = this.getDashboard();
@@ -1811,6 +1904,7 @@ export class PainelAvaService {
     }
 
     clearSession(): void {
+        this.courseReturn = undefined;
         this.stopProfileRefresh();
         this.enrolmentController?.abort();
         this.enrolmentController = undefined;

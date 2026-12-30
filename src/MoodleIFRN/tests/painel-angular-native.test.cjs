@@ -556,6 +556,31 @@ test('native Angular signals filter data and never emit a blocked/double in-prog
     page.chooseFilter('situation', 'favourites');
     page.applyFilters();
     assert.equal(page.courses().length, 0, 'new account cannot inherit account A favourites');
+    page.clearFilters();
+    const original = page.courses().length;
+    page.queryHistory.set(async situation => {
+        assert.equal(situation, 'allincludinghidden');
+        return [{ ...course, name: 'Histórico sintético' }];
+    });
+    page.openFilters();
+    page.chooseFilter('situation', 'allincludinghidden');
+    await page.applyFilters();
+    assert.equal(page.courses()[0].name, 'Histórico sintético');
+    page.queryHistory.set(async () => null);
+    page.openFilters();
+    page.chooseFilter('situation', 'past');
+    await page.applyFilters();
+    assert.equal(page.historyError(), true);
+    assert.equal(page.courses()[0].name, 'Histórico sintético');
+    page.clearFilters();
+    assert.equal(page.courses().length, original);
+    page.openFilters();
+    page.chooseFilter('situation', 'past');
+    page.queryHistory.set(async () => [{ ...course, name: 'Outra conta' }]);
+    const pending = page.applyFilters();
+    page.data.set(build(raw, null, 'conta-c-ficticia'));
+    await pending;
+    assert.equal(page.courses().some(item => item.name === 'Outra conta'), false);
     page.data.set(null);
     assert.equal(page.courses().length, 0, 'missing/invalid owner data clears the rendered list');
 });
@@ -568,4 +593,54 @@ test('painéis de Acessibilidade e Ajuda abrem pela esquerda, ao contrário do P
     assert.match(css, /\.sidebar-modal--left\s*\{[\s\S]*?justify-content:\s*flex-start/);
     assert.match(css, /\.sidebar-modal--left\s+\.sidebar-modal__panel\s*\{[\s\S]*?animation:\s*sidebar-modal-in-left/);
     assert.match(css, /@keyframes\s+sidebar-modal-in-left\s*\{[\s\S]*?translateX\(-100%\)/);
+});
+
+test('retorno do curso recria o painel com histórico e pesquisa aplicados somente na sessão original', async () => {
+    const angular = await import('@angular/core');
+    const { PainelNativeComponent } = load('src/MoodleIFRN/painel/painel-native.ts', {
+        '@angular/core': { ...angular, Component: () => type => type, input: value => angular.signal(value),
+            inject: () => null, ViewChild: () => () => {}, output: () => ({ emit() {} }) },
+        '../mobilemoodle/core_mobile/course-favourites': { createCourseFavourites: () => ({ isFavourite: () => false }) },
+        '../services_mobile/painel-help-links': { PAINEL_HELP_LINKS: {} },
+        './painel-native-model': modelModule,
+        './painel-filters': filters,
+    });
+    const { page } = setupFirstProfile('Teste');
+    page.ngOnInit();
+    const mount = () => {
+        const component = new PainelNativeComponent();
+        component.data.set(page.nativeDashboard);
+        page.nativePanel = component;
+        page.ionViewDidEnter();
+        component.data.set(page.nativeDashboard);
+        return component;
+    };
+    const first = mount();
+    const history = build({ diarios: [{ ...raw.diarios[0], fullname: 'Histórico' }, ...raw.diarios] }).groups.diarios;
+    first.queryHistory.set(async () => history);
+    first.openFilters();
+    first.chooseFilter('situation', 'allincludinghidden');
+    first.editFilterQuery('historico');
+    await first.applyFilters();
+    first.openFilters();
+    first.editFilterQuery('rascunho');
+    page.handleOpenCourse = async () => {};
+    await page.onNativeCourse(first.courses()[0]);
+    const saved = page.painelAva.courseReturn;
+    assert.ok(saved);
+    const returned = mount();
+    assert.equal(returned.appliedFilters().situation, 'allincludinghidden');
+    assert.equal(returned.draftFilters().query, 'historico');
+    assert.equal(returned.courses().length, 1);
+    assert.equal(returned.courses()[0].name, 'Histórico');
+    assert.equal(page.painelAva.courseReturn, undefined);
+    for (const invalid of [{ ...saved, owner: 'outra' }, { ...saved, expiresAt: saved.expiresAt + 1 }]) {
+        page.painelAva.courseReturn = invalid;
+        const fresh = mount();
+        assert.equal(fresh.activeFilterCount(), 0);
+        assert.equal(fresh.courses()[0].name, 'Disciplina fictícia');
+    }
+    returned.clearFilters();
+    assert.equal(returned.activeFilterCount(), 0);
+    assert.equal(returned.courses()[0].name, 'Disciplina fictícia');
 });

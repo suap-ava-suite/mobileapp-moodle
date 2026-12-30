@@ -126,3 +126,51 @@ IFRN 767/767 e recorte de 30 suítes 349/349. TypeScript, ngc e build Android de
 Branch fix/security-npm-final sobre dc3ada28b, sem commit final. package.json e lockfiles da raiz e de cordova-plugin-moodleapp foram atualizados. O Jest transforma o Faker ESM em jest.config.js. CLI e Build diretos 20.3.43, build-angular 20.3.40 com Webpack 5.105.0 após falhas na reexportação de const enum com 5.112.0. Piscina 5.3.2. A auditoria da raiz passou de 89 a 71 (66 a 60 sem dev), sem novos identificadores. Plugin de um alerta baixo para zero. Harness SQLite sem alertas.
 
 Instalação limpa, quatro patches, IFRN 767/767, recorte 349/349, tsc e ngc aprovados. Jest com as mesmas seis falhas da base (tema e idiomas), 231 aprovados e três todo. Build web de produção e APK Android debug aprovados. Bundle inicial de 5.477.535 bytes (−338). Sem instalação ou validação em aparelho.
+
+## 29/12/2026 — Consulta do histórico no Painel
+
+Alteração local sem commit sobre 5acda5a6b, no checkout ifrn-final. A release b67f69e22 permanece intacta.
+Em Diários → Filtros → Diários em andamento, selecionar Todos os diários, Encerrados pelo professor ou
+Diários a iniciar e aplicar. O semestre restringe a lista da situação escolhida. Limpar retorna à lista inicial.
+A consulta usa a sessão do Painel, confere a conta antes e depois e mantém o histórico apenas em memória.
+O backend pode entregar listas parciais se um AVA falhar. Falhas de consulta preservam a lista anterior.
+
+Arquivos em painel/ (painel-filters.ts, painel-native.ts e .html, painel.ts e .html),
+services_mobile/painel-ava.service.ts, tests/help-profile-browser-race.test.cjs e tests/painel-angular-native.test.cjs.
+Regressão Node 768/768, tsc e ngc sem emissão, web de produção e Android debug aprovados.
+APK instalada por USB no Moto G86 5G com a mesma assinatura e dados preservados.
+SHA-256 3694badd37d37df260f3007b807d7786012924eb35d6a8a8aa3a6b6dedfbc3b9.
+Primeira consulta falhou com tela bloqueada. Em primeiro plano, a consulta institucional recuperou
+o histórico, confirmou a classificação de encerrados e voltou à lista completa.
+Pendentes em aparelho: diários a iniciar, abertura de disciplina histórica, retorno ao Painel e iOS.
+Próxima ação sugerida é validar esses fluxos antes da integração.
+
+### Ajuste visual de 29/12/2026
+
+Removidos o aviso de lista incompleta e o contador de filtros em painel-native.html, .ts e .scss.
+O botão Filtros mantém as opções de histórico. Testes em painel-filters.test.cjs atualizados para verificar
+o botão único, o foco, a contagem interna e a limpeza. Passaram 73/73 testes do Painel, ngc e build Android.
+Atualização por USB no Moto G86 com assinatura preservada. Na tela inicial dos diários, a inspeção da interface
+em segundo plano confirmou um botão e nenhum contador. Falta repetir a consulta histórica em primeiro plano nesta APK.
+SHA-256 64e240576a0a1d17480d5c542b5dff8c3c2b2c4d4435412f654c40f4b741eea5. Sem commit.
+
+### Simplificação dos filtros de Diários
+
+O menu passou a exibir Diários em andamento, Todos os diários, Encerrados pelo professor e Favoritos.
+O botão mantém “Aplicar filtros” durante a consulta e evita pedidos duplicados. O cartão conserva “Não publicado”.
+Alterações em painel-filters.ts, painel-native.ts/html e painel.ts, com testes em painel-angular-native e painel-filters.
+74/74 testes do Painel, ngc e build Android aprovados. Atualização por USB no Moto G86 com os dados preservados.
+Conferidas as quatro opções e a lista completa em primeiro plano. A consulta retornou 10 cursos.
+APK SHA-256 3f06ea4c9e2fb0a6770097ad1450357e72d916844e9efc616c41ca104d4748ea.
+Sem commit. Pendentes a abertura de curso histórico, o retorno e a validação iOS.
+
+### Retorno de disciplina com filtros — 29/12/2026
+
+A rota nativa pode recriar o Painel. painel.ts, painel-native.ts e painel-ava.service.ts agora guardam
+em memória a aba, os filtros aplicados e o histórico para consumo único na volta, validando conta e validade
+da sessão. A revalidação do perfil da mesma conta preserva a lista. Rascunhos ficam de fora.
+Teste em painel-angular-native.test.cjs cobre recriação, pesquisa, limpeza e isolamento entre contas e sessões.
+770/770 testes IFRN, ngc e build Android debug aprovados. Atualização por USB sem limpar dados no Moto G86.
+Em aparelho, Todos os diários → Metodologia → atalho do Painel manteve 10 cartões e a opção marcada.
+APK SHA-256 85b46442f76b1e991ca5da97fa6e584c19d78a5877396f32670213b919841b7e.
+Sem commit. Próxima verificação sugerida em iOS e no retorno pelo botão físico do Android.

@@ -242,7 +242,9 @@ test('filtros ocupam uma seção antes dos cards, conservam o rascunho até apli
     click('.modal-content-body-filter-button');
     assert.deepEqual(cards(), ['Álgebra aplicada']);
     assert.equal(element.querySelector('ifrn-academic-progress').serverProgress, 100);
-    assert.match(element.querySelector('.painel-filter-chip').textContent, /2 filtros ativos/);
+    assert.equal(fixture.componentInstance.activeFilterCount(), 2);
+    assert.equal(element.querySelector('.painel-filter-chip'), null);
+    assert.doesNotMatch(element.textContent, /filtros? ativos?/i);
     const opened = [];
     fixture.componentInstance.openCourse.subscribe(course => opened.push(course));
     click('.course-open');
@@ -258,7 +260,8 @@ test('filtros ocupam uma seção antes dos cards, conservam o rascunho até apli
     assert.match(element.querySelector('.card-container [role="status"]').textContent, /Nenhuma disciplina/);
     click('.native-filter-reset');
     assert.deepEqual(cards(), names(courses));
-    assert.match(element.querySelector('.painel-filter-chip').textContent, /Diários em andamento/);
+    assert.equal(fixture.componentInstance.appliedFilters().situation, 'inprogress');
+    assert.equal(fixture.componentInstance.activeFilterCount(), 0);
     await fixture.whenStable();
     assert.equal(globalThis.document.activeElement, element.querySelector('.painel-filter-button'));
 });
@@ -278,7 +281,7 @@ test('edição rápida, revalidação da mesma conta, troca de aba e troca de co
     update(buildNativePainelModel(raw, { nome: 'Nome revalidado' }, 'conta-a-ficticia'));
     assert.deepEqual(cards(), ['Oficina de arte']);
     assert.equal(element.querySelector('.native-filter-search input').value, 'algebra');
-    click('.painel-filter-chip');
+    click('.painel-filter-button');
     assert.equal(element.querySelector('#native-course-filters').hasAttribute('inert'), true);
     click('[role="tab"]:nth-child(2)');
     assert.deepEqual(cards(), []);
@@ -384,26 +387,26 @@ test('Voltar e Fechar descartam rascunhos repetidamente e a destruição desliga
     assert.equal(backHandler(), undefined);
 });
 
-test('alternar os dois gatilhos mantém o foco correto e deixa os cards disponíveis para abrir o curso', async t => {
+test('alternar o botão Filtros mantém o foco correto e deixa os cards disponíveis para abrir o curso', async t => {
     const { fixture, element, click, open, expand, search, cards } = await mountPanel(t);
     const trigger = element.querySelector('.painel-filter-button');
-    const chip = element.querySelector('.painel-filter-chip');
+    assert.equal(element.querySelectorAll('.painel-filters button').length, 1);
     const panel = element.querySelector('#native-course-filters');
     const close = panel.querySelector('[aria-label="Fechar filtros"]');
     for (let cycle = 0; cycle < 3; cycle++) {
         open();
-        assert.equal(chip.getAttribute('aria-expanded'), 'true');
+        assert.equal(trigger.getAttribute('aria-expanded'), 'true');
         expand('semester');
-        click('.painel-filter-chip');
+        click('.painel-filter-button');
         assert.equal(trigger.getAttribute('aria-expanded'), 'false');
         assert.equal(panel.hasAttribute('inert'), true);
         assert.equal(panel.querySelector('#native-filter-options-semester').hidden, false, 'preserva a altura ao recolher');
-        click('.painel-filter-chip');
+        click('.painel-filter-button');
         assert.equal(panel.hasAttribute('inert'), false);
         assert.equal(panel.querySelector('#native-filter-options-semester').hidden, true, 'reabre sem a expansão anterior');
         close.focus();
         click('[aria-label="Fechar filtros"]');
-        assert.equal(globalThis.document.activeElement, chip);
+        assert.equal(globalThis.document.activeElement, trigger);
     }
 
     open();
@@ -471,4 +474,34 @@ test('as setas do teclado movem o foco e exibem o grupo selecionado nas abas do 
     assert.equal(globalThis.document.activeElement, selfEnrolment);
     assert.equal(selfEnrolment.getAttribute('aria-selected'), 'true');
     assert.deepEqual(groups, ['coordenacoes', 'diarios', 'coordenacoes', 'autoinscricoes', 'diarios', 'autoinscricoes']);
+});
+
+test('Diários oferece quatro situações e mantém Aplicar filtros durante a consulta', async t => {
+    const { fixture, element, open, expand, click } = await mountPanel(t);
+    let finish;
+    let requests = 0;
+    fixture.componentInstance.queryHistory.set(() => {
+        requests++;
+        return new Promise(resolve => { finish = resolve; });
+    });
+    open();
+    expand('situation');
+    assert.deepEqual(Array.from(element.querySelectorAll('#native-filter-options-situation input'), item => item.value),
+        ['inprogress', 'allincludinghidden', 'past', 'favourites']);
+    click('#native-filter-options-situation input[value="past"]');
+    const selector = '.modal-content-body-filter-button';
+    const button = element.querySelector(selector);
+    click(selector);
+    assert.equal(button.disabled, true);
+    assert.equal(button.textContent.trim(), 'Aplicar filtros');
+    click(selector);
+    assert.equal(requests, 1);
+    finish([]);
+    // A promessa simulada atravessa o contexto vm antes de notificar o Angular.
+    await new Promise(resolve => setImmediate(resolve));
+    await fixture.whenStable();
+    assert.equal(fixture.componentInstance.appliedFilters().situation, 'past');
+    fixture.detectChanges();
+    assert.equal(button.disabled, false);
+    assert.equal(button.textContent.trim(), 'Aplicar filtros');
 });

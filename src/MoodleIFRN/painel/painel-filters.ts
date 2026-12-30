@@ -23,13 +23,14 @@ export const PAINEL_FACETS = [
 
 export const PAINEL_SITUATIONS = [
     { id: 'inprogress', label: 'Diários em andamento' },
+    { id: 'allincludinghidden', label: 'Todos os diários' },
+    { id: 'past', label: 'Encerrados pelo professor' },
     { id: 'favourites', label: 'Favoritos' },
-    { id: 'unpublished', label: 'Não publicados' },
 ] as const;
 
 export type PainelFacet = typeof PAINEL_FACETS[number]['key'];
 export type PainelFilterCategory = 'situation' | PainelFacet;
-export type PainelSituation = typeof PAINEL_SITUATIONS[number]['id'];
+export type PainelSituation = typeof PAINEL_SITUATIONS[number]['id'] | 'unpublished';
 
 export interface PainelFilterOption {
     readonly id: string;
@@ -138,7 +139,7 @@ export function filterPainelCourses<T extends PainelFilterableCourse>(
     const query = normalizePainelSearch(filters.query);
     const criteria = PAINEL_FACETS.filter(({ key }) => filters.selected[key]);
 
-    // A consulta existente ao AVA já seleciona inprogress. A barra acadêmica serve para exibição.
+    // O AVA determina a situação temporal. Favoritos e publicação são filtros locais.
     return courses.filter(course =>
         (filters.situation !== 'favourites' || isFavourite(course))
         && (filters.situation !== 'unpublished' || !course.published)

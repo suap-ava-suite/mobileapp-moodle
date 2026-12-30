@@ -39,7 +39,7 @@ function setup(preferVerifiedSuapDisplayName = () => {}) {
         windows.push(browser);
         return browser;
     }, closeInAppBrowser() { windows.at(-1)?.close(); } };
-    const common = { URL, console, performance, setTimeout: callback => { timers.add(callback); return callback; },
+    const common = { URL, URLSearchParams, console, performance, setTimeout: callback => { timers.add(callback); return callback; },
         clearTimeout: callback => timers.delete(callback) };
     const panelMocks = {
         '@angular/core': { Injectable: () => value => value },
@@ -47,6 +47,7 @@ function setup(preferVerifiedSuapDisplayName = () => {}) {
         rxjs,
         './suap-login-telemetry': { consumeFreshPanelProfile: () => false, reportSuapDuration() {} },
         './painel-ava.config': { PAINEL_AVA_CONFIG: {
+            diariosPath: '/api/v1/diarios/', diariosQuery: 'situacao=inprogress&semestre=',
             baseUrl: 'https://ava.ifrn.edu.br', usuarioInfoPath: '/api/v2/usuario/info/',
         }, isGovBrAuthenticationUrl: () => false },
         '../mobilemoodle/core_mobile/oauth-profile': { readOAuthProfile: () => ({ identity: 'synthetic-owner' }) },
@@ -205,4 +206,41 @@ test('native browser creation failure releases the reservation without leaving H
     assert.equal(exits, 1);
     assert.equal(s.panel.courseSsoBrowserLeaseCount, 0);
     assert.equal(s.service.attempt, undefined);
+});
+
+test('histórico consulta o AVA por situação e rejeita sessões divergentes e respostas inválidas', async () => {
+    for (const scenario of ['past', 'future', 'allincludinghidden', 'troca', 'erro', 'origem', 'parcial']) {
+        const { panel, windows, opener, scripts, timers } = setup();
+        opener.getInAppBrowserInstance = () => windows.at(-1);
+        panel.getEnrolmentIdentity = () => ({ owner: 'teste' });
+        const situation = ['past', 'future'].includes(scenario) ? scenario : 'allincludinghidden';
+        const result = panel.queryDiaryHistory(situation);
+        await tick();
+        const browser = windows.at(-1);
+        browser.emit('loadstop', { url: scenario === 'origem' ? 'https://example.org/' : browser.url });
+        if (scenario !== 'origem') {
+            const urls = [];
+            const dashboard = { diarios: [{ id: 1 }] };
+            vm.runInNewContext(scripts[0], {
+                window: { webkit: { messageHandlers: { cordova_iab: {
+                    postMessage: message => browser.emit('message', { data: JSON.parse(message) }),
+                } } } },
+                async fetch(url, options) {
+                    urls.push(url);
+                    assert.equal(options.credentials, 'same-origin');
+                    assert.equal(options.redirect, 'error');
+                    if (urls.length === 2) {
+                        return { ok: scenario !== 'erro', json: () => scenario === 'parcial' ? {} : dashboard };
+                    }
+                    return { ok: true, json: () => ({ identificacao: urls.length === 3 && scenario === 'troca' ? 'outra' : 'teste' }) };
+                },
+            });
+            await tick();
+            assert.equal(urls[1], '/api/v1/diarios/?situacao=' + situation + '&semestre=');
+        }
+        assert.equal((await result)?.diarios?.length ?? null, situation === scenario ? 1 : null);
+        assert.equal(timers.size, 0);
+        assert.equal(panel.courseSsoBrowserLeaseCount, 0);
+        assert.equal(browser.closed, 1);
+    }
 });

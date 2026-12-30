@@ -1200,7 +1200,6 @@ ion-content.diarios-content {
         &[aria-expanded='true'] .diarios-filter-chevron { transform: rotate(180deg); }
     }
 
-    .painel-filter-chip[hidden] { display: none; }
 
     // A aba ativa identifica a seção visualmente. O título permanece na árvore de acessibilidade.
     .page-intro {
