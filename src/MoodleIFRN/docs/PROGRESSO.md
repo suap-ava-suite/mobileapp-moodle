@@ -120,3 +120,9 @@ Regressão IFRN 767/767, tsc e ngc sem emissão, git diff --check e build Androi
 Branch fix/security-npm-lote-02 sobre fa0b0f558 (lote 01 local), sem commit do lote 02. package.json e package-lock.json alinham dez pacotes de 20.3.18 a 20.3.36. O compiler-cli exige @babel/core 7.29.7. Os patches de compiler e router foram recriados sobre os arquivos publicados, preservando o modo Inline dos sete módulos JIT e snapshot opcional em ActivatedRoute. Os dois contratos foram exercitados nos dois lotes. npm ci aplicou os quatro patches sem mudar os locks. Auditoria da raiz de 98 para 89 (75 para 66 sem dev), 15 avisos distintos removidos, sem novos. Plugin com um alerta baixo e zero sem dev.
 
 IFRN 767/767 e recorte de 30 suítes 349/349. TypeScript, ngc e build Android debug aprovados. Em cópias isoladas, test:ci falhou nos mesmos seis testes dos dois lotes (tema e cinco de idioma), com 231 aprovados e três pendentes. Gulp indicou ausência do pacote es. Sem instalação ou autenticação no aparelho. O build iOS depende de macOS.
+
+## 29/12/2026 — Auditoria npm consolidada
+
+Branch fix/security-npm-final sobre dc3ada28b, sem commit final. package.json e lockfiles da raiz e de cordova-plugin-moodleapp foram atualizados. O Jest transforma o Faker ESM em jest.config.js. CLI e Build diretos 20.3.43, build-angular 20.3.40 com Webpack 5.105.0 após falhas na reexportação de const enum com 5.112.0. Piscina 5.3.2. A auditoria da raiz passou de 89 a 71 (66 a 60 sem dev), sem novos identificadores. Plugin de um alerta baixo para zero. Harness SQLite sem alertas.
+
+Instalação limpa, quatro patches, IFRN 767/767, recorte 349/349, tsc e ngc aprovados. Jest com as mesmas seis falhas da base (tema e idiomas), 231 aprovados e três todo. Build web de produção e APK Android debug aprovados. Bundle inicial de 5.477.535 bytes (−338). Sem instalação ou validação em aparelho.

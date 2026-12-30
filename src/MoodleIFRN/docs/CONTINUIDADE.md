@@ -95,3 +95,9 @@ Regressão IFRN 767/767, tsc e ngc sem emissão, git diff --check e build Androi
 Branch fix/security-npm-lote-02 sobre fa0b0f558 (lote 01 local), sem commit do lote 02. Preservar os patches @angular+compiler+20.3.36.patch e @angular+router+20.3.36.patch em substituição às versões 20.3.18. O build inicial aumentou de 5.471.736 para 5.477.873 bytes. Após preparar Android, foi preciso repor as dependências dev do plugin com npm ci --include=dev. Os lockfiles permaneceram estáveis. Revisar o diff e as falhas Jest antes da integração. Não houve autorização de commit do lote 02.
 
 IFRN 767/767 e recorte de 30 suítes 349/349. TypeScript, ngc e build Android debug aprovados. Em cópias isoladas, test:ci falhou nos mesmos seis testes dos dois lotes (tema e cinco de idioma), com 231 aprovados e três pendentes. Gulp indicou ausência do pacote es. Sem instalação ou autenticação no aparelho. O build iOS depende de macOS.
+
+## 29/12/2026 — Auditoria npm consolidada
+
+Branch fix/security-npm-final sobre dc3ada28b, sem commit final. Manter o lockfile testado com build-angular 20.3.40 e Webpack 5.105.0. Não houve mudança em SUAP nem nos patches. A auditoria ainda inclui tar, Vite e websocket-driver via SockJS, além de @angular/build por herança. O npm ls marcou 24 entradas extraneous da árvore local do plugin, presentes no lockfile. Revisar a resolução e o relatório antes da integração. O próximo passo é homologar os fluxos em aparelho e verificar iOS em macOS.
+
+Instalação limpa, quatro patches, IFRN 767/767, recorte 349/349, tsc e ngc aprovados. Jest com as mesmas seis falhas da base (tema e idiomas), 231 aprovados e três todo. Build web de produção e APK Android debug aprovados. Bundle inicial de 5.477.535 bytes (−338). Sem instalação ou validação em aparelho.
